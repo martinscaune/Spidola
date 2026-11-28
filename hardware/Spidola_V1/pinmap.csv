@@ -1,0 +1,145 @@
+pin,port_pin,net,function,af,dir,block,notes
+1,PE2,,spare,,,Spare,Free; leave unconnected (firmware sets analog mode). Can do: SPI4_SCK
+2,PE3,SAI_FROM_CODEC,SAI1_SD_B,AF6,In,Audio,From TAC5242 DOUT (ADC data)
+3,PE4,SAI_FSYNC,SAI1_FS_A,AF6,Out,Audio,To TAC5242 FSYNC
+4,PE5,SAI_BCLK,SAI1_SCK_A,AF6,Out,Audio,To TAC5242 BCLK (codec in target mode)
+5,PE6,SAI_TO_CODEC,SAI1_SD_A,AF6,Out,Audio,To TAC5242 DIN (DAC data)
+6,VBAT,3V3_D,Power,,Power,Power,No backup battery: tie to VDD with 100 nF
+7,PC13,,spare,,,Spare,"Backup-domain pin: weak output (datasheet), input use only. Free; leave unconnected (firmware sets analog mode)."
+8,PC14,,spare,,,Spare,"Backup-domain pin: weak output (datasheet), input use only. Free; leave unconnected (firmware sets analog mode)."
+9,PC15,,spare,,,Spare,"Backup-domain pin: weak output (datasheet), input use only. Free; leave unconnected (firmware sets analog mode)."
+10,PF0,SDRAM_A0,FMC_A0,AF12,Out,Memory,
+11,PF1,SDRAM_A1,FMC_A1,AF12,Out,Memory,
+12,PF2,SDRAM_A2,FMC_A2,AF12,Out,Memory,
+13,PF3,SDRAM_A3,FMC_A3,AF12,Out,Memory,
+14,PF4,SDRAM_A4,FMC_A4,AF12,Out,Memory,
+15,PF5,SDRAM_A5,FMC_A5,AF12,Out,Memory,
+16,VSS,GND,Power,,Power,Power,
+17,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+18,PF6,QSPI_IO3,QUADSPI_BK1_IO3,AF9,IO,Memory,Flash pin HOLD#/RESET#/IO3
+19,PF7,QSPI_IO2,QUADSPI_BK1_IO2,AF9,IO,Memory,Flash pin WP#/IO2
+20,PF8,QSPI_IO0,QUADSPI_BK1_IO0,AF10,IO,Memory,
+21,PF9,QSPI_IO1,QUADSPI_BK1_IO1,AF10,IO,Memory,
+22,PF10,QSPI_CLK,QUADSPI_CLK,AF9,Out,Memory,
+23,PH0,HSE_IN,RCC_OSC_IN,analog / system,Analog,Clock,"16 MHz crystal, load caps from AN2867 (~12 pF for 9 pF crystal load)"
+24,PH1,HSE_OUT,RCC_OSC_OUT,analog / system,Analog,Clock,16 MHz crystal
+25,NRST,NRST,Reset,,Power,Power,"100 nF to GND, RESET button to GND, SWD header"
+26,PC0,SDRAM_NWE,FMC_SDNWE,AF12,Out,Memory,
+27,PC1,EXP_IN,ADC1_INP11,analog / system,Analog,Controls,"Expression pedal wiper, after RC filter + clamp. ADC1/2/3 channel 11"
+28,PC2_C,,spare,,,Spare,Analog-switch pad: avoid for digital use. Free; leave unconnected (firmware sets analog mode). Can do: SPI2_MISO
+29,PC3_C,,spare,,,Spare,Analog-switch pad: avoid for digital use. Free; leave unconnected (firmware sets analog mode). Can do: SPI2_MOSI
+30,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+31,VSSA,GND,Power,,Power,Power,Ground plane
+32,VREF+,3V3_A_MCU,Power,,Power,Power,ADC/DAC reference: tie to VDDA with 1 µF + 100 nF (or use the internal VREFBUF)
+33,VDDA,3V3_A_MCU,Power,,Power,Power,"3V3_D through a ferrite bead, 1 µF + 100 nF (check AN4938)"
+34,PA0,ENC_VOL_A,TIM5_CH1,AF2,In,Controls,"VOLUME knob, TIM5 encoder mode"
+35,PA1,ENC_VOL_B,TIM5_CH2,AF2,In,Controls,VOLUME knob
+36,PA2,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Can do: ADC1_INP14, TIM15_CH1, TIM2_CH3, TIM5_CH3"
+37,PA3,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Bootloader listens here (USART2_RX): if used, keep a defined level. Can do: ADC1_INP15, TIM15_CH2, TIM2_CH4, TIM5_CH4"
+38,VSS,GND,Power,,Power,Power,
+39,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+40,PA4,LCD_BL_DIM,DAC1_OUT1,analog / system,Analog,Display,DAC output into the backlight driver's FB node (analogue dimming)
+41,PA5,LCD_SCK,SPI1_SCK,AF5,Out,Display,"ST7796S WR/SCL pin: SPI clock, or the write strobe in parallel mode (TIM2_CH1, AF1)"
+42,PA6,LCD_MISO,SPI1_MISO,AF5,In,Display,"ST7796S SDO, optional: reads the display ID"
+43,PA7,LCD_MOSI,SPI1_MOSI,AF5,Out,Display,ST7796S SDA
+44,PC4,SDRAM_NCS,FMC_SDNE0,AF12,Out,Memory,Bank 1 chip select. Not on PC2_C (analog-switch pad)
+45,PC5,SDRAM_CKE,FMC_SDCKE0,AF12,Out,Memory,Bank 1 clock enable. Not on PC3_C (analog-switch pad)
+46,PB0,LCD_CS,GPIO,,Out,Display,Pull-up 10 kΩ: display deselected during reset
+47,PB1,LCD_DC,GPIO,,Out,Display,ST7796S RS (data/command)
+48,PB2,LCD_RST,GPIO,,Out,Display,"ST7796S RESET, active low"
+49,PF11,SDRAM_NRAS,FMC_SDNRAS,AF12,Out,Memory,
+50,PF12,SDRAM_A6,FMC_A6,AF12,Out,Memory,
+51,VSS,GND,Power,,Power,Power,
+52,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+53,PF13,SDRAM_A7,FMC_A7,AF12,Out,Memory,
+54,PF14,SDRAM_A8,FMC_A8,AF12,Out,Memory,
+55,PF15,SDRAM_A9,FMC_A9,AF12,Out,Memory,
+56,PG0,SDRAM_A10,FMC_A10,AF12,Out,Memory,
+57,PG1,SDRAM_A11,FMC_A11,AF12,Out,Memory,
+58,PE7,SDRAM_DQ4,FMC_D4,AF12,IO,Memory,
+59,PE8,SDRAM_DQ5,FMC_D5,AF12,IO,Memory,
+60,PE9,SDRAM_DQ6,FMC_D6,AF12,IO,Memory,
+61,VSS,GND,Power,,Power,Power,
+62,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+63,PE10,SDRAM_DQ7,FMC_D7,AF12,IO,Memory,
+64,PE11,SDRAM_DQ8,FMC_D8,AF12,IO,Memory,
+65,PE12,SDRAM_DQ9,FMC_D9,AF12,IO,Memory,
+66,PE13,SDRAM_DQ10,FMC_D10,AF12,IO,Memory,
+67,PE14,SDRAM_DQ11,FMC_D11,AF12,IO,Memory,
+68,PE15,SDRAM_DQ12,FMC_D12,AF12,IO,Memory,
+69,PB10,LCD_DB6,GPIO,,Out,Display,"8-bit parallel (8080) data bit 6, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+70,PB11,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Bootloader listens here (USART3_RX): if used, keep a defined level. Can do: I2C2_SDA, TIM2_CH4, USART3_RX"
+71,VCAP,VCAP1,Power,,Power,Power,"Own 2.2 µF, ESR < 100 mΩ, to GND, close to the pin (datasheet). Nothing else on this net"
+72,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+73,PB12,RELAY_EN,GPIO,,Out,Audio,"Gate of the relay driver FET. High = effect on, low = bypass"
+74,PB13,LCD_DB7,GPIO,,Out,Display,"8-bit parallel (8080) data bit 7, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+75,PB14,DBG_TX,USART1_TX,AF4,Out,Debug,"Test pad: debug UART, and a backup bootloader UART (AN2606)"
+76,PB15,DBG_RX,USART1_RX,AF4,In,Debug,Test pad: debug UART. Bootloader listens here: keep a defined level (pull-up)
+77,PD8,SDRAM_DQ13,FMC_D13,AF12,IO,Memory,
+78,PD9,SDRAM_DQ14,FMC_D14,AF12,IO,Memory,
+79,PD10,SDRAM_DQ15,FMC_D15,AF12,IO,Memory,
+80,PD11,ENC_SEL_SW,GPIO,,In,Controls,"SELECT push, EXTI11"
+81,PD12,ENC_SEL_A,TIM4_CH1,AF2,In,Controls,"SELECT knob, TIM4 encoder mode"
+82,PD13,ENC_SEL_B,TIM4_CH2,AF2,In,Controls,SELECT knob
+83,VSS,GND,Power,,Power,Power,
+84,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+85,PD14,SDRAM_DQ0,FMC_D0,AF12,IO,Memory,
+86,PD15,SDRAM_DQ1,FMC_D1,AF12,IO,Memory,
+87,PG2,SDRAM_A12,FMC_A12,AF12,Out,Memory,
+88,PG3,ENC_VOL_SW,GPIO,,In,Controls,"VOLUME push (mute), EXTI3"
+89,PG4,SDRAM_BA0,FMC_BA0,AF12,Out,Memory,
+90,PG5,SDRAM_BA1,FMC_BA1,AF12,Out,Memory,
+91,PG6,QSPI_NCS,QUADSPI_BK1_NCS,AF10,Out,Memory,Pull-up 10 kΩ to 3V3_D: flash deselected during reset
+92,PG7,,spare,,,Spare,Free; leave unconnected (firmware sets analog mode).
+93,PG8,SDRAM_CLK,FMC_SDCLK,AF12,Out,Memory,"Up to ~100 MHz: shortest trace, series resistor footprint near the MCU"
+94,VSS,GND,Power,,Power,Power,
+95,VDD33_USB,3V3_D,Power,,Power,Power,"USB transceiver supply, 3.0–3.6 V, 100 nF"
+96,PC6,ENC_VAL_A,TIM3_CH1,AF2,In,Controls,"VALUE knob, TIM3 encoder mode"
+97,PC7,ENC_VAL_B,TIM3_CH2,AF2,In,Controls,VALUE knob
+98,PC8,SD_D0,SDMMC1_D0,AF12,Reserved,Reserved,microSD (Could): SDMMC1. Keep free
+99,PC9,SD_D1,SDMMC1_D1,AF12,Reserved,Reserved,microSD (Could). Keep free. Also I2C3_SDA bootloader pin
+100,PA8,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Can do: I2C3_SCL, TIM1_CH1, UART7_RX"
+101,PA9,USB_VBUS_SENSE,USB_OTG_FS_VBUS,analog / system,In,USB,VBUS through a divider (self-powered device must sense VBUS)
+102,PA10,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Bootloader listens here (USART1_RX): if used, keep a defined level. Can do: TIM1_CH3, USART1_RX"
+103,PA11,USB_DM,USB_OTG_FS_DM,AF10,IO,USB,ROM DFU bootloader uses PA11/PA12 (AN2606). Through USBLC6-2SC6
+104,PA12,USB_DP,USB_OTG_FS_DP,AF10,IO,USB,No external pull-up needed (AN2606)
+105,PA13,SWDIO,DEBUG_JTMS-SWDIO,AF0 (reset default),IO,Debug,SWD header
+106,VCAP,VCAP2,Power,,Power,Power,"Own 2.2 µF, ESR < 100 mΩ, to GND, close to the pin (datasheet). Nothing else on this net"
+107,VSS,GND,Power,,Power,Power,
+108,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+109,PA14,SWCLK,DEBUG_JTCK-SWCLK,AF0 (reset default),In,Debug,SWD header
+110,PA15,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Can do: TIM2_CH1, UART7_TX"
+111,PC10,SD_D2,SDMMC1_D2,AF12,Reserved,Reserved,microSD (Could). Keep free
+112,PC11,SD_D3,SDMMC1_D3,AF12,Reserved,Reserved,microSD (Could). Keep free
+113,PC12,SD_CK,SDMMC1_CK,AF12,Reserved,Reserved,microSD (Could). Keep free
+114,PD0,SDRAM_DQ2,FMC_D2,AF12,IO,Memory,
+115,PD1,SDRAM_DQ3,FMC_D3,AF12,IO,Memory,
+116,PD2,SD_CMD,SDMMC1_CMD,AF12,Reserved,Reserved,microSD (Could). Keep free
+117,PD3,LED_FS1,GPIO,,Out,Controls,"Footswitch 1 LED, via resistor or transistor"
+118,PD4,FS1,GPIO,,In,Controls,"Footswitch 1 (scroll), EXTI4"
+119,PD5,FS2,GPIO,,In,Controls,"Footswitch 2 (activate), EXTI5"
+120,VSS,GND,Power,,Power,Power,
+121,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+122,PD6,CODEC_GPO,GPIO,,In,Audio,"From TAC5242 GPO (interrupt, optional)"
+123,PD7,LED_FS2,GPIO,,Out,Controls,"Footswitch 2 LED, via resistor or transistor"
+124,PG9,MIDI_RX,USART6_RX,AF7,Reserved,Reserved,MIDI in (Could). Keep free
+125,PG10,ENC_VAL_SW,GPIO,,In,Controls,"VALUE push, EXTI10"
+126,PG11,,spare,,,Spare,Free; leave unconnected (firmware sets analog mode). Can do: SPI1_SCK
+127,PG12,BTN_BACK,GPIO,,In,Controls,EXTI12
+128,PG13,BTN_SAVE,GPIO,,In,Controls,EXTI13
+129,PG14,EXP_DETECT,GPIO,,In,Controls,"Expression jack switch contact (plug detect), EXTI14"
+130,VSS,GND,Power,,Power,Power,
+131,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)
+132,PG15,SDRAM_NCAS,FMC_SDNCAS,AF12,Out,Memory,
+133,PB3,SWO,DEBUG_JTDO-SWO,AF0 (reset default),Out,Debug,SWD header: trace output for debug messages
+134,PB4,LCD_DB0,GPIO,,Out,Display,"8-bit parallel (8080) data bit 0, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+135,PB5,LCD_DB1,GPIO,,Out,Display,"8-bit parallel (8080) data bit 1, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+136,PB6,LCD_DB2,GPIO,,Out,Display,"8-bit parallel (8080) data bit 2, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+137,PB7,LCD_DB3,GPIO,,Out,Display,"8-bit parallel (8080) data bit 3, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+138,BOOT0,BOOT0,Boot,,Power,Power,10 kΩ pull-down + BOOT button to 3V3_D: hold at reset for USB DFU
+139,PB8,LCD_DB4,GPIO,,Out,Display,"8-bit parallel (8080) data bit 4, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+140,PB9,LCD_DB5,GPIO,,Out,Display,"8-bit parallel (8080) data bit 5, all on port B (Q14: both modes wired). In SPI mode the firmware drives it low (panel: unused DB pins to GND)"
+141,PE0,SDRAM_LDQM,FMC_NBL0,AF12,Out,Memory,
+142,PE1,SDRAM_UDQM,FMC_NBL1,AF12,Out,Memory,
+143,PDR_ON,3V3_D,Power,,Power,Power,Tie to VDD: internal power-down reset on
+144,VDD,3V3_D,Power,,Power,Power,100 nF at each pin + bulk (check AN4938)

@@ -1,0 +1,123 @@
+# Roadmap and task lists
+
+The owner's six goals, as phases. Tick tasks when they are done.
+- `[owner]` marks tasks that need the owner: a decision, money or hands.
+- Phases 3 and 4 run in parallel. The firmware starts on the PC and a dev board, long before the PCB arrives.
+- Open questions (Qn) are listed in [README §6](../README.md#6-open-questions).
+
+```
+0 setup → 1 features → 2 architecture + parts → 3 PCB rev A → 5 assemble + test → 6 website + release
+                              └→ 4 firmware: PC simulator → dev board → own PCB ┘
+```
+
+## Now: the next five actions
+1. `[owner]` Draw the schematic in KiCad 10.0 (`hardware/Spidola_V1/`) from [parts-list.xlsx](../hardware/parts-list.xlsx) and [pinmap.csv](../hardware/Spidola_V1/pinmap.csv). Wire the display for both SPI and 8-bit parallel (Q14).
+2. Gain staging for the audio sheet.
+3. Review the schematic against the datasheets.
+4. `[owner]` Decide on a dev board for early firmware: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (same MCU, no codec).
+5. Start Phase 4 with the effect API and the PC simulator. No hardware needed.
+6. `[owner]` Before the website: TMview check for "SPIDOLA" (Q2).
+
+## Phase 0: project setup
+- [x] Folder structure, working rules, README, .gitignore (2026-11-28)
+- [x] v1 requirements draft: [requirements.md](requirements.md)
+- [x] Roadmap with task lists (this file)
+- [x] License: copyleft; `LICENSE` and `LICENSES/` added (2026-11-28)
+- [x] Patent: none; it was a course exercise (2026-11-28)
+- [x] Name: Spīdola (2026-11-28). The TMview check (Q2) is still due before the website.
+- [x] Git identity set by the owner ([steps below](#connecting-to-github))
+- [x] First commit (2026-11-28)
+- [x] Published to the private GitHub repo `martinscaune/Spidola` (2026-11-28)
+- [ ] Make the repo public once there is something worth publishing (owner: "later this year")
+
+### Connecting to GitHub
+1. On github.com, open Settings → Emails. Tick **Keep my email addresses private** and copy your `…@users.noreply.github.com` address, so your real email never appears in commits.
+2. Run in the VS Code terminal:
+   ```
+   git config --global user.name "Your Name"
+   git config --global user.email "<the noreply address>"
+   ```
+3. Make the first commit.
+4. In VS Code, open Source Control and click **Publish Branch**. Sign in through the browser and choose **private**. VS Code creates the repo and pushes it over HTTPS, using its own GitHub sign-in.
+5. To go public later: on GitHub, open the repo's Settings → General → Danger Zone → Change visibility.
+
+**SSH instead of HTTPS:** the existing `~/.ssh/id_ed25519` key is a *deploy key* for one other repo, so it cannot push here. Either:
+- make a new key and add it under GitHub Settings → SSH and GPG keys, or
+- remove the key from that repo's Deploy keys and add it to your account keys.
+
+## Phase 1: features (v1 scope)
+- [ ] `[owner]` Review the requirements: priorities and numeric targets
+- [x] Q4 wireless: no radio in v1, USB-C only (owner, 2026-11-28)
+- [x] Controls: screen with buttons and knobs beside it; 2 footswitches (FS1 cycles presets, FS2 activates the selected one) (owner, 2026-11-28)
+- [x] Q6 stereo: no, v1 is mono into an amp (owner, 2026-11-28)
+- [x] Front-panel layout: screen top left, three identical knobs (SELECT, VALUE, VOLUME) top right, footswitches bottom left and right (owner, 2026-11-28)
+- [x] Q5: BACK and SAVE buttons kept (owner, 2026-11-28)
+- [ ] Sketch the front panel (footswitches, knobs, buttons, screen, jacks); this fixes the enclosure size
+- [ ] Freeze the v1 scope and record it in README Decisions
+
+## Phase 2: hardware architecture and parts
+- [ ] Block diagram: signal path (in, send, return, out, bypass relay), power, control
+- [x] Q3 platform: one chip-down PCB (owner, 2026-11-28)
+- [x] Daisy Seed reference teardown and chip proposals per block: [hardware.md](hardware.md) (2026-11-28)
+- [x] Q11 MCU + memory: STM32H743ZIT6 + SDRAM + QSPI flash (owner, 2026-11-28)
+- [x] TAC5242 datasheet: filter delays, full scale, clocking, pin configuration (2026-11-28)
+- [x] Power architecture and budget: [hardware.md §3.4](hardware.md#34-power-9-v-in) (2026-11-28)
+- [x] Display and controls: what drives and powers the display, [hardware.md §3.5](hardware.md#35-display-controls-and-connectivity) (2026-11-28)
+- [x] Parts list v0 (power and signal): [parts-list.xlsx](../hardware/parts-list.xlsx) (2026-11-28)
+- [x] Q13 display: 3.5" IPS E35RM-I-XS800-N (owner, 2026-11-28)
+- [x] DC jack: pedal standard 5.5 × 2.1 mm, centre-negative (owner, 2026-11-28)
+- [x] Q12 op-amp rail: 9 V (owner, 2026-11-28)
+- [x] ST7796S: rated SPI clock 15 MHz, full redraw ≈ 160 ms; both modes wired (Q14, owner) (2026-11-28)
+- [x] Datasheets: links in `parts-list.xlsx`, local copies in `hardware/datasheets/` (2026-11-28)
+- [ ] Analogue front end: 1 MΩ input buffer, input protection, gain staging to the codec, send/return levels, output buffer, headroom calculation
+- [ ] Bypass relay circuit (A5)
+- [x] Pin map draft: [pinmap.csv](../hardware/Spidola_V1/pinmap.csv), checked against ST pin data (2026-11-28)
+- [x] KiCad 10.0 project created: `hardware/Spidola_V1/` (owner, 2026-11-28)
+- [ ] Choose the enclosure; this sets the PCB outline (with `mechanical/`)
+- [ ] `[owner]` Footprints for every part in `parts-list.xlsx`
+- [ ] `[owner]` Buy a dev board for early firmware work: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (hardware.md §4)
+
+## Phase 3: PCB rev A
+- [ ] Schematic in KiCad, plus the pin map
+- [ ] Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
+- [ ] Layout:
+  - keep the analogue and digital sections apart,
+  - plan the ground,
+  - take the jack and switch positions from the mechanical CAD.
+- [ ] DRC, and a 3D check against the enclosure STEP
+- [ ] Fab outputs and a JLCPCB assembly quote
+- [ ] `[owner]` Order the PCBs and the remaining parts
+- [ ] Bring-up plan: what to measure first, and in which order
+
+## Phase 4: firmware (can start now)
+- [ ] CMake skeleton: the host build (core + effects + simulator + tests). The firmware build is added with the dev board.
+- [ ] Effect API and registry, plus the parameter system (ranges, units, smoothing)
+- [ ] PC simulator:
+  - WAV in → WAV out,
+  - live audio through the Focusrite (PortAudio, as in `old/live_testing`).
+- [ ] Port the old effects to the API as the first examples, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
+- [ ] Chain engine: ordered blocks, per-block bypass, the FX loop block, presets, gap-free preset switch
+- [ ] Python measurement tools: latency, frequency response, THD+N, noise; CPU-load logging
+- [ ] Dev board: audio pass-through; measure latency against block size
+- [ ] Controls and display UI
+- [ ] Preset storage in flash
+- [ ] Control protocol over USB, plus the computer editor (U4)
+- [ ] Firmware update over USB from the browser (P2)
+- [ ] Tutorial: "write your first effect" (P4)
+- [ ] CI: GitHub Actions builds and tests every push
+
+## Phase 5: assemble, test, improve
+- [ ] `[owner]` Assemble rev A; drill and finish the enclosure
+- [ ] Bring-up: power rails, clocks, codec, pass-through, then each input and output
+- [ ] Measure against the targets in requirements §4, and log the numbers in the README
+- [ ] Noise hunt: ground loops, switching converters, display/SPI noise
+- [ ] `[owner]` Play it at a rehearsal and a gig, and take notes
+- [ ] List the rev B changes, and go back to Phase 3 if needed
+
+## Phase 6: website and v1 release
+- [ ] Docs site built from `docs/` (e.g. MkDocs on GitHub Pages, which is free)
+- [ ] Downloads on GitHub Releases: firmware binaries, gerbers/BOM/CPL, STEP files, drill templates
+- [ ] Build guide with photos; effect SDK tutorial
+- [ ] Q8: find out what selling assembled units in the EU requires, before taking orders
+- [ ] Order page (a form or an email address)
+- [ ] `[owner]` Demo video, then announce in DIY pedal and DSP communities

@@ -1,0 +1,17 @@
+Copyright © 2026 the project contributors.
+
+This project is open source under copyleft licenses, one per area.
+Full license texts are in LICENSES/.
+
+| Area                                          | License                          |
+|-----------------------------------------------|----------------------------------|
+| firmware/, tools/ and all other code          | GPL-3.0-or-later                 |
+| hardware/, mechanical/ (schematics, PCB,      | CERN-OHL-S-2.0                   |
+|   enclosure, BOM)                             |                                  |
+| docs/, README files, images, website text     | CC-BY-SA-4.0                     |
+
+In short: you may build, modify, share and even sell this project. If you
+distribute it or anything made from it, you must publish your changes
+under the same license and credit this project.
+
+Third-party code keeps its own license; see README.md, "Third-party".

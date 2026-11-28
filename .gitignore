@@ -1,0 +1,31 @@
+# earlier work and private documents: local reference only
+old/
+
+# editors and OS
+.vscode/
+.DS_Store
+.~lock.*#
+
+# builds and binaries
+build/
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+*.exe
+
+# KiCad local and backup files
+*-backups/
+*.kicad_prl
+fp-info-cache
+*.lck
+\#auto_saved_files#
+hardware/*/production/
+
+# manufacturer datasheets: copyrighted, local copies only (links are in hardware/parts-list.xlsx)
+hardware/datasheets/
+
+# Python
+.venv/
+__pycache__/

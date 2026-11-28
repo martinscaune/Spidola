@@ -1,0 +1,263 @@
+# Hardware architecture and chip selection
+
+- **Owner decisions (2026-11-28):**
+  - One PCB, chip-down. No DSP module.
+  - No radio in v1: USB-C only.
+  - The Daisy Seed is a reference design only.
+- **Parts list for the schematic:** [hardware/parts-list.xlsx](../hardware/parts-list.xlsx), with a Power sheet and a Signal sheet. It gives the part number, maker, package, quantity, approximate price and LCSC number for each part.
+- Items marked **(Qn)** wait for the owner ([README §6](../README.md#6-open-questions)).
+
+## 1. Block diagram
+```
+ 9V DC ─► fuse, reverse-polarity FET, TVS ─┬► buck 3.3V, 1.1 MHz ─► MCU, SDRAM, flash, display logic, relay
+                                           ├► LED driver, 500 kHz ─► display backlight
+                                           ├► 5V pre-reg ─► low-noise LDO 3.3V ─► codec analogue
+                                           └► RC filter ─► op-amps, 9V
+
+ IN ─► 1MΩ buffer ─► codec ADC1 ┐                 ┌ codec DAC1 ─► out stage ─┬► OUT
+ RETURN ─► buffer ─► codec ADC2 ┘ SAI ◄─► MCU     ┤                          │ (bypass relay: IN → OUT when off)
+                                                  └ codec DAC2 ─► send stage ─► SEND
+
+ MCU ◄─► SDRAM (FMC) · QSPI flash · USB-C · SWD · display (SPI + DMA)
+     ◄─► encoders, buttons, footswitches, LEDs (GPIO) · expression pedal (ADC) · backlight dimming (DAC)
+```
+
+## 2. Reference: what is on a Daisy Seed
+Read from the published "reduced" schematics (Seed rev 7, Seed2 DFM) and from libDaisy's source. The reduced schematics hide the MCU, SDRAM and codec sheets.
+
+| Block | Daisy Seed | Source |
+|---|---|---|
+| MCU | STM32H750IB (480 MHz Cortex-M7, 128 KB flash, ~1 MB RAM) | libDaisy Makefile |
+| SDRAM | AS4C16M32MSA-6BIN, 64 MB, **32-bit** bus, CAS 3 | libDaisy `sdram.cpp` |
+| Flash | IS25LP064A, 8 MB QSPI NOR (program + data) | DFM schematic |
+| Codec | Seed rev 4: AK4556; rev 5: WM8731; rev 7 / DFM: PCM3060; **Seed3: TAC5242** | libDaisy `daisy_seed.h` |
+| Clock | 16 MHz crystal (ABM8-16MHZ); SAI clocks from the MCU PLL | DFM schematic |
+| 3.3 V digital | Buck: TPS6217x (rev 7), ST1S03 (DFM), 2.2–3.3 µH | schematics |
+| 3.3 V analogue | From 3.3 V digital through 5.1 Ω + 22 µF (rev 7) or a ferrite bead (DFM) | schematics |
+| 5 V analogue | LP2985 (rev 7), LD1117-5V (DFM); DFM needs VIN ≥ 6.5 V | schematics |
+| Audio I/O | Input: 3.6 kΩ + 4.7 µF to the codec. Output: 4.7 µF + 47 kΩ to AGND + 100 Ω. **No buffers**, line level only. DFM: differential outputs | schematics |
+| USB | Micro-USB (rev 7), USB-C (Seed3), ESD array on D+/D−, VBUS divider; the board is not powered from USB | schematics |
+| Other | BOOT and RESET buttons, 2 × 5 1.27 mm SWD/JTAG header, SDMMC1 + SAI2 + USB HS on the pins | schematics |
+
+What this means for us:
+- The Seed is a **digital core plus a bare codec**. Everything a pedal needs (the 1 MΩ input, levels, the output driver, bypass, power from 9 V) is ours to design. That analogue part is where the quality is won or lost.
+
+## 3. Chip selection
+
+### 3.1 MCU and memory
+**STM32H743ZIT6** (LQFP-144, 480 MHz, 2 MB flash, 1 MB RAM) + 16-bit SDRAM + 16 MB QSPI NOR flash. The owner accepted this on 2026-11-28.
+- **Why:**
+  - It is the same die as the Daisy's H750, so libDaisy drivers (MIT) port with little change.
+  - The firmware fits in the internal flash, with no bootloader tricks.
+  - No BGA anywhere: a 16-bit SDRAM in TSOP-II-54 next to an LQFP-144 is a proven pairing.
+- **SDRAM:** a 32 MB W9825G6KH-6I by default. The 64 MB IS42S16320F-7TL has the same footprint, so the choice can wait until ordering.
+  - 32 MB holds about 2.9 min of mono float audio at 48 kHz; 64 MB about 5.8 min.
+  - A 16-bit bus at ~100 MHz gives ~200 MB/s. Audio needs a few MB/s, so a 32-bit bus buys nothing.
+- **Pins:** 100 of the 114 I/O pins are assigned and 14 are spare; see §3.6.
+- **Check:** the H743 must be **silicon revision V** (480 MHz; revision Y is limited to 400 MHz).
+- **Considered and not chosen:**
+  - STM32H723 + PSRAM: fewer memory pins, but errata on memory-mapped PSRAM writes, and only 8 MB.
+  - STM32H750: cheapest, but only 128 KB of flash.
+
+### 3.2 Audio codec
+**One TI TAC5242**, stereo (2 in / 2 out), the same codec as the Daisy Seed3. Channel 1 is the guitar in and the main out; channel 2 is the FX loop. **No stereo output in v1** (owner, 2026-11-28): the pedal goes straight into an amp; stereo can come in v2. Facts from datasheet SLASF27A:
+
+| Item | Value | Datasheet |
+|---|---|---|
+| Dynamic range | ADC 119 dB, DAC 120 dB (differential) | p. 1 |
+| Configuration | Pins only: MD0 picks controller/target and I2S/TDM; MD1/MD2 the word length and filter; MD4/MD5 the input/output type. No I2C driver | Tables 7-1 to 7-3, 7-10 |
+| Clocking | Target mode: the MCU drives BCLK and FSYNC, and the codec's PLL runs from BCLK. **No MCLK needed** | §7.3.3 |
+| Filter delay at 48 kHz, linear-phase | ADC 17 + DAC 17.3 = 34.3 samples = **0.71 ms** | Tables 7-16, 7-28 |
+| Filter delay at 48 kHz, low-latency | ADC 6.6 + DAC 7.19 = 13.8 samples = **0.29 ms**. Target mode with MD2 = MD1 = high (3.3 V, 32-bit) | Tables 7-3, 7-21, 7-33 |
+| Full scale | 2 V RMS differential, 1 V RMS single-ended (AVDD 3.3 V) | p. 1, §7.3.5 |
+| ADC input impedance | **5 kΩ ±20 %** per pin: drive it from op-amps | §7.3.4 |
+| Supply | AVDD 3.3 V: 26.7 mA (2 ADC + 2 DAC line-out, 48 kHz). IOVDD 3.3 V: 0.1 mA | p. 11 |
+
+- **Latency estimate:** with 16-sample blocks, the round trip is 2 × 16 / 48 kHz = 0.67 ms of blocks + 0.29 ms of filters ≈ **0.96 ms**. The analogue filters and the SAI FIFOs add a little, so we measure it.
+- **Alternatives considered:** AKM AK4619VN (4 in / 4 out in one chip, but needs I2C and has lower specs) and the PCM3060 (older, lower specs).
+
+### 3.3 Analogue front end and outputs
+| Function | Proposal |
+|---|---|
+| Instrument input | 1 MΩ to bias, RF filter (≈1 kΩ + 100 pF), clamp diodes (BAV99), op-amp buffer, then single-ended to differential into the codec (5 kΩ input) |
+| Return input | Same circuit, with the gain set for line or pedal level |
+| Outputs (main, send) | Codec differential out → op-amp differential to single-ended + reconstruction filter → ~1 kΩ series → jack, with a high-value pull-down against pops |
+| Op-amps | OPA1678 (dual, low noise, rail-to-rail out) everywhere: one part for every position. The OPA1642 (JFET input) is a pin-compatible upgrade for the two 1 MΩ buffers |
+| Op-amp rail | The filtered 9 V input, with a buffered 4.5 V reference. **9 V is final** (owner, 2026-11-28); see below |
+| Bypass | Monostable DPDT signal relay (Omron G6K-2F-Y, 3 V coil from the 3.3 V digital rail). **Not powered = bypass**, so the signal passes when the pedal is off or crashed. Mute the outputs while it switches |
+| Gain staging | Unity gain from the guitar to the codec: the codec clips at 2 V RMS = +8.2 dBu (5.7 Vpp), which meets the ≥ +8 dBu target (requirements §4). The output also reaches +8.2 dBu. Detailed calculation: next task |
+
+**Op-amp rail: why 9 V and not 18 V**
+- **What 18 V buys:** the op-amps swing about 17 Vpp instead of about 8 Vpp. That is about 6 dB more headroom: +17.8 dBu instead of +11.2 dBu before they clip.
+- **Why it matters in an analogue overdrive:** there the op-amp circuit *is* the effect. More headroom means a louder, more open sound before the circuit clips.
+- **Why it does not help here:**
+  - The codec clips first. Its full scale is 2 V RMS = +8.2 dBu, fixed by its 3.3 V supply.
+  - On 9 V, the op-amps already handle +11.2 dBu, 3 dB more than the codec takes.
+  - The distortion is made in software, so the analogue stages only need to stay clean up to the codec's limit.
+- **When 18 V would help:** only together with a pad (an attenuator) in front of the codec, for very hot sources such as line-level gear in the FX loop. Each 6 dB of pad also costs 6 dB of noise floor, out of the codec's 119 dB.
+- **What it costs:** a charge pump. That is an extra chip, more current, and a switching noise source next to the audio; it must run well above 20 kHz.
+- **Decision: 9 V** (owner, 2026-11-28).
+
+### 3.4 Power (9 V in)
+- **Input:**
+  - The pedal standard: a 5.5 × 2.1 mm barrel, centre-negative (Boss style), 9 V. It is the plug on Boss, Voodoo Lab and Truetone supplies, so any pedal power supply fits. Jack: Cliff FC68148 (DC10A), with a 2.1 mm pin.
+  - Reverse polarity: a P-MOSFET, which drops less than a Schottky diode.
+  - Overvoltage: a 20 V TVS and a resettable fuse.
+- **3.3 V digital:** a TI LMR51430YFDDCR buck (4.5–36 V in, 1.1 MHz).
+  - It runs in **forced PWM**: a fixed frequency at every load.
+  - The power-saving mode of other variants skips pulses at light load, which puts ripple into the audio band.
+- **Backlight:** a second LMR51430, used as a 160 mA constant-current source at 500 kHz.
+  - The different switching frequency keeps the two converters from beating against each other. Two free-running converters at nearly the same frequency produce a tone at their difference frequency, which can land in the audio band.
+  - Here the difference is about 600 kHz.
+- **Analogue:**
+  - A 5 V pre-regulator (L78L05), then a low-noise LDO (TPS7A2033) for the codec's 3.3 V analogue supply.
+  - The op-amps run from the filtered 9 V input.
+  - Each rail gets its own filtering, and the layout needs an analogue ground plan.
+- **Power budget at 9 V:**
+
+| Load | Rail | Current | Source |
+|---|---|---|---|
+| MCU at 480 MHz | 3.3 V digital | 150–250 mA | estimate |
+| SDRAM | 3.3 V digital | 50–80 mA | estimate |
+| Display logic | 3.3 V digital | 13 mA typ | display spec |
+| Relay coil | 3.3 V digital | ~30 mA | estimate, check the G6K datasheet |
+| Backlight | LED driver | 160 mA at 3.2 V, full brightness | display spec |
+| Codec | 3.3 V analogue (linear from 9 V) | 26.7 mA | TAC5242 datasheet |
+| Op-amps | 9 V | ~15 mA | estimate |
+
+- **Total:**
+  - **Typical:** backlight at half, MCU at the low end: ≈ 1.7 W, or ≈ **190 mA**.
+  - **Worst case:** backlight at full, MCU busy: ≈ 2.5 W, or ≈ **280 mA**.
+  - The buck efficiency is assumed to be 85 %.
+- So the ≤ 300 mA target (H2) holds even at full brightness.
+
+### 3.5 Display, controls and connectivity
+**Owner request (2026-11-28):**
+- A large control screen, with several buttons and knobs beside it for quick control.
+- Two footswitches: FS1 cycles through the presets, FS2 switches to the selected one.
+- USB-C, and no radio.
+- The display below is accepted (Q13, owner).
+- Layout: screen top left, knobs and buttons top right, footswitches bottom left and bottom right, so the knobs are far from the feet.
+- Three identical endless knobs: SELECT, VALUE and VOLUME. Effects have anywhere from 1 to 10 parameters, so a row of fixed parameter knobs does not fit.
+
+**The display: which one, what drives it, what powers it.**
+
+| Question | Answer |
+|---|---|
+| Which display | **3.5" IPS TFT, 320 × 480, 800 cd/m²:** Focus LCDs E35RM-I-XS800-N, with an ST7796SI controller and a full datasheet. IPS reads from any angle, including looking down at the floor. 800 cd/m² stays readable under stage lights |
+| What drives it | **The main MCU, directly,** over 4-wire SPI with DMA. The controller keeps the image in its own memory, so the MCU only sends what changes |
+| How fast | The ST7796S is rated for a 66 ns SPI write cycle, so 15 MHz at most (datasheet, 4-SPI timing table). A full-screen redraw is 480 × 320 × 16 bit = 2.46 Mbit, so **≈ 160 ms** within spec. A changed value or a meter takes a few ms. Running SPI faster than rated is common, but out of spec |
+| Faster mode, also wired (owner, Q14) | The panel's **8-bit parallel** mode is also rated at 66 ns per write. At 2 bytes per pixel, a full screen takes **≈ 20 ms**, 8× faster. The pin map keeps 8 port-B pins for its data lines (LCD_DB0–7). The panel's IM2 pin picks the mode: high = SPI, low = 8-bit parallel. So a resistor choice switches it, and no respin is needed |
+| Panel connections | IM0, IM1 high; IM2 high or low through a resistor option. RD pulled up to 3.3 V. VSYNC, HSYNC, PCLK, DE to GND (RGB mode unused). XR, YD, XL, YU not connected (no touch). WR/SCL = LCD_SCK, SDA = LCD_MOSI, SDO = LCD_MISO (optional), RS = LCD_DC, CS = LCD_CS, RESET = LCD_RST. DB0–DB7 = LCD_DB0–7; DB8–DB17 to GND |
+| Why no second MCU | The audio runs in a high-priority interrupt and the UI in the background. Drawing can slow the UI down, but it can never interrupt the audio. One MCU means one firmware, one USB update path, and no protocol between two chips. The DSP target is ≤ 70 % CPU, which leaves ~30 % for the UI. The H743 also has a 2D graphics accelerator (Chrom-ART) for fills and copies. We measure this on the dev board; a second MCU stays a fallback, not a plan |
+| What powers it | **Logic:** the 3.3 V digital rail (13 mA typ). **Backlight:** 8 LEDs in parallel, 3.2 V, 160 mA, from its own constant-current driver, dimmed by the MCU's DAC. We avoid PWM dimming: it switches 160 mA on and off at hundreds of Hz to a few kHz, which can leak into the audio as a whine |
+| Stock | It was out of stock at Focus LCDs when checked. Fallback: a generic ST7796S 3.5" panel |
+
+**Front panel** (owner, 2026-11-28):
+```
+ ┌──────────────────────────────────────────────────┐
+ │  ┌──────────────────────────────┐   ( SELECT )    │
+ │  │                              │                 │
+ │  │      3.5" screen             │   ( VALUE )     │
+ │  │      chain / parameters      │                 │
+ │  │                              │   ( VOLUME )    │
+ │  └──────────────────────────────┘  [BACK] [SAVE]  │
+ │                                                  │
+ │   ( FS1 )                              ( FS2 )    │
+ │   scroll                               activate   │
+ └──────────────────────────────────────────────────┘
+```
+- **Three identical knobs:** endless encoders with a push button built into the shaft (Bourns PEC11R-4220F-S0024). They share the same look, feel and knob caps, and one footprint.
+  - **SELECT:** on the home screen (effect chain + preset name), turn to pick an effect and push to open it. Inside the effect, turn to scroll through its 1 to 10 parameters.
+  - **VALUE:** changes the parameter SELECT points at. Push resets it to the default.
+  - **VOLUME:** the master volume, applied digitally and shown on the screen while it moves. Push to mute (handy while tuning).
+- **The one trade-off:** an endless VOLUME knob has no end stops, so its position does not show the volume; the screen does. The volume is stored, so it comes back the same after power-off.
+- **BACK:** one level up; hold it for the home screen. **SAVE:** store the preset.
+- **FS1:** scroll to the next preset (it flashes on the screen). **FS2:** switch to it. Hold FS2 for bypass, hold FS1 for the tuner (firmware proposals).
+- The screen is used in landscape (480 × 320). The panel's flat cable then leaves at its left or right side, which matters for the PCB placement.
+- The size of the top panel follows from this sketch and sets the enclosure (mechanical). The display alone is 85 × 56 mm.
+
+**Controls and connectivity:**
+
+| Function | Proposal |
+|---|---|
+| Knobs | 3 × Bourns PEC11R-4220F-S0024: 6 mm metal flatted shaft, 20 mm long, M7 × 0.75 threaded bushing with a nut to the panel, 24 detents, push switch (20,000 cycles). Pin code 4 = horizontal/rear facing, for a board parallel to the panel. Values never jump when a preset loads, because they live on the screen |
+| Knob caps | 3 × the same cap for a 6 mm flatted shaft, chosen with the mechanical design |
+| Buttons | 2 × 12 mm tactile buttons with caps (Omron B3F-4055): BACK and SAVE |
+| Footswitches | 2 × soft-touch momentary (PBS24B4), each with a status LED. FS1: scroll presets. FS2: activate the selected one |
+| Expression | TRS jack → RC filter + clamp → MCU ADC |
+| USB | USB-C 2.0 device: firmware updates through the STM32 ROM DFU bootloader, the editor protocol, later USB-MIDI. Not a power input. ESD array (USBLC6-2SC6) and 5.1 kΩ CC resistors |
+| Debug | 2 × 5 1.27 mm SWD header, or a Tag-Connect footprint |
+| Storage | QSPI NOR flash for presets and data. microSD: **Could** |
+| MIDI | TRS type A in + optocoupler: **Could** |
+| Wireless | None in v1 (owner decision) |
+
+### 3.6 Pin map
+- **File:** [hardware/Spidola_V1/pinmap.csv](../hardware/Spidola_V1/pinmap.csv). It lists all 144 pins with the net name, function, alternate-function (AF) number, direction, block and notes. The firmware will mirror it.
+- **Source:** ST's machine-readable pin data for the STM32H743ZITx (LQFP-144), the same data STM32CubeMX uses ([STM32_open_pin_data](https://github.com/STMicroelectronics/STM32_open_pin_data)). A script checked three things:
+  - every function exists on its pin;
+  - no pin or net is used twice;
+  - every switch input has its own interrupt line.
+- **Result:** 100 of the 114 I/O pins are assigned. That includes 7 reserved pins and the 8 for the display's parallel option. 14 are spare.
+
+| Block | Pins | Peripheral | Notes |
+|---|---|---|---|
+| SDRAM | 39 | FMC bank 1, AF12 | Same bank and address as the Daisy Seed (0xC0000000). Chip select and clock enable are on PC4/PC5, not on the PC2_C/PC3_C analog-switch pads |
+| QSPI flash | 6 | QUADSPI bank 1, AF9/AF10 | PF6–PF10 + PG6, the Daisy Seed's pins, so its flash driver carries over |
+| Codec | 4 + 1 | SAI1, AF6 | PE3–PE6, as on the Daisy Seed. Block A sends BCLK, FSYNC and the data to the codec; block B receives. No MCLK: the codec runs from BCLK (64 × 48 kHz = 3.072 MHz). CODEC_GPO is an optional interrupt |
+| Display | 7 + 8 | SPI1 (AF5) on PA5–PA7; GPIO for CS, DC, RST; DAC1_OUT1 (PA4) for backlight dimming | + LCD_DB0–7 on port B for the parallel option |
+| Knobs | 9 | TIM4, TIM3, TIM5 in encoder mode (AF2) | The timers count knob steps in hardware, so no step is lost while the CPU is busy |
+| Buttons, footswitches, LEDs, expression, relay | 9 | GPIO; expression pedal on ADC channel 11 (PC1) | |
+| USB | 3 | USB OTG FS (AF10) on PA11/PA12; VBUS sense on PA9 | The ROM DFU bootloader uses exactly these pins |
+| Debug | 5 | SWD (PA13, PA14, SWO on PB3); UART test pads on PB14/PB15 | The UART pads also reach the bootloader, as a backup to USB |
+| Clock | 2 | 16 MHz crystal on PH0/PH1 | |
+| Reserved | 7 | SDMMC1 (microSD) on PC8–PC12 + PD2; USART6_RX (MIDI in) on PG9 | Could features: keep these pins free |
+
+- **Bootloader pins:** the factory bootloader (AN2606 Rev 47, Table 99) listens for a host on PA3, PA10, PB11 and PB15 (UART receive), and on several I2C and SPI pins.
+  - Nothing that toggles sits on PA3, PA10 or PB11.
+  - PB15 (debug UART) gets a pull-up.
+  - The display and SDRAM pins that double as bootloader I2C/SPI pins are harmless: those chips only listen.
+- **Avoided pins:**
+  - PC13–PC15 are in the backup domain, with weak outputs.
+  - PC2_C and PC3_C are analog-switch pads.
+  - Both stay free.
+- **Power pins:** the CSV has a note for each.
+  - VCAP: 2.2 µF each, ESR < 100 mΩ (datasheet).
+  - PDR_ON to VDD.
+  - BOOT0: pull-down + BOOT button.
+  - NRST: 100 nF + RESET button.
+  - The decoupling values follow ST's hardware guide AN4938; check them there.
+
+## 4. Firmware consequences
+- STM32CubeH7 HAL/LL (BSD-3), libDaisy drivers (MIT) and DaisySP (MIT) are all compatible with our GPL. DaisySP is plain C++ and also runs in the PC simulator.
+- **Display UI:** LVGL (MIT) is a candidate GUI library. It draws only the changed areas, and it supports the H743's graphics accelerator.
+- **Dev board before our PCB:**
+  - A Daisy Seed3 ($34.99), as a *dev kit only*, not in the product. It has the same CPU family and the same codec, so firmware, latency and codec measurements carry over.
+  - Alternative: a NUCLEO-H743ZI2. It has the exact MCU and a built-in debugger, but no codec and no SDRAM.
+
+## 5. Next steps
+1. Owner: draw the schematic in KiCad 10.0 (`hardware/Spidola_V1/`) from `parts-list.xlsx` and `pinmap.csv`. The display is wired for both SPI and 8-bit parallel (owner, Q14).
+2. Gain staging for the audio sheet.
+3. Review the schematic against the datasheets.
+
+## Sources
+- **Local copies** of the datasheets that could be downloaded are in `hardware/datasheets/`. They are not in git (manufacturer copyright). Every part's link is in `parts-list.xlsx`.
+- STM32H743 documents from ST (open them in a browser; ST blocks scripted downloads):
+  - [datasheet DS12110](https://www.st.com/resource/en/datasheet/stm32h743zi.pdf)
+  - [reference manual RM0433](https://www.st.com/resource/en/reference_manual/rm0433-stm32h742-stm32h743753-and-stm32h750-value-line-advanced-armbased-32bit-mcus-stmicroelectronics.pdf)
+  - [errata ES0392](https://www.st.com/resource/en/errata_sheet/es0392-stm32h742xig-and-stm32h743xig-device-errata-stmicroelectronics.pdf)
+  - [AN4938, hardware getting started](https://www.st.com/resource/en/application_note/an4938-getting-started-with-stm32h74xig-and-stm32h75xig-mcu-hardware-development-stmicroelectronics.pdf)
+  - [AN2606, bootloader](https://www.st.com/resource/en/application_note/an2606-introduction-to-system-memory-boot-mode-on-stm32-mcus-stmicroelectronics.pdf)
+  - [AN2867, oscillator design](https://www.st.com/resource/en/application_note/an2867-guidelines-for-oscillator-design-on-stm8afals-and-stm32-mcusmpus-stmicroelectronics.pdf)
+- [ST open pin data](https://github.com/STMicroelectronics/STM32_open_pin_data): `mcu/STM32H743ZITx.xml` and `mcu/IP/GPIO-STM32H747_gpio_v1_0_Modes.xml`, the source of the pin map
+- [ST7796S controller datasheet](https://focuslcds.com/wp-content/uploads/Drivers/ST7796S.pdf): 4-SPI and 8080 timing tables
+- Daisy schematics: [Seed rev 7 (reduced)](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/seed/ES_Daisy_Seed_Rev7.pdf), [Seed2 DFM rev 5 (reduced)](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/seed2-dfm/ES_Daisy_Seed2_DFM_Rev5-REDUCED.pdf)
+- libDaisy: [sdram.cpp](https://github.com/electro-smith/libDaisy/blob/master/src/dev/sdram.cpp), [daisy_seed.h](https://github.com/electro-smith/libDaisy/blob/master/src/daisy_seed.h), [Makefile](https://github.com/electro-smith/libDaisy/blob/master/core/Makefile)
+- TI TAC5242: [product page](https://www.ti.com/product/tac5242), [datasheet SLASF27A](https://www.ti.com/lit/pdf/SLASF27)
+- TI LMR51430: [datasheet SLUSEF4A](https://www.ti.com/lit/ds/symlink/lmr51430.pdf) (variants: §5; inductor and capacitor values: Tables 9-1 and 9-2)
+- Display: [E35RM-I-XS800-N spec](https://focuslcds.com/wp-content/uploads/Specs/E35RM-I-XS800-N_Spec.pdf), [product page](https://focuslcds.com/product/E35RM-I-XS800-N/)
+- [AK4619VN product brief](https://mouser.com/datasheet/2/1431/Asahi_ak4619vn_Product_Brief-3476019.pdf)
+- ST community on H723 + PSRAM: [APS12808 on H723](https://community.st.com/stm32-mcus-products-25/apmemory-aps12808-ospi-memory-connection-to-stm32h723zgt6-156209), [memory-mapped write issues](https://community.st.com/stm32-mcus-products-25/stm32h723-problem-with-serial-ram-in-memory-mapped-mode-42484)
+- Bourns datasheets: [PEC11R encoder](https://www.bourns.com/docs/product-datasheets/pec11r.pdf) (How To Order, shaft dimensions)
+- Pedal power standard (5.5 × 2.1 mm, centre-negative): [Voodoo Lab cable](https://long-mcquade.com/11179/Guitars/Cables-Power-Supplies/Voodoo-Lab/5-5mm-x-2-1mm-Standard-Center-Negative-Straight.htm), [Voodoo Lab Pedal Power ISO-5](https://www.guitarcenter.com/Voodoo-Lab/Pedal-Power-ISO-5-Power-Supply-1273887996416.gc); jack: [Cliff FC68148 (DC10A)](https://www.digikey.ie/en/products/detail/cliff-electronic-components-ltd/FC68148/20532435)
+- LCSC part pages: the LCSC numbers in `parts-list.xlsx` (for example [STM32H743ZIT6, C114408](https://www.lcsc.com/product-detail/C114408.html))

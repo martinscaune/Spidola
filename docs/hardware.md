@@ -50,11 +50,11 @@ What this means for us:
   - It is the same die as the Daisy's H750, so libDaisy drivers (MIT) port with little change.
   - The firmware fits in the internal flash, with no bootloader tricks.
   - No BGA anywhere: a 16-bit SDRAM in TSOP-II-54 next to an LQFP-144 is a proven pairing.
-- **SDRAM:** a 32 MB W9825G6KH-6I by default. The 64 MB IS42S16320F-7TL has the same footprint, so the choice can wait until ordering.
+- **SDRAM:** 32 MB W9825G6KH-6I for v1 (owner, 2026-11-29). The 64 MB IS42S16320F-7TL has the same footprint and pinout and is kept for v2.
   - 32 MB holds about 2.9 min of mono float audio at 48 kHz; 64 MB about 5.8 min.
   - A 16-bit bus at ~100 MHz gives ~200 MB/s. Audio needs a few MB/s, so a 32-bit bus buys nothing.
-- **Pins:** 100 of the 114 I/O pins are assigned and 14 are spare; see §3.6.
-- **Check:** the H743 must be **silicon revision V** (480 MHz; revision Y is limited to 400 MHz).
+- **Pins:** 101 of the 114 I/O pins are assigned and 13 are spare; see §3.6.
+- **Check:** the datasheet promises 480 MHz only for **silicon revision V** (DS12110 Rev 11, note 3 under the feature table); revision Y runs at 400 MHz. The errata (ES0392 Table 2) also lists newer revisions T, 4, 5 and 6, grouped with V, but the datasheet does not state their speed. Check the revision mark on the chips you buy.
 - **Considered and not chosen:**
   - STM32H723 + PSRAM: fewer memory pins, but errata on memory-mapped PSRAM writes, and only 8 MB.
   - STM32H750: cheapest, but only 128 KB of flash.
@@ -77,22 +77,30 @@ What this means for us:
 - **Alternatives considered:** AKM AK4619VN (4 in / 4 out in one chip, but needs I2C and has lower specs) and the PCM3060 (older, lower specs).
 
 ### 3.3 Analogue front end and outputs
-| Function | Proposal |
+**Signal levels (gain staging):** unity gain from the guitar to the output. The codec takes 2 V RMS differential (+8.2 dBu, 5.7 Vpp) at full scale. So each input is split into two legs of half the signal (+v/2 and −v/2), whose difference is the guitar signal itself. The codec then clips at +8.2 dBu, which meets the ≥ +8 dBu target (requirements §4). The output path mirrors this: the codec's differential output becomes single-ended at unity gain, up to +8.2 dBu.
+
+**Mid-rail reference: 3.75 V, not 4.5 V.** The OPA1678's input common-mode range is (V−) + 0.5 V to (V+) − 2 V (datasheet, input voltage range). On 9 V that is 0.5–7.0 V.
+- With a 4.5 V reference, the 1 MΩ input buffer could only rise 2.5 V before clipping: +7.2 dBu, below the codec's +8.2 dBu.
+- A 3.75 V reference centres the range: ±3.25 V, or +9.4 dBu. So the codec stays the limit.
+- The output stages swing rail to rail and have room to spare.
+
+| Block | Circuit and values |
 |---|---|
-| Instrument input | 1 MΩ to bias, RF filter (≈1 kΩ + 100 pF), clamp diodes (BAV99), op-amp buffer, then single-ended to differential into the codec (5 kΩ input) |
-| Return input | Same circuit, with the gain set for line or pedal level |
-| Outputs (main, send) | Codec differential out → op-amp differential to single-ended + reconstruction filter → ~1 kΩ series → jack, with a high-value pull-down against pops |
-| Op-amps | OPA1678 (dual, low noise, rail-to-rail out) everywhere: one part for every position. The OPA1642 (JFET input) is a pin-compatible upgrade for the two 1 MΩ buffers |
-| Op-amp rail | The filtered 9 V input, with a buffered 4.5 V reference. **9 V is final** (owner, 2026-11-28); see below |
-| Bypass | Monostable DPDT signal relay (Omron G6K-2F-Y, 3 V coil from the 3.3 V digital rail). **Not powered = bypass**, so the signal passes when the pedal is off or crashed. Mute the outputs while it switches |
-| Gain staging | Unity gain from the guitar to the codec: the codec clips at 2 V RMS = +8.2 dBu (5.7 Vpp), which meets the ≥ +8 dBu target (requirements §4). The output also reaches +8.2 dBu. Detailed calculation: next task |
+| Input (×2: guitar IN, FX RETURN) | Jack tip → 10 MΩ to GND (stops pops on plug-in) → 100 nF C0G/film → node → 1.1 MΩ to VREF (input ≈ 1 MΩ, high-pass 1.4 Hz) → 1 kΩ → op-amp + input with 100 pF C0G to GND (RF filter) and BAV99 clamps to 9V_A/GND → **buffer** (follower) |
+| Split into two legs | Buffer → **inverting stage, gain −0.5** (20 kΩ in, 10 kΩ ∥ 100 pF feedback, + input at VREF) → leg M (−v/2) → **inverting stage, gain −1** (10 kΩ / 10 kΩ ∥ 100 pF) → leg P (+v/2) |
+| Into the codec | Each leg → 49.9 Ω → 10 µF (low voltage coefficient, e.g. electrolytic with + to the op-amp, as the datasheet asks in §8.2; avoid X7R here) → INxP / INxM. The codec input is 5 kΩ, so the high-pass is ≈ 3 Hz. IN1 = guitar, IN2 = return |
+| Outputs (×2: main OUT, FX SEND) | OUTxP → 10 kΩ → + input, 10 kΩ ∥ 330 pF to VREF; OUTxM → 10 kΩ → − input, 10 kΩ ∥ 330 pF feedback: a **difference amplifier**, gain 1, with a 48 kHz low-pass against the DAC's ultrasonic noise. Use 0.1 % resistors for best common-mode rejection (1 % works). Then 10 µF (+ to the op-amp) → 100 Ω → jack, with 100 kΩ to GND on the jack side. OUT1 = main out (through the relay), OUT2 = send |
+| VREF | 9V_A → 100 kΩ / 71.5 kΩ divider (3.75 V at 9.0 V) + 22 µF → op-amp follower → 47 Ω → VREF net with 10 µF + 100 nF |
+| Op-amp rail (9V_A) | VIN_PROT → ferrite → 10 Ω → 220 µF + 100 nF; 100 nF at every op-amp. **9 V is final** (owner, 2026-11-28) |
+| Op-amp count | 3 per input × 2 + 1 per output × 2 + 1 for VREF = 9 sections = **5 × OPA1678** (one spare section, wired as a follower to VREF). The OPA1642 (JFET input) is a pin-compatible upgrade for the two buffers; it has its own common-mode limit to check |
+| Bypass relay | Omron G6K-2F-Y DC3, DPDT, coil 33 mA at 3 V, 91 Ω, so ≈ 36 mA from 3V3_D; pulls in at ≤ 80 % of 3 V (datasheet). Pole 1: COM = IN jack; NC = bypass wire; NO = input stage. Pole 2: COM = OUT jack; NC = bypass wire; NO = output stage. **Not powered = bypass**: the guitar passes when the pedal is off or crashed. Driver: 2N7002, 100 Ω from RELAY_EN, 100 kΩ gate pull-down (off at reset), 1N4148W across the coil. Mute the output in firmware while it switches |
 
 **Op-amp rail: why 9 V and not 18 V**
 - **What 18 V buys:** the op-amps swing about 17 Vpp instead of about 8 Vpp. That is about 6 dB more headroom: +17.8 dBu instead of +11.2 dBu before they clip.
 - **Why it matters in an analogue overdrive:** there the op-amp circuit *is* the effect. More headroom means a louder, more open sound before the circuit clips.
 - **Why it does not help here:**
   - The codec clips first. Its full scale is 2 V RMS = +8.2 dBu, fixed by its 3.3 V supply.
-  - On 9 V, the op-amps already handle +11.2 dBu, 3 dB more than the codec takes.
+  - On 9 V, the op-amp outputs swing to +11.2 dBu, and their inputs accept +9.4 dBu with the 3.75 V reference. Both are above the codec's +8.2 dBu.
   - The distortion is made in software, so the analogue stages only need to stay clean up to the codec's limit.
 - **When 18 V would help:** only together with a pad (an attenuator) in front of the codec, for very hot sources such as line-level gear in the FX loop. Each 6 dB of pad also costs 6 dB of noise floor, out of the codec's 119 dB.
 - **What it costs:** a charge pump. That is an extra chip, more current, and a switching noise source next to the audio; it must run well above 20 kHz.
@@ -120,7 +128,7 @@ What this means for us:
 | MCU at 480 MHz | 3.3 V digital | 150–250 mA | estimate |
 | SDRAM | 3.3 V digital | 50–80 mA | estimate |
 | Display logic | 3.3 V digital | 13 mA typ | display spec |
-| Relay coil | 3.3 V digital | ~30 mA | estimate, check the G6K datasheet |
+| Relay coil | 3.3 V digital | ~36 mA | G6K datasheet: 33 mA at 3 V, 91 Ω |
 | Backlight | LED driver | 160 mA at 3.2 V, full brightness | display spec |
 | Codec | 3.3 V analogue (linear from 9 V) | 26.7 mA | TAC5242 datasheet |
 | Op-amps | 9 V | ~15 mA | estimate |
@@ -150,7 +158,7 @@ What this means for us:
 | Faster mode, also wired (owner, Q14) | The panel's **8-bit parallel** mode is also rated at 66 ns per write. At 2 bytes per pixel, a full screen takes **≈ 20 ms**, 8× faster. The pin map keeps 8 port-B pins for its data lines (LCD_DB0–7). The panel's IM2 pin picks the mode: high = SPI, low = 8-bit parallel. So a resistor choice switches it, and no respin is needed |
 | Panel connections | IM0, IM1 high; IM2 high or low through a resistor option. RD pulled up to 3.3 V. VSYNC, HSYNC, PCLK, DE to GND (RGB mode unused). XR, YD, XL, YU not connected (no touch). WR/SCL = LCD_SCK, SDA = LCD_MOSI, SDO = LCD_MISO (optional), RS = LCD_DC, CS = LCD_CS, RESET = LCD_RST. DB0–DB7 = LCD_DB0–7; DB8–DB17 to GND |
 | Why no second MCU | The audio runs in a high-priority interrupt and the UI in the background. Drawing can slow the UI down, but it can never interrupt the audio. One MCU means one firmware, one USB update path, and no protocol between two chips. The DSP target is ≤ 70 % CPU, which leaves ~30 % for the UI. The H743 also has a 2D graphics accelerator (Chrom-ART) for fills and copies. We measure this on the dev board; a second MCU stays a fallback, not a plan |
-| What powers it | **Logic:** the 3.3 V digital rail (13 mA typ). **Backlight:** 8 LEDs in parallel, 3.2 V, 160 mA, from its own constant-current driver, dimmed by the MCU's DAC. We avoid PWM dimming: it switches 160 mA on and off at hundreds of Hz to a few kHz, which can leak into the audio as a whine |
+| What powers it | **Logic:** the 3.3 V digital rail (13 mA typ). **Backlight:** 8 LEDs in parallel, 3.2 V, 160 mA, from its own constant-current driver, dimmed by the MCU's DAC. The driver's enable pin comes from the MCU (LCD_BL_EN, pulled low), so the backlight stays dark until the firmware has drawn the first screen. We avoid PWM dimming: it switches 160 mA on and off at hundreds of Hz to a few kHz, which can leak into the audio as a whine |
 | Stock | It was out of stock at Focus LCDs when checked. Fallback: a generic ST7796S 3.5" panel |
 
 **Front panel** (owner, 2026-11-28):
@@ -198,14 +206,14 @@ What this means for us:
   - every function exists on its pin;
   - no pin or net is used twice;
   - every switch input has its own interrupt line.
-- **Result:** 100 of the 114 I/O pins are assigned. That includes 7 reserved pins and the 8 for the display's parallel option. 14 are spare.
+- **Result:** 101 of the 114 I/O pins are assigned. That includes 7 reserved pins and the 8 for the display's parallel option. 13 are spare.
 
 | Block | Pins | Peripheral | Notes |
 |---|---|---|---|
 | SDRAM | 39 | FMC bank 1, AF12 | Same bank and address as the Daisy Seed (0xC0000000). Chip select and clock enable are on PC4/PC5, not on the PC2_C/PC3_C analog-switch pads |
 | QSPI flash | 6 | QUADSPI bank 1, AF9/AF10 | PF6–PF10 + PG6, the Daisy Seed's pins, so its flash driver carries over |
 | Codec | 4 + 1 | SAI1, AF6 | PE3–PE6, as on the Daisy Seed. Block A sends BCLK, FSYNC and the data to the codec; block B receives. No MCLK: the codec runs from BCLK (64 × 48 kHz = 3.072 MHz). CODEC_GPO is an optional interrupt |
-| Display | 7 + 8 | SPI1 (AF5) on PA5–PA7; GPIO for CS, DC, RST; DAC1_OUT1 (PA4) for backlight dimming | + LCD_DB0–7 on port B for the parallel option |
+| Display | 8 + 8 | SPI1 (AF5) on PA5–PA7; GPIO for CS, DC, RST; DAC1_OUT1 (PA4) for backlight dimming; LCD_BL_EN (PG11) switches the backlight driver | + LCD_DB0–7 on port B for the parallel option |
 | Knobs | 9 | TIM4, TIM3, TIM5 in encoder mode (AF2) | The timers count knob steps in hardware, so no step is lost while the CPU is busy |
 | Buttons, footswitches, LEDs, expression, relay | 9 | GPIO; expression pedal on ADC channel 11 (PC1) | |
 | USB | 3 | USB OTG FS (AF10) on PA11/PA12; VBUS sense on PA9 | The ROM DFU bootloader uses exactly these pins |
@@ -213,20 +221,24 @@ What this means for us:
 | Clock | 2 | 16 MHz crystal on PH0/PH1 | |
 | Reserved | 7 | SDMMC1 (microSD) on PC8–PC12 + PD2; USART6_RX (MIDI in) on PG9 | Could features: keep these pins free |
 
-- **Bootloader pins:** the factory bootloader (AN2606 Rev 47, Table 99) listens for a host on PA3, PA10, PB11 and PB15 (UART receive), and on several I2C and SPI pins.
+- **Bootloader pins:** the factory bootloader (AN2606 Rev 71, Table 145) listens for a host on PA3, PA10, PB11 and PB15 (UART receive), and on several I2C and SPI pins.
   - Nothing that toggles sits on PA3, PA10 or PB11.
-  - PB15 (debug UART) gets a pull-up.
+  - On its receive pins (PA10, PB11, PB15) the bootloader turns on internal pull-ups, so PB15 needs no resistor.
   - The display and SDRAM pins that double as bootloader I2C/SPI pins are harmless: those chips only listen.
 - **Avoided pins:**
   - PC13–PC15 are in the backup domain, with weak outputs.
   - PC2_C and PC3_C are analog-switch pads.
   - Both stay free.
 - **Power pins:** the CSV has a note for each.
-  - VCAP: 2.2 µF each, ESR < 100 mΩ (datasheet).
+  - VCAP: **join both pins**, with a 2.2 µF ceramic at each, ESR < 100 mΩ (AN4938 §2.2, datasheet Table 15).
   - PDR_ON to VDD.
   - BOOT0: pull-down + BOOT button.
   - NRST: 100 nF + RESET button.
-  - The decoupling values follow ST's hardware guide AN4938; check them there.
+  - Decoupling (AN4938 Rev 7, §2.2): 100 nF per VDD pin + one 4.7 µF; VDDA and VDD33_USB 100 nF + 1 µF each; VBAT to VDD with 100 nF.
+- **Errata** (ES0392 Rev 16): nothing changes the pin choices. Firmware notes:
+  - clock the QUADSPI from a PLL, not HCLK (2.7.6);
+  - set the SDRAM timings with the delays in 2.6.6;
+  - clear the backup domain after power-on (2.2.32).
 
 ## 4. Firmware consequences
 - STM32CubeH7 HAL/LL (BSD-3), libDaisy drivers (MIT) and DaisySP (MIT) are all compatible with our GPL. DaisySP is plain C++ and also runs in the PC simulator.
@@ -236,8 +248,8 @@ What this means for us:
   - Alternative: a NUCLEO-H743ZI2. It has the exact MCU and a built-in debugger, but no codec and no SDRAM.
 
 ## 5. Next steps
-1. Owner: draw the schematic in KiCad 10.0 (`hardware/Spidola_V1/`) from `parts-list.xlsx` and `pinmap.csv`. The display is wired for both SPI and 8-bit parallel (owner, Q14).
-2. Gain staging for the audio sheet.
+1. Owner: finish the schematic in KiCad 10.0 (`hardware/Spidola_V1/`, 7 pages) from `parts-list.xlsx` and `pinmap.csv`: draw the TAC5242 symbol and footprint, then wire the pages. The display is wired for both SPI and 8-bit parallel (owner, Q14).
+2. Owner: set every symbol's value to the exact part number, then check and assign every footprint against its datasheet, before layout.
 3. Review the schematic against the datasheets.
 
 ## Sources

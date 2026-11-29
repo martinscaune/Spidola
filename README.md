@@ -5,7 +5,7 @@ An open-source, programmable multi-effect guitar pedal:
 - an FX loop you can drop anywhere in the chain,
 - an SDK, so anyone can write their own effects.
 
-> **Status: Phase 2, parts selection.** There is nothing to build yet. See the [roadmap](docs/roadmap.md).
+> **Status: Phase 3, schematic in progress** (KiCad 10.0, `hardware/Spidola_V1/`). There is nothing to build yet. See the [roadmap](docs/roadmap.md).
 
 ## 1. Overview
 - **Goal:** a pedal the owner wants to play with and program. It is shared openly, so others can build it, modify it, or order an assembled unit from the owner.
@@ -60,15 +60,18 @@ Pedalboard/
 | 2026-11-28 | **Display (Q13):** 3.5" IPS, 320 × 480, 800 cd/m² (Focus LCDs E35RM-I-XS800-N), driven directly by the MCU. | owner |
 | 2026-11-28 | **Footswitches:** FS1 cycles through the presets, FS2 switches to the selected one. Replaces "FS2 returns to the main configuration" above. | owner |
 | 2026-11-28 | **DC input:** the pedal standard, 9 V on a 5.5 × 2.1 mm barrel, centre-negative (Boss style), so any pedal power supply fits. | owner |
-| 2026-11-28 | **Op-amp rail: 9 V (Q12), final.** No charge pump. The codec clips at +8.2 dBu, below what the op-amps handle on 9 V (+11.2 dBu). | owner |
+| 2026-11-28 | **Op-amp rail: 9 V (Q12), final.** No charge pump. The codec clips at +8.2 dBu, below what the op-amps handle on 9 V (+9.4 dBu at the inputs with a 3.75 V reference, +11.2 dBu at the outputs). | owner |
 | 2026-11-28 | **Front panel:** screen top left, knobs and buttons top right, footswitches bottom left and bottom right. One SELECT knob (turn to scroll, push to select, turn to change the value) and one master volume knob, because effects have 1 to 10 parameters. Replaces the proposal of 4 parameter knobs under the screen. | owner |
 | 2026-11-28 | **Knobs:** three identical endless knobs with push: SELECT (scroll and select), VALUE (change the selected parameter) and VOLUME (master volume, shown on the screen). Same look, feel and knob caps. Replaces "one SELECT knob and one master volume knob" above. | owner |
 | 2026-11-28 | **Buttons (Q5):** BACK and SAVE next to the knobs. | owner |
 | 2026-11-28 | **Display interface (Q14): wire both** SPI and 8-bit parallel. A resistor on the panel's IM2 pin picks the mode. Start with SPI; switch to parallel if the UI feels slow. | owner |
+| 2026-11-28 | **First batch:** 5 boards with the surface-mount parts assembled by JLC. Each builder adds the through-hole parts, display, knobs and enclosure. Enclosure machining by a CNC contact. | owner |
 | 2026-11-28 | Cleanup: every decision is credited to the owner. Deleted the files with no purpose: `docs/platform.md` (the rejected module comparison), the empty `.tmp.driveupload/` folder and a stale Windows `.vscode/` config. | owner |
+| 2026-11-29 | **SDRAM:** 32 MB W9825G6KH-6I for v1; the 64 MB IS42S16320F-7TL (same footprint) is for v2. Replaces "choose at order time". | owner |
+| 2026-11-29 | **Schematic pages:** root block diagram + 7 pages grouped by job: Power (includes the analogue rails), MCU, Memory, USB_Debug, Audio (codec, inputs, outputs, VREF, bypass, audio jacks), Display, Controls. Replaces the 11-page split. | owner |
 
 ## 5. Issues found
-These are in the old files. They are lessons for the new design, not things to fix.
+Errors in the old files, datasheets and libraries. They are lessons for the new design, not things to fix.
 - `old/…/BOM.xlsx`:
   - The ADC is an ADS127L01, a single-channel precision measurement ADC (about €13 each). The FX loop needs 2 inputs, so this means 2 ADCs plus a separate DAC (TAD5112). One 2-in / 2-out audio codec does the same job for less.
   - The BOM pairs an STM32H743 with a Teensy 4.1 just for the UI, which is two powerful MCUs. To be re-evaluated in Phase 2.
@@ -76,16 +79,19 @@ These are in the old files. They are lessons for the new design, not things to f
   - The effect order is hard-coded in the audio callback. The new chain engine makes the order data instead (C1).
   - The settings are a `volatile` struct read by the callback. `volatile` does not make multi-field updates safe: the callback can see half-updated settings. The new rule is atomics or a lock-free queue.
   - If PortAudio delivers more than 256 frames, the callback processes only 256 and leaves the rest of the output buffer unwritten, which gives clicks or garbage.
+- LMR51430 datasheet (SLUSEF4A): page 1 and Figure 6-1 name the package DBV (SOT-23, 1.45 mm high), but every orderable part and the package drawing are DDC (SOT-23-THIN, 1.1 mm max). Use the DDC drawing (pages 30–32) for the footprint.
 
 ## 6. Open questions
 - **Q2 Name check.** Before the website or any print, search TMview for SPIDOLA in classes 9 (electronics) and 15 (musical instruments).
   - Known clash: Demedash Effects sold a "Spidola" fuzz pedal (2020, now sold out). It is a small maker's model name, not a brand.
   - Names rejected earlier: "Holy Grail" (Electro-Harmonix reverb line) and "Pedalboard" (Spotify's Python library).
 - **Q7 Mechanical CAD tool.** The old `Pedalis.STL` looks like a SolidWorks export. Native files are fine, but every part is also published as STEP. FreeCAD would let others edit the native files too.
+- **Q15 Enclosure.** Recommended: Hammond **1590XX**, 145 × 121 × 39 mm with lid (Tayda sells the same size, with custom drilling and UV printing). Inside the top face it leaves about 135 × 111 mm. That fits the 3.5" display (85 × 56 mm), a two-column knob block beside it, and the two footswitches below. Too small: 1590J (145 × 95 mm), because the display plus the footswitch row needs about 110 mm of depth. Bigger fallback: 1590DD, 188 × 120 mm but only about 33–37 mm tall. Confirm the height with the measured footswitch.
 - **Q8 Selling assembled units in the EU.** It needs CE marking (EMC and RoHS), WEEE registration and invoicing/VAT. With no radio in v1, the Radio Equipment Directive does not apply. This affects Phase 2: an EMC-friendly layout.
 
 ## 7. Third-party
-- None yet. Candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT). All are compatible with our licenses.
+- `hardware/lib/`: footprints AO3407A, SMAJ20A and LMR51430YFDDCR, and STEP models for FC68148, AO3407A (the maker's AO3400A model, same SOT-23 body), SMAJ20A, LMR51430 (TI DDC6) and TAC5242 (TI RGE24). Downloaded by the owner from part libraries and maker sites. **Source and license to be confirmed before the repo goes public** (SnapEDA/SnapMagic parts are CC BY-SA 4.0 with their Design Exception 1.0; maker STEP files follow each maker's terms).
+- Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT). All are compatible with our licenses.
 
 ## 8. Changelog
 - **2026-11-28**
@@ -125,4 +131,20 @@ These are in the old files. They are lessons for the new design, not things to f
   - ST7796S checked: rated SPI clock is 15 MHz, so a full redraw takes ≈ 160 ms. New Q14 (display interface).
   - `parts-list.xlsx`: new Datasheet column with a link for every part. Local copies of 12 datasheets in `hardware/datasheets/`, which is not in git (manufacturer copyright).
   - Owner decisions: BACK and SAVE buttons kept (Q5 closed); display wired for both SPI and 8-bit parallel (Q14 closed).
+  - Backlight: enable pin on PG11 (LCD_BL_EN, pulled low) so the screen does not flash at power-on; dimming values set (160 mA at DAC 0 V, ≈ 6 mA at 3.3 V). Pin map: 101 assigned, 13 spare.
+  - Gain staging done (`docs/hardware.md` §3.3): unity gain, codec clips at +8.2 dBu. Mid-rail reference set to 3.75 V, because the OPA1678's input range ends 2 V below the rail (at 4.5 V the input buffer would clip at +7.2 dBu). Op-amp count: 5 × OPA1678.
+  - Owner decision: first batch of 5 boards with surface-mount assembly only; builders finish the rest.
+  - Enclosure sizes checked against Hammond's catalogue and the 1590J drawing (2.2 mm walls, inside ≈ 9.4 mm smaller than outside at the closed face). New Q15: 1590XX recommended.
+  - The owner downloaded the remaining datasheets (all parts except the footswitch, which has none) into `hardware/datasheets/`, now 26 files with readable names.
+  - The owner downloaded the ST documents. The pin map was checked against the STM32H743 datasheet (DS12110 Rev 11), AN4938 Rev 7, AN2606 Rev 71 and errata ES0392 Rev 16. Fixed: VCAP1 and VCAP2 are now joined (AN4938 §2.2); the power-pin notes now carry AN4938's capacitor values. The datasheet promises 480 MHz only for silicon revision V; the errata also lists newer revisions (T, 4, 5, 6) whose speed the datasheet does not state.
   - Owner decision: three identical knobs (SELECT, VALUE, VOLUME). `parts-list.xlsx`: 3 × Bourns PEC11R-4220F-S0024 (6 mm flatted shaft, M7 bushing) + 3 matching knob caps, no pot. Signal total ≈ $78.
+- **2026-11-29**
+  - Added the project libraries in `hardware/lib/`: `Spidola.kicad_sym` (symbols), `Spidola.pretty/` (footprints) and `3dmodels/`. Linked from `hardware/Spidola_V1/` through its `sym-lib-table` and `fp-lib-table` with paths relative to the project (`${KIPRJMOD}/../lib/`).
+  - `.gitignore`: KiCad 10's local history folder (`.history/`).
+  - LMR51430 datasheet: package name mismatch (DBV vs DDC) logged in Issues found.
+  - Owner decision: 32 MB SDRAM for v1, 64 MB for v2 (`docs/hardware.md`, `parts-list.xlsx`).
+  - Owner decision: schematic regrouped into 7 pages; Analogue_Power merges into Power, and Codec, Inputs, Outputs and Bypass_Jack into Audio.
+  - Owner placed most symbols on the 7 pages; the TAC5242 still needs its own symbol and footprint.
+  - `Codec.kicad_sch` renamed to `Audio.kicad_sch` to match its sheet name; deleted the 4 empty sheet files left by the regrouping (Analogue_Power, Inputs, Outputs, Bypass_Jack). Checked: all 8 pages load and plot.
+  - Owner's first footprints and STEP models added to `hardware/lib/`; listed under Third-party with their source still to confirm.
+  - KiCad stock-library check: 27 of 38 parts have symbol, footprint and 3D model in KiCad's own libraries. Missing footprints: FC68148, TAC5242 (TI's RGE0024R has 4 corner ground pads), FH28-50S, PEC11R.

@@ -11,12 +11,13 @@ The owner's six goals, as phases. Tick tasks when they are done.
 ```
 
 ## Now: the next five actions
-1. `[owner]` Draw the schematic in KiCad 10.0 (`hardware/Spidola_V1/`) from [parts-list.xlsx](../hardware/parts-list.xlsx) and [pinmap.csv](../hardware/Spidola_V1/pinmap.csv). Wire the display for both SPI and 8-bit parallel (Q14).
-2. Gain staging for the audio sheet.
-3. Review the schematic against the datasheets.
-4. `[owner]` Decide on a dev board for early firmware: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (same MCU, no codec).
-5. Start Phase 4 with the effect API and the PC simulator. No hardware needed.
-6. `[owner]` Before the website: TMview check for "SPIDOLA" (Q2).
+1. `[owner]` TAC5242: draw its symbol and footprint in `hardware/lib/` and place it on the Audio page.
+2. `[owner]` Finish the schematic: wire all 7 pages from [parts-list.xlsx](../hardware/parts-list.xlsx) and [pinmap.csv](../hardware/Spidola_V1/pinmap.csv). Wire the display for both SPI and 8-bit parallel (Q14).
+3. `[owner]` Set every symbol's value to the exact part number (LMR51430YFDDCR, W9825G6KH-6I, AO3407A, …).
+4. `[owner]` Footprint check and allocation, after the schematic and before layout (Phase 3).
+5. Review the schematic against the datasheets.
+6. `[owner]` Decide on a dev board for early firmware: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (same MCU, no codec).
+7. `[owner]` Before the website: TMview check for "SPIDOLA" (Q2).
 
 ## Phase 0: project setup
 - [x] Folder structure, working rules, README, .gitignore (2026-11-28)
@@ -69,16 +70,24 @@ The owner's six goals, as phases. Tick tasks when they are done.
 - [x] Q12 op-amp rail: 9 V (owner, 2026-11-28)
 - [x] ST7796S: rated SPI clock 15 MHz, full redraw ≈ 160 ms; both modes wired (Q14, owner) (2026-11-28)
 - [x] Datasheets: links in `parts-list.xlsx`, local copies in `hardware/datasheets/` (2026-11-28)
-- [ ] Analogue front end: 1 MΩ input buffer, input protection, gain staging to the codec, send/return levels, output buffer, headroom calculation
+- [x] Analogue front end: 1 MΩ input buffer, input protection, gain staging to the codec, send/return levels, output buffer, headroom: [hardware.md §3.3](hardware.md#33-analogue-front-end-and-outputs) (2026-11-28)
 - [ ] Bypass relay circuit (A5)
 - [x] Pin map draft: [pinmap.csv](../hardware/Spidola_V1/pinmap.csv), checked against ST pin data (2026-11-28)
 - [x] KiCad 10.0 project created: `hardware/Spidola_V1/` (owner, 2026-11-28)
-- [ ] Choose the enclosure; this sets the PCB outline (with `mechanical/`)
-- [ ] `[owner]` Footprints for every part in `parts-list.xlsx`
+- [x] Project libraries `hardware/lib/` (symbols, footprints, 3D models), linked with relative paths (2026-11-29)
+- [x] KiCad stock-library check: 27 of 38 parts complete; missing footprints FC68148, TAC5242, FH28-50S, PEC11R (2026-11-29)
+- [x] SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29)
+- [ ] `[owner]` Choose the enclosure (Q15: Hammond 1590XX recommended); this sets the PCB outline (with `mechanical/`). Get its drawing and STEP model from hammfg.com (the site blocks scripts)
+- [ ] `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (9.1 mm above the board, Neutrik drawing)
 - [ ] `[owner]` Buy a dev board for early firmware work: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (hardware.md §4)
 
 ## Phase 3: PCB rev A
-- [ ] Schematic in KiCad, plus the pin map
+- [x] Schematic pages: root block diagram + 7 pages (Power, MCU, Memory, USB_Debug, Audio, Display, Controls) (owner, 2026-11-29)
+- [ ] `[owner]` Schematic in KiCad, plus the pin map. Most symbols are placed; the codec is missing
+- [ ] `[owner]` TAC5242 symbol and footprint (RGE0024R: 24 pins, 2.1 mm exposed pad, 4 corner ground pads; datasheet p. 58–59)
+- [ ] `[owner]` Symbol values set to exact part numbers
+- [ ] `[owner]` Footprint check and allocation, after the schematic and before layout: every part checked against its datasheet; draw the missing ones (FC68148, FH28-50S, PEC11R) and fix wrong ones
+- [ ] `[owner]` Confirm the source and license of the downloaded footprints and 3D models in `hardware/lib/` (README §7) before the repo goes public
 - [ ] Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
 - [ ] Layout:
   - keep the analogue and digital sections apart,
@@ -86,7 +95,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
   - take the jack and switch positions from the mechanical CAD.
 - [ ] DRC, and a 3D check against the enclosure STEP
 - [ ] Fab outputs and a JLCPCB assembly quote
-- [ ] `[owner]` Order the PCBs and the remaining parts
+- [ ] `[owner]` Order 5 PCBs with one-sided surface-mount assembly at JLC. Through-hole parts, display, knobs and enclosure are added per unit by each builder
+- [ ] Build guide for the other builders: through-hole soldering, display, enclosure, flashing over USB
 - [ ] Bring-up plan: what to measure first, and in which order
 
 ## Phase 4: firmware (can start now)

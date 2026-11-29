@@ -2,9 +2,331 @@
 	(version 20260306)
 	(generator "eeschema")
 	(generator_version "10.0")
-	(uuid 1686a7bc-b48e-493a-8790-05c351004d3e)
+	(uuid "1686a7bc-b48e-493a-8790-05c351004d3e")
 	(paper "A4")
 	(lib_symbols)
+	(sheet
+		(at 123.19 27.94)
+		(size 38.1 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "0bfd6167-9f9d-44e8-8703-4d2be452930e")
+		(property "Sheetname" "MCU"
+			(at 123.19 27.2284 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "MCU.kicad_sch"
+			(at 123.19 53.9246 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 208.28 27.94)
+		(size 36.83 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "228d0f19-a4b5-45c6-b901-c51773003edc")
+		(property "Sheetname" "Memory"
+			(at 208.28 27.2284 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "Memory.kicad_sch"
+			(at 208.28 53.9246 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 27.94 62.23)
+		(size 45.72 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "351ccea5-08ac-4ca2-9a54-ac85b86f4469")
+		(property "Sheetname" "Audio"
+			(at 27.94 61.5184 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "Audio.kicad_sch"
+			(at 27.94 86.9446 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 166.37 27.94)
+		(size 36.83 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "4b51946e-df58-42a6-b183-c31f5aa9394e")
+		(property "Sheetname" "USB_Debug"
+			(at 166.37 27.2284 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "USB_Debug.kicad_sch"
+			(at 166.37 53.9246 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 27.94 95.25)
+		(size 45.72 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "a0611b3b-d0d7-4c40-8bff-f2433f3f91db")
+		(property "Sheetname" "Controls"
+			(at 27.94 94.5384 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "Controls.kicad_sch"
+			(at 27.94 116.1546 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "8")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 208.28 62.23)
+		(size 36.83 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "c39eba55-7ae8-47c9-8dab-a7779ade96e6")
+		(property "Sheetname" "Display"
+			(at 208.28 61.5184 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "Display.kicad_sch"
+			(at 208.28 86.9446 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 27.94 27.94)
+		(size 45.72 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "de7bc877-5205-402b-8c41-7bbfbf9c45bc")
+		(property "Sheetname" "Power"
+			(at 27.94 27.2284 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "Power.kicad_sch"
+			(at 27.94 53.9246 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e"
+					(page "2")
+				)
+			)
+		)
+	)
 	(sheet_instances
 		(path "/"
 			(page "1")

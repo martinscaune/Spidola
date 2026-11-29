@@ -21,6 +21,7 @@ build/
 fp-info-cache
 *.lck
 \#auto_saved_files#
+.history/
 hardware/*/production/
 
 # manufacturer datasheets: copyrighted, local copies only (links are in hardware/parts-list.xlsx)

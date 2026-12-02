@@ -78,6 +78,7 @@ The owner's six goals, as phases. Tick tasks when they are done.
 - [x] KiCad stock-library check: 27 of 38 parts complete; missing footprints FC68148, TAC5242, FH28-50S, PEC11R (2026-11-29)
 - [x] SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29)
 - [ ] `[owner]` Choose the enclosure (Q15: Hammond 1590XX recommended); this sets the PCB outline (with `mechanical/`). Get its drawing and STEP model from hammfg.com (the site blocks scripts)
+- [ ] `[owner]` Top-panel artwork, drawn on `mechanical/design/top-panel-template.svg`; final hole sizes and print area come with the enclosure and the front-panel drawing (Q15, Q7)
 - [ ] `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (9.1 mm above the board, Neutrik drawing)
 - [ ] `[owner]` Buy a dev board for early firmware work: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (hardware.md §4)
 
@@ -100,16 +101,23 @@ The owner's six goals, as phases. Tick tasks when they are done.
 - [ ] Bring-up plan: what to measure first, and in which order
 
 ## Phase 4: firmware (can start now)
-- [ ] CMake skeleton: the host build (core + effects + simulator + tests). The firmware build is added with the dev board.
-- [ ] Effect API and registry, plus the parameter system (ranges, units, smoothing)
-- [ ] PC simulator:
-  - WAV in → WAV out,
-  - live audio through the Focusrite (PortAudio, as in `old/live_testing`).
-- [ ] Port the old effects to the API as the first examples, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
-- [ ] Chain engine: ordered blocks, per-block bypass, the FX loop block, presets, gap-free preset switch
+- [x] CMake skeleton: the host build (core + effects + simulator + tests). The firmware build is added with the dev board (2026-12-02)
+- [x] Effect API and registry, plus the parameter system (ranges, units, smoothing): [firmware.md](firmware.md) (2026-12-02)
+- [x] PC simulator:
+  - WAV in → WAV out (`spidola-sim`),
+  - live audio through the Focusrite: the plugins in a DAW or Carla (2026-12-02; `[owner]` try it with the interface)
+- [x] First four simple effects with tests: drive, tremolo, delay, filter (2026-12-02)
+- [x] Graphical test bench `spidola-lab`: chain cards, sliders, bypass, reorder, meters, CPU, live audio or a looped WAV (2026-12-02)
+- [ ] `[owner]` Try `spidola-lab` and the plugins with the Focusrite, and give feedback
+- [ ] Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
+- [x] Chain engine: ordered blocks, per-block bypass with crossfade, the FX loop block, master volume (2026-12-02)
+- [ ] Presets and the gap-free preset switch (load blocks while playing)
 - [ ] Python measurement tools: latency, frequency response, THD+N, noise; CPU-load logging
 - [ ] Dev board: audio pass-through; measure latency against block size
 - [ ] Controls and display UI
+- [ ] UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys
+- [x] Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
+- [ ] Neural amp block (C8): a small GRU model through RTNeural; CPU measured on the dev board
 - [ ] Preset storage in flash
 - [ ] Control protocol over USB, plus the computer editor (U4)
 - [ ] Firmware update over USB from the browser (P2)

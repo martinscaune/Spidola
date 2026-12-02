@@ -5,7 +5,7 @@ An open-source, programmable multi-effect guitar pedal:
 - an FX loop you can drop anywhere in the chain,
 - an SDK, so anyone can write their own effects.
 
-> **Status: Phase 3, schematic in progress** (KiCad 10.0, `hardware/Spidola_V1/`). There is nothing to build yet. See the [roadmap](docs/roadmap.md).
+> **Status: Phase 3, schematic in progress** (KiCad 10.0, `hardware/Spidola_V1/`), and Phase 4, the firmware infrastructure runs on the PC. See the [roadmap](docs/roadmap.md).
 
 ## 1. Overview
 - **Goal:** a pedal the owner wants to play with and program. It is shared openly, so others can build it, modify it, or order an assembled unit from the owner.
@@ -13,6 +13,7 @@ An open-source, programmable multi-effect guitar pedal:
 - **v1 features and targets:** [docs/requirements.md](docs/requirements.md)
 - **Task lists:** [docs/roadmap.md](docs/roadmap.md)
 - **Hardware architecture and chip selection:** [docs/hardware.md](docs/hardware.md)
+- **Hardware versions:** what v1 can do and what waits for v2, in [docs/versions.md](docs/versions.md)
 - **Parts list for the schematic** (power and signal): [hardware/parts-list.xlsx](hardware/parts-list.xlsx)
 - **License:** copyleft. See [LICENSE](LICENSE) for which license covers which folder.
 - **Earlier work (2024–2025, in Latvian):** a course project (needs study, concepts, Pugh matrix, BOM), a patent draft, an overdrive PCB and C effect prototypes with PortAudio. It is kept locally in `old/` as reference only, and is not published.
@@ -32,8 +33,21 @@ Pedalboard/
 ```
 
 ## 3. How to build
-- Nothing to build yet. Commands are added with the first code (Phase 4).
-- Tool versions: KiCad 10.0 (project `hardware/Spidola_V1/`), ARM compiler (arm-none-eabi-gcc, version set with the first firmware build), Python (`.venv/`, created with the first script).
+- **Firmware on the PC** (core, effects, tests, WAV simulator and the VST3/CLAP/LV2 plugins), from the repo root:
+  ```
+  cmake -S firmware -B build -G Ninja
+  cmake --build build
+  ctest --test-dir build --output-on-failure
+  ```
+  - Outputs:
+    - `build/sim/lab/spidola-lab`: the graphical test bench, live through the audio interface;
+    - `build/sim/spidola-sim`: the WAV simulator;
+    - `build/bin/`: one VST3, CLAP and LV2 plugin per effect.
+  - Configuring downloads DPF, Dear ImGui and the SDL3 headers, all at pinned versions. `-DSPIDOLA_PLUGIN=OFF` and `-DSPIDOLA_LAB=OFF` leave them out.
+  - At run time the lab needs SDL3 and PipeWire's JACK library. Fedora installs both by default, and no development packages are needed.
+  - How to add an effect and how to play through it: [docs/firmware.md](docs/firmware.md).
+- The pedal and dev-board firmware build comes with the dev board.
+- Tool versions: KiCad 10.0 (project `hardware/Spidola_V1/`); GCC 16.2 and CMake 4.3 (host build, tested on Fedora); ARM compiler (arm-none-eabi-gcc, version set with the first firmware build); Python (`.venv/`, created with the first script).
 
 ## 4. Decisions
 | Date | Decision | Who |
@@ -69,6 +83,9 @@ Pedalboard/
 | 2026-11-28 | Cleanup: every decision is credited to the owner. Deleted the files with no purpose: `docs/platform.md` (the rejected module comparison), the empty `.tmp.driveupload/` folder and a stale Windows `.vscode/` config. | owner |
 | 2026-11-29 | **SDRAM:** 32 MB W9825G6KH-6I for v1; the 64 MB IS42S16320F-7TL (same footprint) is for v2. Replaces "choose at order time". | owner |
 | 2026-11-29 | **Schematic pages:** root block diagram + 7 pages grouped by job: Power (includes the analogue rails), MCU, Memory, USB_Debug, Audio (codec, inputs, outputs, VREF, bypass, audio jacks), Display, Controls. Replaces the 11-page split. | owner |
+| 2026-12-02 | **Neural amp models:** v1 runs only small models (GRU size 8–10 or NAM nano-class, ≈ 40 % CPU) and keeps them a Could (C8); full-size models move to v2. | owner ("if it's not in scope, add it to v2") |
+| 2026-12-02 | **Plugin build (P7):** the effects also build as a VST3/CLAP plugin from the same code, for testing before the hardware exists. **Version file:** [docs/versions.md](docs/versions.md) tracks what v1 can do and what waits for v2. | owner |
+| 2026-12-02 | **Firmware libraries:** DPF for the plugin build, LVGL for the UI, RTNeural for small neural models. | proposal accepted by the owner |
 
 ## 5. Issues found
 Errors in the old files, datasheets and libraries. They are lessons for the new design, not things to fix.
@@ -88,10 +105,14 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
 - **Q7 Mechanical CAD tool.** The old `Pedalis.STL` looks like a SolidWorks export. Native files are fine, but every part is also published as STEP. FreeCAD would let others edit the native files too.
 - **Q15 Enclosure.** Recommended: Hammond **1590XX**, 145 × 121 × 39 mm with lid (Tayda sells the same size, with custom drilling and UV printing). Inside the top face it leaves about 135 × 111 mm. That fits the 3.5" display (85 × 56 mm), a two-column knob block beside it, and the two footswitches below. Too small: 1590J (145 × 95 mm), because the display plus the footswitch row needs about 110 mm of depth. Bigger fallback: 1590DD, 188 × 120 mm but only about 33–37 mm tall. Confirm the height with the measured footswitch.
 - **Q8 Selling assembled units in the EU.** It needs CE marking (EMC and RoHS), WEEE registration and invoicing/VAT. With no radio in v1, the Radio Equipment Directive does not apply. This affects Phase 2: an EMC-friendly layout.
+- **Q16 Processor for v2.** Needed if full-size neural amp models are a v2 goal: a faster Cortex-M7 (NXP i.MX RT1170, 1 GHz), a Cortex-M55 with vector instructions (ST STM32N6), or a Linux application processor (slow boot, conflicts with H6). See [docs/versions.md](docs/versions.md) §3.
 
 ## 7. Third-party
 - `hardware/lib/`: footprints AO3407A, SMAJ20A and LMR51430YFDDCR, and STEP models for FC68148, AO3407A (the maker's AO3400A model, same SOT-23 body), SMAJ20A, LMR51430 (TI DDC6) and TAC5242 (TI RGE24). Downloaded by the owner from part libraries and maker sites. **Source and license to be confirmed before the repo goes public** (SnapEDA/SnapMagic parts are CC BY-SA 4.0 with their Design Exception 1.0; maker STEP files follow each maker's terms).
-- Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT). All are compatible with our licenses.
+- **DPF** (DISTRHO Plugin Framework, ISC): builds the VST3/CLAP/LV2 plugins in `firmware/platform/plugin/`. Fetched at configure time from github.com/DISTRHO/DPF, pinned to commit 4238e1c; not stored in the repo.
+- **Dear ImGui** (MIT): the test bench's interface, `firmware/sim/lab/`. Fetched at configure time, tag v1.92.9b; not stored in the repo.
+- **SDL3** (zlib): window and drawing for the test bench. The installed library is used; if its development package is missing, the 3.4.20 release headers are fetched at configure time. Not stored in the repo.
+- Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT), RTNeural (BSD-3) and NeuralAmpModelerCore (MIT) for neural models. All are compatible with our licenses.
 
 ## 8. Changelog
 - **2026-11-28**
@@ -148,3 +169,21 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
   - `Codec.kicad_sch` renamed to `Audio.kicad_sch` to match its sheet name; deleted the 4 empty sheet files left by the regrouping (Analogue_Power, Inputs, Outputs, Bypass_Jack). Checked: all 8 pages load and plot.
   - Owner's first footprints and STEP models added to `hardware/lib/`; listed under Third-party with their source still to confirm.
   - KiCad stock-library check: 27 of 38 parts have symbol, footprint and 3D model in KiCad's own libraries. Missing footprints: FC68148, TAC5242 (TI's RGE0024R has 4 corner ground pads), FH28-50S, PEC11R.
+- **2026-12-01**
+  - Added `mechanical/design/top-panel-template.svg`: a 1:1 template for the top-panel artwork on the 1590XX (screen window, knobs, buttons, footswitches, LEDs, safe area), plus its 300 dpi PNG export.
+- **2026-12-02**
+  - Added `docs/versions.md`: v1 at a glance, its CPU, latency and memory budgets, neural amp models (what fits on v1, what needs v2), one code base for pedal, PC and plugin, and the v1/v2 feature list.
+  - Owner decisions: full-size neural amp models are v2, small ones stay a Could in v1 (C8); new requirement P7, a VST3/CLAP plugin build of the effects. New Q16 (v2 processor).
+  - Firmware infrastructure (Phase 4), see [docs/firmware.md](docs/firmware.md):
+    - CMake host build, `.clang-format`.
+    - Core: effect API, parameters (atomic targets, 20 ms smoothing), slot arena, chain engine (8 slots, 5 ms bypass crossfade, master volume), FX loop block.
+    - Registry generated from one CMake list; `gain` as the reference effect.
+    - Tests: `core_test` and `effects_test` (every registered effect: finite, bounded, bypass = identity, CPU).
+    - WAV simulator `spidola-sim`, and DPF plugins: every effect as VST3, CLAP and LV2.
+  - Measured on the development PC, not the pedal: `gain` takes 0.044 µs per 32-sample block (0.007 % of the 667 µs block). The plugins add 32 samples (0.67 ms) of latency and report it to the host; the simulator adds none. A test host confirmed it: the CLAP plugin's output is its input delayed by exactly 32 samples, with 100-sample host buffers. Pedal CPU and latency numbers come with the dev board.
+  - Four first effects: `drive` (tanh soft clipper and tone), `tremolo`, `delay` (1 s line in the slot's SDRAM) and `filter` (resonant state-variable low-pass). Checked with test signals: the delay echo lands at exactly 100.0 ms; the filter cuts a 5 kHz tone by 40.6 dB at a 500 Hz cut-off; tremolo at full depth swings 0 to full; drive peaks at 1.0. Each also became its own VST3/CLAP/LV2 plugin.
+  - CPU on the development PC per 32-sample block (667 µs): drive 0.20 µs, tremolo 0.15 µs, delay 0.15 µs, filter 0.23 µs, all under 0.04 %. Pedal numbers come with the dev board.
+  - Added `spidola-lab`, the graphical test bench (Dear ImGui on SDL3, audio through PipeWire's JACK): chain cards with sliders, bypass, reordering and an add card; meters, CPU, latency; live input or a looped WAV file.
+    - It adds no delay of its own when the audio cycle is a multiple of 32 frames.
+    - Tested on the owner's Fedora: it builds without development packages, connects to PipeWire at 48 kHz, and renders. PipeWire's default cycle is 1024 frames (21 ms); `docs/firmware.md` §6 shows how to shorten it while playing.
+  - The chain-from-arguments code is now shared by `spidola-sim` and `spidola-lab` (`firmware/sim/chain_args.cpp`).

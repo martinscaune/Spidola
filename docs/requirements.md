@@ -46,7 +46,7 @@ A digital multi-effect pedal that is also a playground:
 | C5 | Starter effects: boost, overdrive, distortion, fuzz, EQ, compressor, noise gate, delay, reverb, chorus, tremolo | Must: 6–8 of them; Should: the rest | Old needs study: ≥ 5 effects is the limit, > 8 is ideal |
 | C6 | Tuner | Should | Old concept; cheap in software |
 | C7 | Looper | Could | Needs external SDRAM |
-| C8 | Amp/cab simulation (IR loader, neural amp models) | Could | Heavy on CPU; check the budget in Phase 2 |
+| C8 | Amp/cab simulation (IR loader, neural amp models) | Could | Small neural models only (GRU size 8–10 or NAM nano-class, ≈ 40 % CPU); full-size models are v2 (owner, 2026-12-02; [versions.md](versions.md) §3) |
 
 ### Programming and updates
 | ID | Feature | Priority | Notes |
@@ -57,6 +57,7 @@ A digital multi-effect pedal that is also a playground:
 | P4 | Example effects with tests and a "write your first effect" tutorial | Must | The "learn on the way" part |
 | P5 | Visual or DSL authoring (plugdata/Pure Data, FAUST) | Could | Both can already generate code for STM32 boards |
 | P6 | Load new effects without reflashing (plugins) | Won't (v1) | In v1, rebuild + flash takes about a minute |
+| P7 | The effects also build as a VST3/CLAP plugin, from the same code | Should | Owner, 2026-12-02: write and test effects in a DAW before the hardware exists. Same sound; the PC's latency is set by its audio interface ([versions.md](versions.md) §4) |
 
 ### Controls and UI
 | ID | Feature | Priority | Notes |

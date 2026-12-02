@@ -31,6 +31,8 @@ struct EffectInfo {
     const char* name;        // shown on the screen, e.g. "Gain"
     const ParamSpec* params; // its parameters, at most MAX_PARAMS
     std::size_t num_params;
+    const char* category = ""; // menu group and colour, e.g. "Delay"; effects of one category are listed together
+    bool hidden = false;     // true: a template for developers, not offered in menus
 };
 
 /// Base class of every effect block.
@@ -62,6 +64,8 @@ public:
     }
 
 protected:
+    /// Parameter `i` for this block: the smoothed end-of-block value, or the target itself when `jump` (reset).
+    float knob(std::size_t i, bool jump) noexcept { return jump ? params_[i].value() : params_[i].next_block(); }
     /// Binds the description and sets every parameter to its default.
     explicit Effect(const EffectInfo& info) noexcept : info_(info) {
         for (std::size_t i = 0; i < info.num_params; ++i) params_[i].init(info.params[i]);

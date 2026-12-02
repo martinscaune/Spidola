@@ -108,7 +108,15 @@ The owner's six goals, as phases. Tick tasks when they are done.
   - live audio through the Focusrite: the plugins in a DAW or Carla (2026-12-02; `[owner]` try it with the interface)
 - [x] First four simple effects with tests: drive, tremolo, delay, filter (2026-12-02)
 - [x] Graphical test bench `spidola-lab`: chain cards, sliders, bypass, reorder, meters, CPU, live audio or a looped WAV (2026-12-02)
-- [ ] `[owner]` Try `spidola-lab` and the plugins with the Focusrite, and give feedback
+- [x] `[owner]` Try `spidola-lab` with the Focusrite: latency and UI good enough for testing (2026-12-03)
+- [x] GoldenDrive (owner's overdrive), Centaur (Klon-style) and a 7-band EQ (2026-12-03)
+- [ ] `[owner]` Listen to GoldenDrive and Centaur against the real pedals and give feedback (tone, clipping, levels)
+- [x] Reverb and noise gate; EQ narrowed to ±6 dB; typed values in the test bench (2026-12-03)
+- [x] Effect library: two models of well-known pedals per kind (compressor, overdrive, distortion, fuzz, octave, filter, chorus, flanger, phaser, tremolo, delay, reverb), 27 effects in all; placeholders deleted, `gain` hidden as the template (2026-12-03)
+- [x] Test bench: presets (save, load, clear) and an autosave that restores the last session (2026-12-03)
+- [x] Test bench interface: concept colours, category colours, drag-and-drop chain in balanced rows, preset loop, live spectrum, Add menu by category (2026-12-03)
+- [ ] `[owner]` Play through the new effects and note which ones need work (tone, levels, knob ranges)
+- [ ] `[owner]` Decide on display names before going public (Q17)
 - [ ] Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
 - [x] Chain engine: ordered blocks, per-block bypass with crossfade, the FX loop block, master volume (2026-12-02)
 - [ ] Presets and the gap-free preset switch (load blocks while playing)

@@ -21,7 +21,7 @@ constexpr double BLOCK_US = 1e6 * double(BLOCK) / double(SAMPLE_RATE); // µs of
 /// Prints how to call the simulator and the blocks it knows.
 void usage() {
     std::printf("usage: spidola-sim IN.wav OUT.wav [volume=DB] [BLOCK [param=value ...]] ...\n"
-                "example: spidola-sim guitar.wav out.wav drive drive=20 delay time=300\n\nblocks:\n");
+                "example: spidola-sim guitar.wav out.wav screamer drive=70 analog_delay delay=300\n\nblocks:\n");
     sim::list_blocks();
 }
 

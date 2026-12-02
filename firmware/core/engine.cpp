@@ -51,12 +51,14 @@ void Engine::clear_slot(std::size_t slot) noexcept {
     s.mem.reset();
 }
 
-/// Jumps the volume and every block to its targets, with no ramps.
+/// Jumps the volume, every block and every bypass to its targets, with no ramps.
 void Engine::snap() noexcept {
     volume_.snap();
     gain_ = volume_.value() < VOLUME.min + MUTE_DB ? 0.0f : db_to_gain(volume_.value());
-    for (Slot& s : slots_)
+    for (Slot& s : slots_) {
         if (s.fx != nullptr) s.fx->snap();
+        s.mix = s.bypass.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
+    }
 }
 
 /// Runs every engaged block in order, crossfades bypass changes, then applies the master volume.

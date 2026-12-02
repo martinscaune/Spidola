@@ -13,7 +13,7 @@ public:
     static constexpr spidola::ParamSpec PARAMS[] = {
         {"level", "Level", "dB", -24.0f, 24.0f, 0.0f, false},
     };
-    static constexpr spidola::EffectInfo INFO = {"gain", "Gain", PARAMS, std::size(PARAMS)};
+    static constexpr spidola::EffectInfo INFO = {"gain", "Gain", PARAMS, std::size(PARAMS), "Utility", true}; // hidden template
 
     Effect() noexcept : spidola::Effect(INFO) {}
 

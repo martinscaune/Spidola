@@ -2,10 +2,20 @@
 # The one place effects are registered. Each name is a folder here with <name>.h declaring fx::<name>::Effect.
 set(SPIDOLA_EFFECTS
     gain
-    drive
-    tremolo
-    delay
-    filter
+    gate
+    dyno_comp smooth_comp
+    golden_drive centaur screamer
+    rodent dist_one
+    face_fuzz muff
+    octavia octave_down
+    wah env_filter
+    eq
+    ce_chorus clone_chorus
+    jet_flanger mistress
+    phase90 vibe
+    opto_trem harmonic_trem
+    analog_delay tape_echo
+    reverb spring plate
 )
 set(SPIDOLA_EFFECTS ${SPIDOLA_EFFECTS} PARENT_SCOPE)
 

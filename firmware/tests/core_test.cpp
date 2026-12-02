@@ -111,13 +111,14 @@ void test_loop(Engine& e) {
     e.clear_slot(2);
 }
 
-/// Ids are unique, the FX loop is first, every block loads.
+/// Ids are unique, the FX loop is first, every block has a category and loads.
 void test_registry(Engine& e) {
     CHECK(REGISTRY_SIZE >= 2 && REGISTRY[0].loop, "the registry must start with the FX loop");
     for (std::size_t i = 0; i < REGISTRY_SIZE; ++i) {
         for (std::size_t j = i + 1; j < REGISTRY_SIZE; ++j)
             CHECK(std::strcmp(REGISTRY[i].info->id, REGISTRY[j].info->id) != 0, "duplicate id %s", REGISTRY[i].info->id);
         CHECK(REGISTRY[i].info->num_params <= MAX_PARAMS, "%s has too many parameters", REGISTRY[i].info->id);
+        CHECK(*REGISTRY[i].info->category != '\0', "%s has no category", REGISTRY[i].info->id);
         CHECK(e.set_slot(0, REGISTRY[i]), "%s does not load", REGISTRY[i].info->id);
         e.clear_slot(0);
     }

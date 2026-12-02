@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Spidola Lab: a graphical test bench that runs the pedal's effect chain live through the audio interface.
+#define IMGUI_DEFINE_MATH_OPERATORS
+#include "core/dsp.h"
 #include "core/engine.h"
 #include "core/registry.h"
 #include "platform/host/host.h"
@@ -12,12 +14,17 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,19 +33,60 @@ namespace {
 
 using namespace spidola;
 
-constexpr float WINDOW_W = 1280.0f, WINDOW_H = 760.0f; // px before display scaling
+constexpr float WINDOW_W = 1360.0f, WINDOW_H = 860.0f; // px before display scaling
 constexpr float FONT_PX = 17.0f;                        // px: body text
-constexpr float CARD_W = 250.0f;                        // px: width of one block card
+constexpr float BOX_W = 72.0f;                          // px: the typed-value box beside each slider
+constexpr float HEADER_H = 214.0f;                      // px: the top band (controls, spectrum, preset loop)
+constexpr float SPEC_W = 400.0f, LOOP_W = 280.0f;       // px: spectrum and preset-loop panels in the top band
+constexpr float TILE_W = 150.0f, TILE_H = 96.0f;        // px: one pedal in the chain
+constexpr float CABLE = 44.0f;                          // px: between pedals, where the cable runs
+constexpr float ROW_GAP = 48.0f;                        // px: between the two rows, where the cable returns
+constexpr float PARAM_COL_W = 380.0f;                   // px: width of one column of sliders
 constexpr float METER_FLOOR_DB = -60.0f;                // dB: bottom of the level meters
-constexpr std::uint32_t MAX_FRAMES = 128;               // frames per cycle above which the window suggests a shorter one
+constexpr std::size_t SCOPE_N = 4096;                   // samples per spectrum: 85 ms, 11.7 Hz per bin
+constexpr float SPEC_FLOOR_DB = -96.0f;                 // dBFS: bottom of the spectrum
+constexpr float SPEC_LO_HZ = 20.0f, SPEC_HI_HZ = 20000.0f;
+constexpr float SPEC_FALL_DB = 1.2f;                    // dB per frame: peak fall-back, ≈ 70 dB/s at 60 fps
+constexpr std::size_t LOOP_MAX = 9;                     // presets in the loop: keys 1–9
+constexpr const char* QUANTUM = "64/48000"; // frames/Hz asked of PipeWire while the lab runs: 1.3 ms cycles
+constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the window suggests a shorter one
+constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
+constexpr const char* DEMO = "screamer analog_delay plate"; // chain on the very first start, before any autosave
 constexpr double BLOCK_US = 1e6 * double(BLOCK) / double(SAMPLE_RATE); // µs of real time per block
-constexpr const char* FONTS[] = {                       // first one found is used
+constexpr const char* FONTS[] = {                                       // first one found is used
     "/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf", "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"};
-const ImVec4 ACCENT = {1.00f, 0.48f, 0.08f, 1.0f}; // the pedal's orange
-const ImVec4 DIM = {0.62f, 0.56f, 0.50f, 1.0f};
-const ImVec4 GOOD = {0.40f, 0.85f, 0.45f, 1.0f};
-const ImVec4 BAD = {1.00f, 0.35f, 0.30f, 1.0f};
+
+// Colours of the concept art's screen (0xRRGGBB).
+constexpr std::uint32_t BG = 0x0d0e11, PANEL = 0x141519, TILE = 0x1a1b20, EDGE = 0x2c2e35, TRACK = 0x25272d,
+                        CORD = 0x3a3c44, INK = 0xf3ede2, INK2 = 0xcfc8bc, DIM = 0x9a958c, ACCENT = 0xff7b0f,
+                        ON_ACCENT = 0x140806, CREAM = 0xfff1d2, GOOD = 0x6fd46f, BAD = 0xec3a1e;
+constexpr std::uint32_t BEAM[4] = {0xa5141c, 0xec3a1e, 0xff7a14, 0xffc21f}; // the top-face beams: deep red → yellow core
+
+/// One colour per category: the stripe on a pedal, its light and its sliders. COMP, DRV, LOOP and DLY as in the concept.
+struct Category {
+    const char* name;
+    std::uint32_t colour;
+};
+constexpr Category CATEGORIES[] = {
+    {"Utility", 0x4fc1c6}, {"Dynamics", 0xffc81f}, {"Overdrive", 0xe8281e}, {"Distortion", 0xff4d8d},
+    {"Fuzz", 0xa646ff},    {"Octave", 0xd68cff},   {"Filter", 0x8bd43a},    {"Chorus", 0x3fa9ff},
+    {"Flanger", 0x6a6cff}, {"Phaser", 0x2ed39a},   {"Tremolo", 0xffa3c4},   {"Delay", 0xff7b0f},
+    {"Reverb", 0xfff1d2}};
+
+/// A 0xRRGGBB colour with alpha as ImGui's packed colour.
+constexpr ImU32 rgb(std::uint32_t c, float a = 1.0f) {
+    return IM_COL32((c >> 16) & 255u, (c >> 8) & 255u, c & 255u, unsigned(a * 255.0f));
+}
+/// The same as a float colour, for the style.
+ImVec4 vec(std::uint32_t c, float a = 1.0f) { return ImGui::ColorConvertU32ToFloat4(rgb(c, a)); }
+
+/// The colour of an effect's category (dim grey if the category has none).
+std::uint32_t colour_of(const EffectInfo& info) {
+    for (const Category& c : CATEGORIES)
+        if (std::strcmp(c.name, info.category) == 0) return c.colour;
+    return DIM;
+}
 
 /// State shared by the audio thread and the window.
 struct Lab {
@@ -52,14 +100,57 @@ struct Lab {
     std::size_t fpos = 0;
     std::atomic<bool> direct{true};          // true: cycles are whole blocks, so the lab adds no delay
     std::atomic<float> peak_in{0.0f}, peak_out{0.0f}, cpu_avg{0.0f}, cpu_max{0.0f};
+    std::atomic<float> scope_in[SCOPE_N], scope_out[SCOPE_N]; // the last samples, for the spectrum
+    std::atomic<std::uint32_t> scope_pos{0};                   // next write index into the scope rings
 };
 
-/// One block card as the window shows it; the engine is rebuilt from these on every structural change.
+/// One pedal as the window shows it; the engine is rebuilt from these on every structural change.
 struct Card {
     const Entry* entry;
     float values[MAX_PARAMS];
     bool bypass;
 };
+
+/// Where the lab keeps its files: $XDG_CONFIG_HOME/spidola, or ~/.config/spidola.
+std::filesystem::path config_dir() {
+    const char* xdg = std::getenv("XDG_CONFIG_HOME");
+    const char* home = std::getenv("HOME");
+    return (xdg != nullptr && *xdg ? std::filesystem::path(xdg) : std::filesystem::path(home != nullptr ? home : ".") / ".config") / "spidola";
+}
+
+/// The whole file as text; empty if it cannot be read.
+std::string read_file(const std::filesystem::path& p) {
+    std::ifstream f(p);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+/// Writes text to a file, creating its folder; true on success.
+bool write_file(const std::filesystem::path& p, const std::string& text) {
+    std::error_code ec;
+    std::filesystem::create_directories(p.parent_path(), ec);
+    std::ofstream f(p);
+    f << text;
+    return bool(f);
+}
+
+/// Preset names (files in the presets folder without ".txt"), sorted.
+std::vector<std::string> preset_names() {
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (const auto& f : std::filesystem::directory_iterator(config_dir() / "presets", ec))
+        if (f.path().extension() == ".txt") names.push_back(f.path().stem().string());
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+/// A name that is safe as a file name: letters, digits, space, '-' and '_' kept, the rest turned into '_'.
+std::string clean_name(const char* name) {
+    std::string n;
+    for (const char* c = name; *c; ++c) n += std::isalnum(static_cast<unsigned char>(*c)) || std::strchr(" -_", *c) ? *c : '_';
+    return n;
+}
 
 /// The next input sample: the live input, or the looped file.
 inline float source(Lab& lab, const float* in, std::uint32_t i) {
@@ -74,7 +165,7 @@ inline void raise(std::atomic<float>& peak, float v) {
     if (v > peak.load(std::memory_order_relaxed)) peak.store(v, std::memory_order_relaxed);
 }
 
-/// The audio callback: input → engine in BLOCK pieces → output, plus meters. No heap, locks or I/O.
+/// The audio callback: input → engine in BLOCK pieces → output, plus meters and the spectrum rings. No heap, locks or I/O.
 void process(const float* in, float* out, std::uint32_t frames, void* user) {
     Lab& lab = *static_cast<Lab*>(user);
     host::flush_denormals();
@@ -84,6 +175,7 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
         std::fill(out, out + frames, 0.0f);
         return;
     }
+    const std::uint32_t pos = lab.scope_pos.load(std::memory_order_relaxed);
     float pin = 0.0f, pout = 0.0f;
     double us = 0.0;
     std::size_t blocks = 0;
@@ -91,8 +183,11 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
     for (std::uint32_t k = 0; k < frames;) {
         if (direct) {
             float buf[BLOCK];
-            for (std::size_t j = 0; j < BLOCK; ++j) buf[j] = source(lab, in, k + std::uint32_t(j));
-            for (float x : buf) pin = std::max(pin, std::fabs(x));
+            for (std::size_t j = 0; j < BLOCK; ++j) {
+                buf[j] = source(lab, in, k + std::uint32_t(j));
+                lab.scope_in[(pos + k + j) & (SCOPE_N - 1)].store(buf[j], std::memory_order_relaxed);
+                pin = std::max(pin, std::fabs(buf[j]));
+            }
             const auto t0 = std::chrono::steady_clock::now();
             lab.engine->process(buf, out + k, nullptr, nullptr);
             us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
@@ -101,6 +196,7 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
             continue;
         }
         lab.fin[lab.fpos] = source(lab, in, k);
+        lab.scope_in[(pos + k) & (SCOPE_N - 1)].store(lab.fin[lab.fpos], std::memory_order_relaxed);
         pin = std::max(pin, std::fabs(lab.fin[lab.fpos]));
         out[k] = lab.fout[lab.fpos];
         if (++lab.fpos == BLOCK) {
@@ -112,7 +208,11 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
         }
         ++k;
     }
-    for (std::uint32_t k = 0; k < frames; ++k) pout = std::max(pout, std::fabs(out[k]));
+    for (std::uint32_t k = 0; k < frames; ++k) {
+        pout = std::max(pout, std::fabs(out[k]));
+        lab.scope_out[(pos + k) & (SCOPE_N - 1)].store(out[k], std::memory_order_relaxed);
+    }
+    lab.scope_pos.store(pos + frames, std::memory_order_release);
     lab.direct.store(direct, std::memory_order_relaxed);
     raise(lab.peak_in, pin);
     raise(lab.peak_out, pout);
@@ -164,32 +264,147 @@ void write_chain(Lab& lab, bool audio_running, const std::vector<Card>& cards) {
     });
 }
 
+/// In-place radix-2 FFT (Cooley-Tukey); the size must be a power of two.
+void fft(std::vector<std::complex<float>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) { // bit-reversed order
+        std::size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const std::complex<float> step = std::polar(1.0f, -TWO_PI / float(len));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<float> w(1.0f);
+            for (std::size_t k = 0; k < len / 2; ++k, w *= step) {
+                const std::complex<float> u = a[i + k], v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+            }
+        }
+    }
+}
+
+/// The last SCOPE_N samples of a ring as a level per FFT bin in dBFS (Hann window; a full-scale sine reads 0 dB).
+void analyse(const std::atomic<float>* ring, std::uint32_t pos, std::vector<float>& db) {
+    std::vector<std::complex<float>> a(SCOPE_N);
+    for (std::size_t i = 0; i < SCOPE_N; ++i)
+        a[i] = ring[(pos + i) & (SCOPE_N - 1)].load(std::memory_order_relaxed) * (0.5f - 0.5f * std::cos(TWO_PI * float(i) / float(SCOPE_N)));
+    fft(a);
+    db.resize(SCOPE_N / 2);
+    for (std::size_t b = 0; b < db.size(); ++b) db[b] = 20.0f * std::log10(4.0f * std::abs(a[b]) / float(SCOPE_N) + 1e-9f);
+}
+
+/// The level between two frequencies: the loudest bin, or interpolated where one bin covers several pixels.
+float band_level(const std::vector<float>& db, float f0, float f1) {
+    const float df = SAMPLE_RATE / float(SCOPE_N);
+    const std::size_t last = db.size() - 1, b0 = std::min(last, std::size_t(f0 / df)), b1 = std::min(last, std::size_t(f1 / df));
+    if (b1 <= b0 + 1) {
+        const float x = std::min(float(last), std::sqrt(f0 * f1) / df), fr = x - std::floor(x);
+        const std::size_t i = std::size_t(x);
+        return db[i] * (1.0f - fr) + db[std::min(last, i + 1)] * fr;
+    }
+    return *std::max_element(db.begin() + std::ptrdiff_t(b0), db.begin() + std::ptrdiff_t(b1) + 1);
+}
+
+/// The beam colour for a level from 0 (deep red) to 1 (yellow).
+ImU32 beam_colour(float t) {
+    const float x = std::clamp(t, 0.0f, 1.0f) * 3.0f;
+    const int i = std::min(2, int(x));
+    const ImVec4 a = vec(BEAM[i]), b = vec(BEAM[i + 1]);
+    return ImGui::ColorConvertFloat4ToU32(a + (b - a) * (x - float(i)));
+}
+
+/// Live spectrum: the output filled in the beam colours, the input as a cream line; log frequency, dB level.
+void spectrum(Lab& lab, std::vector<float>& shown_in, std::vector<float>& shown_out, ImVec2 size, float s) {
+    static std::vector<float> db_in, db_out;
+    const std::uint32_t pos = lab.scope_pos.load(std::memory_order_acquire);
+    analyse(lab.scope_in, pos, db_in);
+    analyse(lab.scope_out, pos, db_out);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float bottom = p.y + size.y, ratio = std::log(SPEC_HI_HZ / SPEC_LO_HZ);
+    auto x_of = [&](float hz) { return p.x + size.x * std::log(hz / SPEC_LO_HZ) / ratio; };
+    auto y_of = [&](float db) { return bottom - size.y * std::clamp((db - SPEC_FLOOR_DB) / -SPEC_FLOOR_DB, 0.0f, 1.0f); };
+    dl->AddRectFilled(p, p + size, rgb(BG), 4.0f * s);
+    for (float hz : {50.0f, 200.0f, 500.0f, 2000.0f, 5000.0f}) dl->AddLine({x_of(hz), p.y}, {x_of(hz), bottom}, rgb(TRACK));
+    for (float db : {-24.0f, -48.0f, -72.0f}) {
+        dl->AddLine({p.x, y_of(db)}, {p.x + size.x, y_of(db)}, rgb(TRACK));
+        dl->AddText({p.x + 3.0f * s, y_of(db)}, rgb(DIM, 0.8f), std::to_string(int(db)).c_str());
+    }
+    const std::size_t cols = std::size_t(std::max(1.0f, size.x));
+    shown_in.resize(cols, SPEC_FLOOR_DB);
+    shown_out.resize(cols, SPEC_FLOOR_DB);
+    std::vector<ImVec2> line(cols);
+    for (std::size_t c = 0; c < cols; ++c) {
+        const float f0 = SPEC_LO_HZ * std::exp(ratio * float(c) / float(cols)), f1 = SPEC_LO_HZ * std::exp(ratio * float(c + 1) / float(cols));
+        shown_out[c] = std::max(band_level(db_out, f0, f1), shown_out[c] - SPEC_FALL_DB);
+        shown_in[c] = std::max(band_level(db_in, f0, f1), shown_in[c] - SPEC_FALL_DB);
+        const float y = y_of(shown_out[c]), x = p.x + float(c);
+        const ImU32 top = beam_colour((bottom - y) / size.y), foot = rgb(BEAM[0], 0.25f);
+        if (y < bottom) dl->AddRectFilledMultiColor({x, y}, {x + 1.0f, bottom}, top, top, foot, foot);
+        line[c] = {x, y_of(shown_in[c])};
+    }
+    dl->AddPolyline(line.data(), int(cols), rgb(CREAM, 0.55f), ImDrawFlags_None, 1.2f * s);
+    for (auto [hz, label] : {std::pair{100.0f, "100"}, {1000.0f, "1k"}, {10000.0f, "10k"}}) {
+        dl->AddLine({x_of(hz), p.y}, {x_of(hz), bottom}, rgb(EDGE));
+        dl->AddText({x_of(hz) + 3.0f * s, bottom - ImGui::GetFontSize()}, rgb(DIM), label);
+    }
+    ImGui::Dummy(size);
+}
+
+/// The number format for a parameter's range, e.g. "%.0f" for 20..1000 or "%.1f" for -6..6.
+const char* digits(const ParamSpec& s) {
+    const float range = s.max - s.min;
+    return range >= 100.0f ? "%.0f" : range >= 10.0f ? "%.1f" : "%.2f";
+}
+
 /// A slider format with the parameter's unit, e.g. "%.0f Hz" or "%.0f %%".
 std::string format(const ParamSpec& s) {
-    const float range = s.max - s.min;
-    std::string f = range >= 100.0f ? "%.0f" : range >= 10.0f ? "%.1f" : "%.2f";
+    std::string f = digits(s);
     if (*s.unit) f += std::string(" ") + (std::strcmp(s.unit, "%") == 0 ? "%%" : s.unit);
     return f;
 }
 
-/// A horizontal level meter from METER_FLOOR_DB to 0 dBFS in three solid colour steps.
-void meter(const char* label, float peak, float scale) {
-    const float db = 20.0f * std::log10(std::max(peak, 1e-6f));
-    ImGui::TextUnformatted(label);
-    ImGui::SameLine();
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const float w = 170.0f * scale, h = ImGui::GetTextLineHeight();
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(40, 33, 28, 255), 3.0f);
-    const float fill = std::clamp((db - METER_FLOOR_DB) / -METER_FLOOR_DB, 0.0f, 1.0f) * w;
-    const ImU32 col = db > -1.0f ? IM_COL32(255, 80, 60, 255) : db > -12.0f ? IM_COL32(255, 160, 40, 255) : IM_COL32(110, 210, 110, 255);
-    dl->AddRectFilled(p, {p.x + fill, p.y + h}, col, 3.0f);
-    ImGui::Dummy({w, h});
-    ImGui::SameLine();
-    ImGui::Text(db <= METER_FLOOR_DB ? "  -inf dB" : "%6.1f dB", double(db));
+/// A slider plus a box to type an exact value (applied with Enter); right-click resets. True if `v` changed.
+bool param_row(const ParamSpec& s, float& v, float width, float scale) {
+    const float box = BOX_W * scale, gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    bool changed = false;
+    ImGui::SetNextItemWidth(width - box - gap);
+    changed |= ImGui::SliderFloat("##slider", &v, s.min, s.max, format(s).c_str(), s.log ? ImGuiSliderFlags_Logarithmic : 0);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+        v = s.def;
+        changed = true;
+    }
+    ImGui::SameLine(0.0f, gap);
+    ImGui::SetNextItemWidth(box);
+    float typed = v;
+    if (ImGui::InputFloat("##box", &typed, 0.0f, 0.0f, digits(s), ImGuiInputTextFlags_EnterReturnsTrue)) {
+        v = std::clamp(typed, s.min, s.max);
+        changed = true;
+    }
+    return changed;
 }
 
-/// The window's colours and shapes: dark, warm, with the pedal's orange as accent.
+/// A horizontal level meter from METER_FLOOR_DB to 0 dBFS: green, orange above −12 dB, red above −1 dB.
+void meter(const char* label, float peak, float width) {
+    const float db = 20.0f * std::log10(std::max(peak, 1e-6f));
+    ImGui::TextColored(vec(DIM), "%s", label);
+    ImGui::SameLine();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float h = ImGui::GetTextLineHeight();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, {p.x + width, p.y + h}, rgb(TRACK), 3.0f);
+    const float fill = std::clamp((db - METER_FLOOR_DB) / -METER_FLOOR_DB, 0.0f, 1.0f) * width;
+    const ImU32 col = db > -1.0f ? rgb(BEAM[1]) : db > -12.0f ? rgb(BEAM[2]) : rgb(GOOD);
+    dl->AddRectFilled(p, {p.x + fill, p.y + h}, col, 3.0f);
+    ImGui::Dummy({width, h});
+    ImGui::SameLine();
+    ImGui::Text(db <= METER_FLOOR_DB ? " -inf" : "%5.1f", double(db));
+}
+
+/// The window's colours and shapes: the concept's dark screen with the pedal's orange as accent.
 void style(float scale) {
     ImGui::StyleColorsDark();
     ImGuiStyle& s = ImGui::GetStyle();
@@ -197,40 +412,119 @@ void style(float scale) {
     s.ChildRounding = 10.0f;
     s.FrameRounding = 6.0f;
     s.GrabRounding = 6.0f;
+    s.PopupRounding = 8.0f;
     s.FramePadding = {10.0f, 6.0f};
     s.ItemSpacing = {10.0f, 8.0f};
-    s.WindowPadding = {18.0f, 16.0f};
+    s.WindowPadding = {16.0f, 14.0f};
     s.GrabMinSize = 14.0f;
     ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = {0.075f, 0.060f, 0.050f, 1.0f};
-    c[ImGuiCol_ChildBg] = {0.120f, 0.098f, 0.083f, 1.0f};
-    c[ImGuiCol_Border] = {0.250f, 0.200f, 0.170f, 1.0f};
-    c[ImGuiCol_FrameBg] = {0.180f, 0.150f, 0.128f, 1.0f};
-    c[ImGuiCol_FrameBgHovered] = {0.230f, 0.190f, 0.160f, 1.0f};
-    c[ImGuiCol_FrameBgActive] = {0.270f, 0.220f, 0.185f, 1.0f};
-    c[ImGuiCol_SliderGrab] = ACCENT;
-    c[ImGuiCol_SliderGrabActive] = {1.0f, 0.62f, 0.25f, 1.0f};
-    c[ImGuiCol_Button] = {0.200f, 0.165f, 0.140f, 1.0f};
-    c[ImGuiCol_ButtonHovered] = {0.300f, 0.240f, 0.200f, 1.0f};
-    c[ImGuiCol_ButtonActive] = {0.400f, 0.300f, 0.230f, 1.0f};
-    c[ImGuiCol_Header] = {0.300f, 0.240f, 0.200f, 1.0f};
-    c[ImGuiCol_HeaderHovered] = {0.380f, 0.290f, 0.230f, 1.0f};
-    c[ImGuiCol_Separator] = c[ImGuiCol_Border];
-    c[ImGuiCol_CheckMark] = ACCENT;
+    c[ImGuiCol_Text] = vec(INK);
+    c[ImGuiCol_TextDisabled] = vec(DIM);
+    c[ImGuiCol_WindowBg] = vec(BG);
+    c[ImGuiCol_ChildBg] = vec(PANEL);
+    c[ImGuiCol_PopupBg] = vec(TILE);
+    c[ImGuiCol_Border] = vec(EDGE);
+    c[ImGuiCol_FrameBg] = vec(TRACK);
+    c[ImGuiCol_FrameBgHovered] = vec(0x2f3138);
+    c[ImGuiCol_FrameBgActive] = vec(0x383a42);
+    c[ImGuiCol_SliderGrab] = vec(ACCENT);
+    c[ImGuiCol_SliderGrabActive] = vec(BEAM[3]);
+    c[ImGuiCol_Button] = vec(0x23252b);
+    c[ImGuiCol_ButtonHovered] = vec(0x2f3138);
+    c[ImGuiCol_ButtonActive] = vec(CORD);
+    c[ImGuiCol_Header] = vec(0x2a2c33);
+    c[ImGuiCol_HeaderHovered] = vec(0x34363e);
+    c[ImGuiCol_HeaderActive] = vec(CORD);
+    c[ImGuiCol_Separator] = vec(0x2a2b31);
+    c[ImGuiCol_CheckMark] = vec(ACCENT);
+    c[ImGuiCol_DragDropTarget] = vec(ACCENT);
+    c[ImGuiCol_ScrollbarBg] = vec(PANEL);
+    c[ImGuiCol_ScrollbarGrab] = vec(EDGE);
     s.ScaleAllSizes(scale);
     s.FontScaleDpi = scale;
     s.FontSizeBase = FONT_PX;
 }
 
-/// A toggle that shows ON in the accent colour and OFF dimmed; returns true when clicked.
-bool toggle(const char* id, bool on) {
-    ImGui::PushStyleColor(ImGuiCol_Button, on ? ACCENT : ImVec4{0.22f, 0.18f, 0.15f, 1.0f});
-    ImGui::PushStyleColor(ImGuiCol_Text, on ? ImVec4{0.08f, 0.05f, 0.03f, 1.0f} : DIM);
+/// A toggle that shows ON in `colour` and OFF dimmed; returns true when clicked.
+bool toggle(const char* id, bool on, std::uint32_t colour) {
+    ImGui::PushStyleColor(ImGuiCol_Button, on ? vec(colour) : vec(0x23252b));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? vec(colour, 0.85f) : vec(0x2f3138));
+    ImGui::PushStyleColor(ImGuiCol_Text, on ? vec(ON_ACCENT) : vec(DIM));
     ImGui::PushID(id);
     const bool clicked = ImGui::Button(on ? " ON " : "OFF");
     ImGui::PopID();
-    ImGui::PopStyleColor(2);
+    ImGui::PopStyleColor(3);
     return clicked;
+}
+
+/// A small dim heading in capitals.
+void heading(const char* text) {
+    ImGui::PushFont(nullptr, FONT_PX * 0.85f);
+    ImGui::TextColored(vec(DIM), "%s", text);
+    ImGui::PopFont();
+}
+
+/// The name in the concept's lettering: cream with a black outline and a hard black shadow.
+void title(const char* text, float s) {
+    ImGui::PushFont(nullptr, FONT_PX * 1.9f);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImFont* font = ImGui::GetFont();
+    const float fs = ImGui::GetFontSize(), o = 1.4f * s;
+    dl->AddText(font, fs, p + ImVec2(3.0f * s, 3.5f * s), rgb(0x000000), text);
+    for (ImVec2 d : {ImVec2(-o, 0), ImVec2(o, 0), ImVec2(0, -o), ImVec2(0, o)}) dl->AddText(font, fs, p + d, rgb(0x000000), text);
+    dl->AddText(font, fs, p, rgb(CREAM), text);
+    dl->AddText(font, fs, p + ImVec2(0.6f * s, 0), rgb(CREAM), text); // a little heavier
+    ImGui::Dummy(ImGui::CalcTextSize(text) + ImVec2(4.0f * s, 4.0f * s));
+    ImGui::PopFont();
+}
+
+/// The beams in miniature: a band of stripes across the top, yellow core outwards to deep red.
+void beam_band(ImVec2 p, float width, float s) {
+    constexpr int ORDER[] = {0, 1, 2, 3, 2, 1, 0};
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    for (int i = 0; i < 7; ++i) dl->AddRectFilled({p.x, p.y + float(i) * s}, {p.x + width, p.y + float(i + 1) * s}, rgb(BEAM[ORDER[i]]));
+}
+
+/// One pedal of the chain: colour stripe (or filled when selected), number, name, category and its on/off light.
+void draw_tile(ImDrawList* dl, ImVec2 p, ImVec2 sz, std::size_t i, const EffectInfo& info, bool on, bool selected, ImVec2 led, float s) {
+    const std::uint32_t col = colour_of(info);
+    const float r = 8.0f * s, pad = 10.0f * s, a = on ? 1.0f : 0.45f;
+    dl->AddRectFilled(p, p + sz, selected ? rgb(col) : rgb(TILE), r);
+    if (!selected) {
+        dl->AddRect(p, p + sz, rgb(EDGE), r, ImDrawFlags_None, 1.2f * s);
+        dl->AddRectFilled(p, {p.x + sz.x, p.y + 6.0f * s}, rgb(col, a), r, ImDrawFlags_RoundCornersTop);
+    }
+    const ImU32 ink = selected ? rgb(ON_ACCENT) : rgb(INK, a), dim = selected ? rgb(ON_ACCENT, 0.7f) : rgb(DIM, a);
+    ImFont* font = ImGui::GetFont();
+    const float fs = ImGui::GetFontSize();
+    dl->AddText(font, fs * 0.85f, {p.x + pad, p.y + pad + 2.0f * s}, dim, std::to_string(i + 1).c_str());
+    dl->AddText(font, fs * 1.05f, {p.x + pad, p.y + pad + fs * 1.05f}, ink, info.name, nullptr, sz.x - 2.0f * pad);
+    dl->AddText(font, fs * 0.8f, {p.x + pad, p.y + sz.y - pad - fs * 0.8f}, dim, info.category);
+    const float lr = 6.0f * s;
+    if (on && !selected) dl->AddCircleFilled(led, lr * 2.0f, rgb(col, 0.22f));
+    dl->AddCircleFilled(led, lr, on ? (selected ? rgb(CREAM) : rgb(col)) : rgb(CORD));
+    dl->AddCircle(led, lr, rgb(0x000000, 0.7f), 0, 1.4f * s);
+}
+
+/// A cable along the given points, with a small arrow halfway along each horizontal run showing the signal's way.
+void draw_cable(ImDrawList* dl, std::vector<ImVec2> pts, float s) {
+    dl->AddPolyline(pts.data(), int(pts.size()), rgb(CORD), ImDrawFlags_None, 3.0f * s);
+    for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+        const ImVec2 a = pts[i], b = pts[i + 1];
+        if (std::fabs(a.y - b.y) > 0.5f || std::fabs(a.x - b.x) < 24.0f * s) continue;
+        const float d = b.x > a.x ? 1.0f : -1.0f, mx = 0.5f * (a.x + b.x), k = 5.0f * s;
+        dl->AddTriangleFilled({mx + d * k, a.y}, {mx - d * k, a.y - k}, {mx - d * k, a.y + k}, rgb(DIM));
+    }
+}
+
+/// A jack socket with its label above.
+void draw_jack(ImDrawList* dl, ImVec2 c, const char* label, float s) {
+    dl->AddCircleFilled(c, 9.0f * s, rgb(TRACK));
+    dl->AddCircle(c, 9.0f * s, rgb(INK2), 0, 2.0f * s);
+    dl->AddCircleFilled(c, 4.0f * s, rgb(0x000000));
+    const ImVec2 t = ImGui::CalcTextSize(label);
+    dl->AddText({c.x - t.x / 2.0f, c.y - 14.0f * s - t.y}, rgb(DIM), label);
 }
 
 } // namespace
@@ -252,15 +546,24 @@ int main(int argc, char** argv) {
     }
 
     Lab lab;
+    for (std::size_t i = 0; i < SCOPE_N; ++i) lab.scope_in[i] = lab.scope_out[i] = 0.0f;
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
     lab.mem.reset(new std::byte[bytes]);
     lab.engine = std::make_unique<Engine>(lab.mem.get(), bytes);
-    char drive[] = "drive", delay[] = "delay";
-    char* demo[] = {drive, delay};
-    const std::string err = first < argc ? sim::build_chain(*lab.engine, argc, argv, first) : sim::build_chain(*lab.engine, 2, demo, 0);
-    if (!err.empty()) {
-        std::fprintf(stderr, "%s\n", err.c_str());
-        return 2;
+    const std::filesystem::path autosave = config_dir() / "autosave.txt", loop_file = config_dir() / "loop.txt",
+                                presets = config_dir() / "presets";
+    if (first < argc) {
+        const std::string err = sim::build_chain(*lab.engine, argc, argv, first);
+        if (!err.empty()) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 2;
+        }
+    } else {
+        const std::string saved = read_file(autosave);
+        message = saved.empty() ? "" : sim::load_words(*lab.engine, saved);
+        if (!message.empty()) message = "Could not load the last session (" + message + "); started with the demo chain";
+        else if (!saved.empty()) message = "Restored the last session";
+        if (saved.empty() || message.rfind("Could", 0) == 0) sim::load_words(*lab.engine, DEMO);
     }
     if (!file_arg.empty()) {
         message = sim::read_wav(file_arg, lab.file);
@@ -268,6 +571,15 @@ int main(int argc, char** argv) {
         lab.use_file = message.empty();
     }
     std::vector<Card> cards = read_chain(*lab.engine);
+    int sel = cards.empty() ? -1 : 0; // the selected pedal, whose parameters are shown
+
+    std::vector<std::string> loop; // the preset loop: key k loads loop[k - 1]
+    {
+        std::istringstream in(read_file(loop_file));
+        for (std::string line; std::getline(in, line) && loop.size() < LOOP_MAX;)
+            if (!line.empty()) loop.push_back(line);
+    }
+    std::string loaded_now, loaded_before; // the last two presets loaded: Space switches between them
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
@@ -295,20 +607,52 @@ int main(int argc, char** argv) {
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
+    setenv("PIPEWIRE_QUANTUM", QUANTUM, 0); // PipeWire's default 1024-frame cycle adds ~64 ms; kept if already set
     lab::Jack jack(screenshot.empty() ? "spidola-lab" : nullptr, process, &lab);
     const bool audio = jack.ok();
     if (audio) std::printf("audio: JACK at %u Hz, %u frames per cycle, input %s\n", jack.sample_rate(), jack.buffer_size(),
                            jack.input().empty() ? "none" : jack.input().c_str());
     else std::printf("no audio: %s\n", jack.error().c_str());
+    if (!audio && lab.use_file) { // e.g. a screenshot: run the file through the chain once so the spectrum shows it
+        std::vector<float> out(SCOPE_N);
+        process(nullptr, out.data(), std::uint32_t(SCOPE_N), &lab);
+    }
     double message_until = message.empty() ? 0.0 : ImGui::GetTime() + 8.0;
     float shown_in = 0.0f, shown_out = 0.0f, shown_cpu_max = 0.0f;
-    double cpu_max_reset = 0.0;
-    int frame = 0;
-    for (bool done = false; !done; ++frame) {
+    std::vector<float> spec_in, spec_out;
+    double cpu_max_reset = 0.0, autosave_at = 0.0;
+    std::string autosaved = read_file(autosave);
+    char preset[64] = "";
+
+    /// Shows a message in the footer for a few seconds.
+    auto say = [&](const std::string& m) {
+        message = m;
+        message_until = ImGui::GetTime() + 6.0;
+    };
+    /// Loads a saved preset into the chain and remembers it as one of the last two.
+    auto load_preset = [&](const std::string& name) {
+        const std::string text = read_file(presets / (name + ".txt"));
+        std::string err = text.empty() ? "the file is missing or empty" : "";
+        if (err.empty()) edited(lab, audio, [&] { err = sim::load_words(*lab.engine, text); });
+        cards = read_chain(*lab.engine);
+        sel = cards.empty() ? -1 : std::clamp(sel, 0, int(cards.size()) - 1);
+        if (!err.empty()) return say("Preset \"" + name + "\": " + err);
+        std::snprintf(preset, sizeof preset, "%s", name.c_str());
+        if (name != loaded_now) loaded_before = loaded_now, loaded_now = name;
+        say("Loaded \"" + name + "\"");
+    };
+    /// Writes the loop to its file.
+    auto save_loop = [&] {
+        std::string text;
+        for (const std::string& n : loop) text += n + "\n";
+        write_file(loop_file, text);
+    };
+
+    for (int frame = 0, done = 0; !done; ++frame) {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             ImGui_ImplSDL3_ProcessEvent(&ev);
-            if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) done = true;
+            if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) done = 1;
             if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr) {
                 sim::Audio a;
                 message = sim::read_wav(ev.drop.data, a);
@@ -330,38 +674,49 @@ int main(int argc, char** argv) {
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         const float s = scale;
+        bool rebuild = false;
+
+        // Keys, unless a text box has them: Space = the other of the last two presets, 1–9 = the loop, Delete = remove.
+        if (!io.WantTextInput) {
+            if (ImGui::IsKeyPressed(ImGuiKey_Space, false) && !loaded_before.empty()) load_preset(loaded_before);
+            for (int k = 0; k < 9; ++k)
+                if ((ImGui::IsKeyPressed(ImGuiKey(ImGuiKey_1 + k), false) || ImGui::IsKeyPressed(ImGuiKey(ImGuiKey_Keypad1 + k), false)) &&
+                    std::size_t(k) < loop.size())
+                    load_preset(loop[std::size_t(k)]);
+            if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && sel >= 0) {
+                cards.erase(cards.begin() + sel);
+                sel = std::min(sel, int(cards.size()) - 1);
+                rebuild = true;
+            }
+        }
+
         ImGui::SetNextWindowPos({0, 0});
         ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::Begin("lab", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+        beam_band({0, 0}, io.DisplaySize.x, s);
+        ImGui::Dummy({0, 2.0f * s});
+        const float band_w = ImGui::GetContentRegionAvail().x, gap = ImGui::GetStyle().ItemSpacing.x;
+        const float head_h = HEADER_H * s, left_w = band_w - (SPEC_W + LOOP_W) * s - 2.0f * gap;
 
-        // Title and audio status.
-        ImGui::PushFont(nullptr, FONT_PX * 1.7f);
-        ImGui::TextColored(ACCENT, "SPĪDOLA LAB");
-        ImGui::PopFont();
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(DIM, "  the pedal's effect chain, live through your audio interface");
+        // Top left: name, audio, input, volume, meters, CPU, presets.
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, vec(BG));
+        ImGui::BeginChild("head", {left_w, head_h}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
+        title("SPĪDOLA LAB", s);
         if (audio) {
             const std::uint32_t rate = jack.sample_rate(), buf = jack.buffer_size();
-            ImGui::TextColored(rate == std::uint32_t(SAMPLE_RATE) ? GOOD : BAD, "Audio: %u Hz", rate);
+            ImGui::TextColored(rate == std::uint32_t(SAMPLE_RATE) ? vec(GOOD) : vec(BAD), "%u Hz", rate);
             ImGui::SameLine();
-            ImGui::Text("· %u frames per cycle (%.2f ms) · round trip %.1f ms as reported by JACK · the lab adds %s", buf,
-                        1000.0 * buf / std::max(rate, 1u), 1000.0 * jack.latency() / std::max(rate, 1u),
-                        lab.direct.load() ? "no delay" : "32 samples");
-            if (rate != std::uint32_t(SAMPLE_RATE))
-                ImGui::TextColored(BAD, "Set PipeWire to 48 kHz like the pedal:  pw-metadata -n settings 0 clock.force-rate 48000");
-            if (buf > MAX_FRAMES)
-                ImGui::TextColored(ACCENT, "For playing, use a shorter cycle:  pw-metadata -n settings 0 clock.force-quantum 64");
+            ImGui::TextColored(vec(INK2), "· %u frames (%.2f ms) · round trip %.1f ms · lab adds %s", buf, 1000.0 * buf / std::max(rate, 1u),
+                               1000.0 * jack.latency() / std::max(rate, 1u), lab.direct.load() ? "nothing" : "32 samples");
+            if (rate != std::uint32_t(SAMPLE_RATE)) ImGui::TextColored(vec(BAD), "Set 48 kHz:  pw-metadata -n settings 0 clock.force-rate 48000");
+            if (buf > MAX_FRAMES) ImGui::TextColored(vec(ACCENT), "Shorter cycle:  pw-metadata -n settings 0 clock.force-quantum 64");
         } else {
-            ImGui::TextColored(BAD, "No audio: %s", jack.error().c_str());
+            ImGui::TextColored(vec(BAD), "No audio: %s", jack.error().c_str());
         }
-
-        // Input, volume, meters, CPU.
-        ImGui::Spacing();
-        ImGui::SetNextItemWidth(330.0f * s);
+        ImGui::SetNextItemWidth(250.0f * s);
         const std::string current = lab.use_file ? "File: " + std::filesystem::path(file_arg).filename().string()
                                                  : jack.input().empty() ? std::string("No input") : "Live: " + jack.input();
-        if (ImGui::BeginCombo("Input", current.c_str())) {
+        if (ImGui::BeginCombo("##input", current.c_str())) {
             for (const std::string& port : jack.inputs())
                 if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == jack.input())) {
                     jack.use_input(port);
@@ -369,14 +724,16 @@ int main(int argc, char** argv) {
                 }
             if (!lab.file.samples.empty() && ImGui::Selectable(("File: " + std::filesystem::path(file_arg).filename().string()).c_str(), lab.use_file))
                 edited(lab, audio, [&] { lab.use_file = true; });
-            ImGui::TextColored(DIM, "Drop a 48 kHz WAV file on the window to add it");
+            ImGui::TextColored(vec(DIM), "Drop a 48 kHz WAV file on the window to add it");
             ImGui::EndCombo();
         }
-        ImGui::SameLine(0.0f, 24.0f * s);
+        ImGui::SameLine(0.0f, 18.0f * s);
         float vol = lab.engine->volume().get();
-        ImGui::SetNextItemWidth(220.0f * s);
-        if (ImGui::SliderFloat("Volume", &vol, Engine::VOLUME.min, Engine::VOLUME.max, "%.1f dB")) lab.engine->volume().set(vol);
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) lab.engine->volume().set(Engine::VOLUME.def);
+        ImGui::PushID("volume");
+        if (param_row(Engine::VOLUME, vol, 230.0f * s, s)) lab.engine->volume().set(vol);
+        ImGui::PopID();
+        ImGui::SameLine();
+        ImGui::TextColored(vec(DIM), "Volume");
 
         shown_in = std::max(lab.peak_in.exchange(0.0f), shown_in * 0.93f);
         shown_out = std::max(lab.peak_out.exchange(0.0f), shown_out * 0.93f);
@@ -384,107 +741,319 @@ int main(int argc, char** argv) {
             shown_cpu_max = lab.cpu_max.exchange(0.0f);
             cpu_max_reset = ImGui::GetTime() + 1.0;
         }
-        meter("In ", shown_in, s);
-        ImGui::SameLine(0.0f, 24.0f * s);
-        meter("Out", shown_out, s);
-        ImGui::SameLine(0.0f, 24.0f * s);
-        ImGui::Text("CPU %.3f %% (peak %.3f %%) of a %.0f µs block, on this PC", double(lab.cpu_avg.load()), double(shown_cpu_max), BLOCK_US);
-        ImGui::Spacing();
+        meter("In", shown_in, 110.0f * s);
+        ImGui::SameLine(0.0f, 16.0f * s);
+        meter("Out", shown_out, 110.0f * s);
+        ImGui::SameLine(0.0f, 16.0f * s);
+        ImGui::TextColored(vec(DIM), "CPU %.2f %% · peak %.2f %%", double(lab.cpu_avg.load()), double(shown_cpu_max));
 
-        // The chain: one card per block, then the add card.
-        const float footer = ImGui::GetTextLineHeightWithSpacing() * 2.5f;
-        const float chain_h = std::max(200.0f * s, ImGui::GetContentRegionAvail().y - footer);
-        bool rebuild = false;
-        int move = -1, dir = 0, remove = -1;
-        ImGui::BeginChild("chain", {0, chain_h}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-        const float card_h = ImGui::GetContentRegionAvail().y - ImGui::GetStyle().ScrollbarSize;
-        for (std::size_t i = 0; i < cards.size(); ++i) {
-            Card& c = cards[i];
-            const EffectInfo& info = *c.entry->info;
-            ImGui::PushID(int(i));
-            ImGui::BeginChild("card", {CARD_W * s, card_h}, ImGuiChildFlags_Borders);
-            ImGui::TextColored(DIM, "%zu", i + 1);
-            ImGui::SameLine();
-            ImGui::PushFont(nullptr, FONT_PX * 1.3f);
-            ImGui::TextUnformatted(info.name);
-            ImGui::PopFont();
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("OFF").x -
-                                 ImGui::GetStyle().FramePadding.x * 2.0f);
-            if (toggle("bypass", !c.bypass)) {
-                c.bypass = !c.bypass;
-                lab.engine->set_bypass(i, c.bypass);
-            }
-            ImGui::Separator();
-            for (std::size_t p = 0; p < info.num_params; ++p) {
-                const ParamSpec& sp = info.params[p];
-                ImGui::PushID(int(p));
-                ImGui::TextColored(DIM, "%s", sp.name);
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                if (ImGui::SliderFloat("##v", &c.values[p], sp.min, sp.max, format(sp).c_str(), sp.log ? ImGuiSliderFlags_Logarithmic : 0))
-                    lab.engine->effect(i)->param(p).set(c.values[p]);
-                if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-                    c.values[p] = sp.def;
-                    lab.engine->effect(i)->param(p).set(sp.def);
-                }
-                ImGui::PopID();
-            }
-            ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY(), card_h - ImGui::GetFrameHeightWithSpacing() - ImGui::GetStyle().WindowPadding.y));
-            if (ImGui::ArrowButton("left", ImGuiDir_Left) && i > 0) move = int(i), dir = -1;
-            ImGui::SameLine();
-            if (ImGui::ArrowButton("right", ImGuiDir_Right) && i + 1 < cards.size()) move = int(i), dir = 1;
-            ImGui::SameLine();
-            if (ImGui::Button("Remove")) remove = int(i);
-            ImGui::EndChild();
-            ImGui::PopID();
-            ImGui::SameLine();
+        ImGui::SetNextItemWidth(170.0f * s);
+        const bool enter = ImGui::InputTextWithHint("##name", "preset name", preset, sizeof preset, ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+        if ((ImGui::Button("Save") || enter) && *preset) {
+            const std::string name = clean_name(preset);
+            std::snprintf(preset, sizeof preset, "%s", name.c_str());
+            say(write_file(presets / (name + ".txt"), sim::chain_words(*lab.engine)) ? "Saved preset \"" + name + "\" in " + presets.string()
+                                                                                     : "Could not write the preset to " + presets.string());
         }
-        if (cards.size() < MAX_SLOTS) {
-            ImGui::BeginChild("add", {CARD_W * 0.8f * s, card_h}, ImGuiChildFlags_Borders);
-            ImGui::TextColored(DIM, "Add a block");
-            ImGui::Separator();
-            for (std::size_t r = 0; r < REGISTRY_SIZE; ++r)
-                if (ImGui::Button(REGISTRY[r].info->name, {-FLT_MIN, 0})) {
-                    Card c{&REGISTRY[r], {}, false};
-                    for (std::size_t p = 0; p < REGISTRY[r].info->num_params; ++p) c.values[p] = REGISTRY[r].info->params[p].def;
-                    cards.push_back(c);
-                    rebuild = true;
-                }
-            ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(150.0f * s);
+        if (ImGui::BeginCombo("##load", "Load", ImGuiComboFlags_HeightLarge)) {
+            const std::vector<std::string> names = preset_names();
+            for (const std::string& name : names)
+                if (ImGui::Selectable(name.c_str(), name == loaded_now)) load_preset(name);
+            if (names.empty()) ImGui::TextColored(vec(DIM), "No presets yet: type a name and press Save");
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Clear")) {
+            edited(lab, audio, [&] { sim::load_words(*lab.engine, ""); });
+            cards.clear();
+            sel = -1;
         }
         ImGui::EndChild();
+        ImGui::PopStyleColor();
+
+        // Top middle: the spectrum.
+        ImGui::SameLine(0.0f, gap);
+        ImGui::BeginChild("spectrum", {SPEC_W * s, head_h}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+        heading("SPECTRUM");
+        ImGui::SameLine();
+        ImGui::TextColored(vec(BEAM[2]), " output");
+        ImGui::SameLine();
+        ImGui::TextColored(vec(CREAM, 0.7f), " input");
+        spectrum(lab, spec_in, spec_out, ImGui::GetContentRegionAvail(), s);
+        ImGui::EndChild();
+
+        // Top right: the preset loop.
+        ImGui::SameLine(0.0f, gap);
+        ImGui::BeginChild("loop", {LOOP_W * s, head_h}, ImGuiChildFlags_Borders);
+        heading("PRESET LOOP");
+        ImGui::SameLine();
+        ImGui::TextColored(vec(DIM, 0.7f), " keys 1-9, Space");
+        int move = -1, dir = 0, drop = -1;
+        for (std::size_t k = 0; k < loop.size(); ++k) {
+            const bool now = loop[k] == loaded_now, before = loop[k] == loaded_before;
+            ImGui::PushID(int(k));
+            if (now) {
+                ImGui::PushStyleColor(ImGuiCol_Header, vec(ACCENT));
+                ImGui::PushStyleColor(ImGuiCol_HeaderHovered, vec(ACCENT, 0.85f));
+                ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
+            }
+            if (ImGui::Selectable((std::to_string(k + 1) + "    " + loop[k]).c_str(), now)) load_preset(loop[k]);
+            if (now) ImGui::PopStyleColor(3);
+            if (before) {
+                const ImVec2 r = ImGui::GetItemRectMax(), t = ImGui::CalcTextSize("Space");
+                ImGui::GetWindowDrawList()->AddText({r.x - t.x - 6.0f * s, r.y - t.y - 2.0f * s}, rgb(ACCENT), "Space");
+            }
+            if (ImGui::BeginPopupContextItem("menu")) {
+                if (ImGui::MenuItem("Move up", nullptr, false, k > 0)) move = int(k), dir = -1;
+                if (ImGui::MenuItem("Move down", nullptr, false, k + 1 < loop.size())) move = int(k), dir = 1;
+                if (ImGui::MenuItem("Remove from the loop")) drop = int(k);
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
+        }
         if (move >= 0) {
-            std::swap(cards[std::size_t(move)], cards[std::size_t(move + dir)]);
+            std::swap(loop[std::size_t(move)], loop[std::size_t(move + dir)]);
+            save_loop();
+        }
+        if (drop >= 0) {
+            loop.erase(loop.begin() + drop);
+            save_loop();
+        }
+        if (loop.empty()) ImGui::TextWrapped("Save presets, then add them here. Keys 1–9 load them; Space goes back to the one before.");
+        const std::string name = clean_name(preset);
+        const bool can_add = !name.empty() && loop.size() < LOOP_MAX && std::find(loop.begin(), loop.end(), name) == loop.end() &&
+                             std::filesystem::exists(presets / (name + ".txt"));
+        ImGui::BeginDisabled(!can_add);
+        if (ImGui::Button(name.empty() ? "+ Add the current preset" : ("+ Add \"" + name + "\"").c_str())) {
+            loop.push_back(name);
+            save_loop();
+        }
+        ImGui::EndDisabled();
+        if (!can_add && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Save the chain as a preset first. The loop holds up to 9 presets, each once.");
+        ImGui::EndChild();
+
+        // The chain: pedals left to right, in one row or two balanced rows joined by a cable.
+        ImGui::Spacing();
+        const float footer = ImGui::GetTextLineHeightWithSpacing() * 1.6f;
+        const float chain_h = (2.0f * TILE_H + ROW_GAP + 76.0f) * s;
+        ImGui::BeginChild("chain", {0, chain_h}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+        heading("CHAIN");
+        ImGui::SameLine();
+        ImGui::BeginDisabled(cards.size() >= MAX_SLOTS);
+        ImGui::PushStyleColor(ImGuiCol_Button, vec(ACCENT));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, vec(BEAM[3]));
+        ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
+        if (ImGui::Button("+ Add effect")) ImGui::OpenPopup("add");
+        ImGui::PopStyleColor(3);
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::TextColored(vec(DIM, 0.8f), "  Click a pedal to edit it · drag it to move it · click its light to switch it on or off · right-click for more");
+        if (ImGui::BeginPopup("add")) {
+            const char* shown[REGISTRY_SIZE] = {};
+            std::size_t cats = 0;
+            for (std::size_t r = 0; r < REGISTRY_SIZE; ++r) { // categories in registry order, each once
+                const char* cat = REGISTRY[r].info->category;
+                if (REGISTRY[r].info->hidden || std::any_of(shown, shown + cats, [&](const char* c) { return std::strcmp(c, cat) == 0; })) continue;
+                shown[cats++] = cat;
+                ImGui::PushStyleColor(ImGuiCol_Text, vec(colour_of(*REGISTRY[r].info)));
+                const bool open = ImGui::BeginMenu(cat);
+                ImGui::PopStyleColor();
+                if (!open) continue;
+                for (std::size_t e = 0; e < REGISTRY_SIZE; ++e) {
+                    const EffectInfo& info = *REGISTRY[e].info;
+                    if (info.hidden || std::strcmp(info.category, cat) != 0 || !ImGui::MenuItem(info.name)) continue;
+                    Card c{&REGISTRY[e], {}, false};
+                    for (std::size_t p = 0; p < info.num_params; ++p) c.values[p] = info.params[p].def;
+                    cards.push_back(c);
+                    sel = int(cards.size()) - 1;
+                    rebuild = true;
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::EndPopup();
+        }
+
+        const ImVec2 o = ImGui::GetCursorScreenPos(), area = ImGui::GetContentRegionAvail();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const std::size_t n = cards.size();
+        const float tw = TILE_W * s, th = TILE_H * s, cg = CABLE * s, end = 2.0f * cg; // end: room for a jack and its cable
+        auto row_w = [&](std::size_t k) { return k == 0 ? 0.0f : float(k) * tw + float(k - 1) * cg; };
+        const bool two = n > 1 && row_w(n) + 2.0f * end > area.x;
+        const std::size_t top = two ? (n + 1) / 2 : n; // equal rows, or the upper one longer by one
+        const float y0 = o.y + (area.y - (two ? 2.0f * th + ROW_GAP * s : th)) / 2.0f, y1 = y0 + th + ROW_GAP * s;
+        auto tile_pos = [&](std::size_t i) {
+            const bool lower = i >= top;
+            const std::size_t k = lower ? n - top : top, j = lower ? i - top : i;
+            return ImVec2(o.x + (area.x - row_w(k)) / 2.0f + float(j) * (tw + cg), lower ? y1 : y0);
+        };
+        if (n == 0) {
+            const float ym = o.y + area.y / 2.0f;
+            const char* hint = "The chain is empty: press + Add effect";
+            draw_cable(dl, {{o.x + end / 2, ym}, {o.x + area.x - end / 2, ym}}, s);
+            draw_jack(dl, {o.x + end / 2, ym}, "IN", s);
+            draw_jack(dl, {o.x + area.x - end / 2, ym}, "OUT", s);
+            const ImVec2 t = ImGui::CalcTextSize(hint);
+            dl->AddText({o.x + (area.x - t.x) / 2, ym - t.y - 12.0f * s}, rgb(DIM), hint);
+        } else {
+            const ImVec2 first_p = tile_pos(0), last_p = tile_pos(n - 1);
+            const ImVec2 in_j{first_p.x - cg - 10.0f * s, first_p.y + th / 2}, out_j{last_p.x + tw + cg + 10.0f * s, last_p.y + th / 2};
+            draw_cable(dl, {in_j, {first_p.x, in_j.y}}, s);
+            draw_cable(dl, {{last_p.x + tw, out_j.y}, out_j}, s);
+            for (std::size_t i = 0; i + 1 < n; ++i) {
+                const ImVec2 a = tile_pos(i), b = tile_pos(i + 1);
+                if (a.y == b.y) {
+                    draw_cable(dl, {{a.x + tw, a.y + th / 2}, {b.x, b.y + th / 2}}, s);
+                } else { // the return: right of the upper row, down, back left between the rows, down into the lower row
+                    const float xr = a.x + tw + cg / 2, xl = b.x - cg / 2, ym = a.y + th + ROW_GAP * s / 2;
+                    draw_cable(dl, {{a.x + tw, a.y + th / 2}, {xr, a.y + th / 2}, {xr, ym}, {xl, ym}, {xl, b.y + th / 2}, {b.x, b.y + th / 2}}, s);
+                }
+            }
+            draw_jack(dl, in_j, "IN", s);
+            draw_jack(dl, out_j, "OUT", s);
+        }
+        int drag_from = -1, drag_to = -1, remove = -1;
+        for (std::size_t i = 0; i < n; ++i) {
+            Card& c = cards[i];
+            const EffectInfo& info = *c.entry->info;
+            const ImVec2 p = tile_pos(i), led{p.x + tw - 16.0f * s, p.y + th - 16.0f * s};
+            ImGui::PushID(int(i));
+            ImGui::SetCursorScreenPos(p);
+            ImGui::InvisibleButton("pedal", {tw, th});
+            if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+                const ImVec2 d = io.MousePos - led;
+                if (d.x * d.x + d.y * d.y < 196.0f * s * s) { // within 14 px of the light
+                    c.bypass = !c.bypass;
+                    lab.engine->set_bypass(i, c.bypass);
+                } else {
+                    sel = int(i);
+                }
+            }
+            if (ImGui::BeginDragDropSource()) {
+                const int from = int(i);
+                ImGui::SetDragDropPayload("SPIDOLA_PEDAL", &from, sizeof from);
+                ImGui::TextColored(vec(colour_of(info)), "%s", info.name);
+                ImGui::EndDragDropSource();
+            }
+            if (ImGui::BeginDragDropTarget()) {
+                if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("SPIDOLA_PEDAL")) {
+                    drag_from = *static_cast<const int*>(pl->Data);
+                    drag_to = int(i);
+                }
+                ImGui::EndDragDropTarget();
+            }
+            if (ImGui::BeginPopupContextItem("menu")) {
+                if (ImGui::MenuItem(c.bypass ? "Switch on" : "Switch off")) {
+                    c.bypass = !c.bypass;
+                    lab.engine->set_bypass(i, c.bypass);
+                }
+                if (ImGui::MenuItem("Remove")) remove = int(i);
+                ImGui::EndPopup();
+            }
+            draw_tile(dl, p, {tw, th}, i, info, !c.bypass, int(i) == sel, led, s);
+            if (ImGui::IsItemHovered() && int(i) != sel) dl->AddRect(p, p + ImVec2(tw, th), rgb(INK2, 0.5f), 8.0f * s, ImDrawFlags_None, 1.5f * s);
+            ImGui::PopID();
+        }
+        ImGui::SetCursorScreenPos(o);
+        ImGui::Dummy(area);
+        ImGui::EndChild();
+        if (drag_from >= 0 && drag_from != drag_to) {
+            const Card moved = cards[std::size_t(drag_from)];
+            cards.erase(cards.begin() + drag_from);
+            cards.insert(cards.begin() + drag_to, moved);
+            sel = drag_to;
             rebuild = true;
         }
         if (remove >= 0) {
             cards.erase(cards.begin() + remove);
+            sel = std::min(sel, int(cards.size()) - 1);
             rebuild = true;
         }
+
+        // The selected pedal's parameters.
+        ImGui::BeginChild("params", {0, std::max(120.0f * s, ImGui::GetContentRegionAvail().y - footer)}, ImGuiChildFlags_Borders);
+        if (sel >= 0 && sel < int(cards.size()) && !rebuild) {
+            Card& c = cards[std::size_t(sel)];
+            const EffectInfo& info = *c.entry->info;
+            const std::uint32_t col = colour_of(info);
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            ImGui::GetWindowDrawList()->AddRectFilled(p, p + ImVec2(6.0f * s, ImGui::GetFrameHeight() * 1.25f), rgb(col), 3.0f * s);
+            ImGui::Indent(16.0f * s);
+            ImGui::PushFont(nullptr, FONT_PX * 1.35f);
+            ImGui::Text("%s", info.name);
+            ImGui::PopFont();
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(vec(col), "%s", info.category);
+            ImGui::SameLine(0.0f, 20.0f * s);
+            if (toggle("on", !c.bypass, col)) {
+                c.bypass = !c.bypass;
+                lab.engine->set_bypass(std::size_t(sel), c.bypass);
+            }
+            ImGui::SameLine();
+            const bool removing = ImGui::Button("Remove");
+            ImGui::Unindent(16.0f * s);
+            ImGui::Separator();
+            const float avail = ImGui::GetContentRegionAvail().x;
+            const int ncol = std::clamp(int(avail / (PARAM_COL_W * s)), 1, 3);
+            const float col_w = avail / float(ncol);
+            ImGui::PushStyleColor(ImGuiCol_SliderGrab, vec(col));
+            ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, vec(CREAM));
+            for (std::size_t p = 0; p < info.num_params; ++p) {
+                if (p % std::size_t(ncol) != 0) ImGui::SameLine(float(p % std::size_t(ncol)) * col_w + ImGui::GetStyle().WindowPadding.x);
+                const ParamSpec& sp = info.params[p];
+                ImGui::PushID(int(p));
+                ImGui::BeginGroup();
+                ImGui::AlignTextToFramePadding(); // the same height in every column
+                ImGui::TextColored(vec(INK2), "%s", sp.name);
+                if (param_row(sp, c.values[p], col_w - 24.0f * s, s)) lab.engine->effect(std::size_t(sel))->param(p).set(c.values[p]);
+                ImGui::EndGroup();
+                ImGui::PopID();
+            }
+            ImGui::PopStyleColor(2);
+            if (removing) {
+                cards.erase(cards.begin() + sel);
+                sel = std::min(sel, int(cards.size()) - 1);
+                rebuild = true;
+            }
+        } else {
+            ImGui::TextColored(vec(DIM), "Click a pedal in the chain to see its settings here.");
+        }
+        ImGui::EndChild();
         if (rebuild) {
             write_chain(lab, audio, cards);
             cards = read_chain(*lab.engine);
+            sel = std::min(sel, int(cards.size()) - 1);
         }
 
-        // Footer: hints and messages.
-        if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(ACCENT, "%s", message.c_str());
-        else ImGui::TextColored(DIM, "Right-click a slider to reset it, Ctrl+click to type a value. Drop a 48 kHz WAV file on the window to loop it as the input.");
-        ImGui::TextColored(DIM, "Same code, 32-sample blocks and 48 kHz as the pedal. Effects: firmware/effects/ (docs/firmware.md).");
+        // Footer: messages and hints.
+        if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(vec(ACCENT), "%s", message.c_str());
+        else ImGui::TextColored(vec(DIM), "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it");
         ImGui::End();
 
+        if (screenshot.empty() && ImGui::GetTime() > autosave_at) { // a cheap check; writes only when something changed
+            const std::string words = sim::chain_words(*lab.engine);
+            if (words != autosaved && write_file(autosave, words)) autosaved = words;
+            autosave_at = ImGui::GetTime() + AUTOSAVE_S;
+        }
+
         ImGui::Render();
-        SDL_SetRenderDrawColorFloat(renderer, 0.075f, 0.06f, 0.05f, 1.0f);
+        SDL_SetRenderDrawColorFloat(renderer, 0.051f, 0.055f, 0.067f, 1.0f);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         if (!screenshot.empty() && frame == 3) {
             SDL_Surface* shot = SDL_RenderReadPixels(renderer, nullptr);
             if (shot == nullptr || !SDL_SaveBMP(shot, screenshot.c_str())) std::fprintf(stderr, "screenshot failed: %s\n", SDL_GetError());
             SDL_DestroySurface(shot);
-            done = true;
+            done = 1;
         }
         SDL_RenderPresent(renderer);
     }
 
+    if (screenshot.empty()) write_file(autosave, sim::chain_words(*lab.engine));
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();

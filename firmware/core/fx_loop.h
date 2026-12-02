@@ -12,7 +12,7 @@ public:
     static constexpr ParamSpec PARAMS[] = {
         {"return", "Return level", "dB", -24.0f, 12.0f, 0.0f, false},
     };
-    static constexpr EffectInfo INFO = {"fx_loop", "FX loop", PARAMS, std::size(PARAMS)};
+    static constexpr EffectInfo INFO = {"fx_loop", "FX Loop", PARAMS, std::size(PARAMS), "Utility"};
 
     FxLoop() noexcept : Effect(INFO) {}
     /// Points the block at this block period's converter buffers; nullptr means no hardware (pass through).

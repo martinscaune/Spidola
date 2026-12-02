@@ -32,7 +32,7 @@ An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in
 | Member | When it runs | Rules |
 |---|---|---|
 | `static constexpr ParamSpec PARAMS[]` | — | at most 10; id, name, unit, range, default, log scale |
-| `static constexpr EffectInfo INFO` | — | `id` must equal the folder name (checked at compile time) |
+| `static constexpr EffectInfo INFO` | — | id (must equal the folder name, checked at compile time), display name with the kind of effect in it (e.g. "Screamer Drive"), parameters, category (e.g. "Delay": the menu group and the colour) |
 | `bool prepare(Arena& mem)` | once, before audio | take delay lines with `mem.floats(n)`; return false if they do not fit |
 | `void process(float* buf)` | every block, audio thread | 32 samples in place; no heap, locks, I/O or `printf` |
 | `void reset()` | on load and `snap()` | clear delay lines and filters; recompute values cached from parameters |
@@ -44,7 +44,7 @@ An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in
 Smoothing takes 20 ms, so knob moves never cause zipper noise.
 
 ### Adding an effect
-1. Copy `firmware/effects/gain/` to `firmware/effects/<name>/` and rename the file, the namespace (`fx::<name>`) and `INFO.id`.
+1. Copy `firmware/effects/gain/` to `firmware/effects/<name>/` and rename the file, the namespace (`fx::<name>`) and `INFO.id`. Delete the `true` at the end of `INFO`: it hides `gain` from the menus, since it is only a template.
 2. Add `<name>` to `SPIDOLA_EFFECTS` in `firmware/effects/CMakeLists.txt`. That list generates the C++ registry and the plugins, so there is no second list.
 3. Build and run the tests. The new effect also appears in the test bench and as its own plugin. `effects_test` checks every registered effect automatically:
    - finite output for silence, an impulse, a sine, noise and a square wave, at default, all-minimum and all-maximum settings;
@@ -60,35 +60,92 @@ Smoothing takes 20 ms, so knob moves never cause zipper noise.
 - **Master volume:** −60 to +6 dB, smoothed; the bottom of the range mutes.
 - **Loading blocks:** `set_slot()` and `clear_slot()` run while audio is stopped. Presets with a gap-free switch while playing are the next step (roadmap, Phase 4).
 
-## 5. The first effects
-Simple on purpose: each shows one technique an effect needs.
+## 5. The effects
+Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. `gain` is the template for new effects and is hidden from menus.
 
-| Effect | Parameters | Shows |
+| Kind | Effect (`id`) | Models | Parameters | How |
+|---|---|---|---|---|
+| Utility | Noise Gate (`gate`) | noise gate | Threshold, Release, Range | peak follower, 6 dB hysteresis, 20 ms hold |
+| Compressor | Dyno Comp (`dyno_comp`) | MXR Dyna Comp | Sensitivity, Output | OTA gain 1/(1 + k·envelope): 4 ms attack lets the pick through, 300 ms release |
+| | Smooth Comp (`smooth_comp`) | optical studio compressor (LA-2A family) | Compression, Gain, Blend | 4:1 with a 10 dB soft knee; release slows the longer it compresses, like an opto cell; parallel blend |
+| Overdrive | GoldenDrive (`golden_drive`) | the owner's two-op-amp MOSFET overdrive | Gain, Tone, Volume | each RC network a one-pole filter, op-amp rails and the clipper as smooth curves |
+| | Centaur Drive (`centaur`) | Klon Centaur (ElectroSmash) | Gain, Treble, Output | clean path blended with a germanium-clipped path, 18 V summing, treble shelf |
+| | Screamer Drive (`screamer`) | Ibanez TS808 | Drive, Tone, Level | 720 Hz high-pass into the clipping feedback loop (the mid hump), diodes added to the dry signal, tone filter |
+| Distortion | Rodent Distortion (`rodent`) | ProCo RAT | Distortion, Filter, Volume | op-amp gain up to ×2000 limited by its gain-bandwidth, hard diodes to ground, RC filter |
+| | Dist One Distortion (`dist_one`) | Boss DS-1 | Dist, Tone, Level | transistor booster, op-amp gain, hard clip, tone blend of a 234 Hz low-pass and a 1.6 kHz high-pass |
+| Fuzz | Face Fuzz (`face_fuzz`) | Dallas Fuzz Face | Fuzz, Bias, Volume | two-transistor gain with an asymmetric, envelope-starved clip ("sputter" at low bias) |
+| | Muff Fuzz (`muff`) | Electro-Harmonix Big Muff Pi | Sustain, Tone, Volume | booster, two diode-clipped stages, the mid-scoop tone stack, recovery stage |
+| Octave | Octavia Octave Fuzz (`octavia`) | Roger Mayer Octavia | Fuzz, Volume | clip, then a full-wave rectifier: the octave up |
+| | Octave Down (`octave_down`) | Boss OC-2 | Direct, Oct 1, Oct 2 | tracking filter and flip-flops dividing by 2 and 4, shaped by the playing envelope |
+| Filter | Cry Wah (`wah`) | Dunlop Cry Baby | Pedal, Resonance, Volume | resonant band-pass 350 Hz–2.2 kHz; Pedal will follow the expression input |
+| | Envelope Filter (`env_filter`) | Musitronics Mu-Tron III | Sensitivity, Peak, LP/BP, Up/Down | envelope sweeps a state-variable filter 220 Hz–4 kHz |
+| EQ | Graphic EQ (`eq`) | graphic EQ | 7 bands ±6 dB, Level | octave-wide peak biquads |
+| Chorus | CE Chorus (`ce_chorus`) | Boss CE-2 | Rate, Depth | bucket-brigade delay 3.5–11.5 ms, triangle LFO, BBD filters, 50/50 mix |
+| | Clone Chorus (`clone_chorus`) | Electro-Harmonix Small Clone | Rate, Depth | deeper sine sweep 2–14 ms, darker |
+| Flanger | Jet Flanger (`jet_flanger`) | A/DA Flanger | Manual, Width, Speed, Regen | exponential sweep, ±95 % feedback with soft saturation |
+| | Mistress Flanger (`mistress`) | Electro-Harmonix Electric Mistress | Rate, Range, Color, Filter Matrix | slow sweep; Filter Matrix stops the LFO and Range sets the notch by hand |
+| Phaser | Phase 90 Phaser (`phase90`) | MXR Phase 90 | Speed, Feedback | four all-pass stages sweeping 180 Hz–2.2 kHz, the "script" feedback |
+| | Vibe Phaser (`vibe`) | Shin-ei Uni-Vibe | Speed, Intensity, Chorus/Vibrato | four all-passes with unequal capacitors, a lamp lighting the photocells (slow, uneven sweep) |
+| Tremolo | Opto Tremolo (`opto_trem`) | Fender opto tremolo | Speed, Intensity | lamp and photocell lag: a soft, "choppy" pulse |
+| | Harmonic Tremolo (`harmonic_trem`) | Fender brownface harmonic vibrato | Speed, Intensity, Crossover | lows and highs pulse in opposite phase |
+| Delay | Analog Delay (`analog_delay`) | Electro-Harmonix Memory Man / MXR Carbon Copy | Delay 20–600 ms, Regen 0–110 %, Mix, Mod | each repeat darker (filters close as the delay grows, like a slower BBD clock), saturating; runs away past 100 % |
+| | Tape Echo (`tape_echo`) | Echoplex / Roland Space Echo | Time 50–800 ms, Repeats, Mix, Wow & Flutter, Tone | tape saturation on record, wow and flutter on playback, band-limited feedback |
+| Reverb | Room Reverb (`reverb`) | Freeverb (Jezar, public domain) | Decay, Tone, Mix, Pre-delay | 8 damped combs into 4 all-passes |
+| | Spring Reverb (`spring`) | amp spring tank (Fender 6G15) | Dwell, Decay, Tone, Mix | two springs (37 and 41 ms), each loop through 14 all-passes: the dispersion chirp |
+| | Plate Reverb (`plate`) | Dattorro's plate (J. AES 45(9), 1997) | Decay, Damping, Pre-delay, Mix | the paper's network, lengths scaled to 48 kHz |
+
+**Checked with test signals** (simulator, defaults unless stated):
+- **Level:** every default gives the same RMS level as the input within ±0.5 dB for plucked notes at −26 dBFS RMS (−6 dBFS peaks), except the tremolos (−4 dB, inherent) and the effects that only add a wet signal (+0.4…+1.7 dB).
+- **THD of a 220 Hz tone at −23 dBFS RMS**, gain at 0 / default / 100 %:
+
+  | Screamer | Rodent | Dist One | Face Fuzz | Muff | GoldenDrive | Centaur |
+  |---|---|---|---|---|---|---|
+  | 10 / 18 / 31 % | 0.8 / 34 / 35 % | 14 / 25 / 30 % | 24 / 43 / 46 % | 5 / 26 / 27 % | 1.4 / 17 / 26 % | 4.8 / 16 / 42 % |
+- **Octaves:** Octavia's octave is 18 dB above the fundamental with Fuzz at 0 and 5 dB above at 60 % (more fuzz, less pure, as on the pedal); Octave Down turns 196 Hz into 98 Hz.
+- **Delays:** echoes land at the set time; the first is −4.7 dBFS (analog) and −2.6 dBFS (tape) for a −6 dBFS impulse.
+- **Reverb tails (RT60):** Room 1.3 s, Spring 0.8 s, Plate 3.1 s (4.2 s at decay 100 %).
+- **Compressors:** a 20 dB step at the input comes out as 5.5 dB (Dyno Comp) and 7.4 dB (Smooth Comp).
+- **Wah:** peak at 346 Hz, 907 Hz and 2140 Hz with the pedal at 0, 50 and 100 %.
+- **CPU on the development PC:** 0.05–2.3 µs per 32-sample block, at most 0.35 % (Vibe). Pedal numbers come with the dev board.
+
+**Circuit models.** `core/dsp.h` has the shared parts:
+- `OnePole` for RC networks, and `Biquad` (peak, high shelf);
+- `rail()`, an op-amp running into its supply;
+- `clip()`, a diode or MOSFET knee: one square root, cheaper than tanh;
+- `audio_taper()`, a log pot.
+
+The models convert samples to volts (full scale = 2.83 V peak, the codec's 2 Vrms) so the clipping thresholds and rails keep their real values. They are approximations: no oversampling and no exact diode equations, to stay light. Measured on the PC with a 220 Hz tone at −20 dBFS:
+
+| Gain | GoldenDrive THD | Centaur THD |
 |---|---|---|
-| `gain` | Level −24…+24 dB | the minimal effect: the template to copy |
-| `drive` | Drive 0…36 dB, Tone 500 Hz…12 kHz, Level −24…+6 dB | a soft clipper (tanh) and a one-pole low-pass |
-| `tremolo` | Rate 0.5…15 Hz, Depth 0…100 % | an LFO |
-| `delay` | Time 20…1000 ms, Feedback 0…90 %, Mix 0…100 % | a delay line in the slot's SDRAM, smoothed time (tape-like glide) |
-| `filter` | Cut-off 100 Hz…10 kHz, Resonance 0.5…8 | a resonant state-variable low-pass that stays stable while it moves |
+| 0 % | 1.4 % | 4.8 % |
+| 50 % | 16.5 % | 26.7 % |
+| 100 % | 25.2 % | 39.3 % |
+
+The default volumes give roughly unity level at the default gain.
 
 `Ramp` (in `core/dsp.h`) moves a per-block value smoothly across the block's 32 samples; most effects use it for their gains and coefficients.
 
 ## 6. Running effects on the PC
-**The test bench: `build/sim/lab/spidola-lab`.**
-- A window with the chain as cards: a slider for each parameter, a bypass switch, arrows to reorder, Remove, and an "Add a block" card. It also has input and output meters, the CPU load per block and the audio latency.
-- It starts with drive → delay. Give a chain on the command line to start with that instead:
+**The test bench: `build/sim/lab/spidola-lab`.** Its colours are the concept art's screen: a dark background, the pedal's orange as accent, and the top-face beams (deep red to yellow) in the title band and the spectrum.
+- **Top:** input and volume, level meters, CPU load, presets, a live **spectrum** (output filled in the beam colours, input as a cream line; 20 Hz–20 kHz, −96…0 dBFS, 4096-point FFT), and the **preset loop**.
+- **Chain:** the pedals from IN to OUT, left to right, each with its category colour: a stripe on top, a light that shows on/off, and the whole pedal filled in that colour when it is selected.
+  - **Click** a pedal to show its settings in the panel below; **drag** it onto another pedal to move it there; click its **light** to switch it on or off; **right-click** for Switch off and Remove; **Delete** removes the selected one.
+  - When the chain does not fit in one row it takes two rows of equal length (the upper one is longer by one if the count is odd), both centred. A cable with arrows runs from the end of the upper row back to the start of the lower one.
+  - **+ Add effect** opens a menu with one submenu per category.
+- **Category colours** (`CATEGORIES` in `sim/lab/main.cpp`): Utility teal, Dynamics yellow, Overdrive red, Distortion pink, Fuzz purple, Octave lilac, Filter green, Chorus blue, Flanger indigo, Phaser mint, Tremolo rose, Delay orange, Reverb cream. COMP, DRV, LOOP and DLY keep the concept's colours.
+- **It starts where you left off.** The chain is saved every second while it changes, and when the lab closes, to `~/.config/spidola/autosave.txt`. The very first start uses a demo chain (Screamer Drive → Analog Delay → Plate Reverb). A chain given on the command line replaces it:
   ```
-  spidola-lab drive drive=18 filter tremolo delay time=420
+  spidola-lab screamer drive=70 analog_delay delay=300 bypass=1 plate
   ```
+- **Presets:** type a name and press **Save**; **Load** lists the saved ones; **Clear** empties the chain. Presets are text files in `~/.config/spidola/presets/`, one line per block, in the same words as the command line, so they can be edited by hand or passed to `spidola-sim`.
+- **Preset loop** (top right, like a set list): up to 9 saved presets. **+ Add** puts the current preset in; right-click an entry to move or remove it. Keys **1–9** load an entry; **Space** switches back and forth between the last two presets loaded. Kept in `~/.config/spidola/loop.txt`.
 - **Audio** goes through PipeWire's JACK support, which Fedora installs by default. The lab connects its output to the first two physical outputs and its input to the first physical input. Pick another input in the **Input** menu; on a Scarlett Solo the instrument jack is the second input.
 - **Without a guitar:** drop a 48 kHz WAV file on the window. It loops as the input.
-- **Latency:** PipeWire's default cycle is 1024 frames (21 ms), too slow for playing. While testing, use a shorter cycle; the second command undoes it:
-  ```
-  pw-metadata -n settings 0 clock.force-quantum 64
-  pw-metadata -n settings 0 clock.force-quantum 0
-  ```
+- **Screenshots:** `spidola-lab --screenshot out.bmp --file guitar.wav <chain>` renders the window without audio; the file runs through the chain once, so the spectrum shows it.
+- **Latency:** PipeWire's default cycle is 1024 frames (21 ms); buffered about three times, that is ≈ 64 ms. While it runs, the lab asks PipeWire for 64-frame cycles (`PIPEWIRE_QUANTUM=64/48000`), and PipeWire goes back to normal when the lab closes. The top of the window shows the cycle actually in use. Start the lab with `PIPEWIRE_QUANTUM=128/48000` in front of the command for a different size.
 - **Same delay as the pedal:** when the cycle is a multiple of 32 frames (PipeWire's always are), the lab adds no delay of its own. The latency shown is the interface's and PipeWire's.
-- **Sliders:** right-click resets a value; Ctrl+click lets you type one.
+- **Sliders:** the box beside each slider takes a typed value (press Enter); right-click resets a slider.
 
 **Offline, sample-exact:**
 ```
@@ -111,7 +168,7 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 
 ## 7. Still to come
 In roadmap order:
-- presets and the gap-free preset switch;
+- presets on the pedal and the gap-free preset switch;
 - the UI simulator (LVGL);
 - the dev-board build, the first `platform/<board>/`;
 - a neural amp block (RTNeural).

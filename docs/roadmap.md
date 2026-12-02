@@ -4,6 +4,20 @@ The owner's six goals, as phases. Tick tasks when they are done.
 - `[owner]` marks tasks that need the owner: a decision, money or hands.
 - Phases 3 and 4 run in parallel. The firmware starts on the PC and a dev board, long before the PCB arrives.
 - Open questions (Qn) are listed in [README §6](../README.md#6-open-questions).
+- Area tags: `fw` software, `hw` hardware, `mech` enclosure, `open` open-source sharing. Tasks without one count only in the overall bar.
+
+## Progress
+<!-- progress -->
+```text
+                                          v1         v2
+Overall      ██████████████▎░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  48 % of v1 (48/101 tasks)
+Software     ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (14/30 tasks)
+Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
+Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
+Open source  ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (6/15 tasks)
+```
+*Counted from the ticked tasks below by `tools/roadmap_progress.py`; each task counts the same. The v2 stretch fills once its tasks are listed ([versions.md](versions.md)).*
+<!-- /progress -->
 
 ```
 0 setup → 1 features → 2 architecture + parts → 3 PCB rev A → 5 assemble + test → 6 website + release
@@ -20,16 +34,16 @@ The owner's six goals, as phases. Tick tasks when they are done.
 7. `[owner]` Before the website: TMview check for "SPIDOLA" (Q2).
 
 ## Phase 0: project setup
-- [x] Folder structure, working rules, README, .gitignore (2026-11-28)
+- [x] `open` Folder structure, working rules, README, .gitignore (2026-11-28)
 - [x] v1 requirements draft: [requirements.md](requirements.md)
 - [x] Roadmap with task lists (this file)
-- [x] License: copyleft; `LICENSE` and `LICENSES/` added (2026-11-28)
+- [x] `open` License: copyleft; `LICENSE` and `LICENSES/` added (2026-11-28)
 - [x] Patent: none; it was a course exercise (2026-11-28)
-- [x] Name: Spīdola (2026-11-28). The TMview check (Q2) is still due before the website.
-- [x] Git identity set by the owner ([steps below](#connecting-to-github))
-- [x] First commit (2026-11-28)
-- [x] Published to the private GitHub repo `martinscaune/Spidola` (2026-11-28)
-- [ ] Make the repo public once there is something worth publishing (owner: "later this year")
+- [x] `open` Name: Spīdola (2026-11-28). The TMview check (Q2) is still due before the website.
+- [x] `open` Git identity set by the owner ([steps below](#connecting-to-github))
+- [x] `open` First commit (2026-11-28)
+- [x] `open` Published to the private GitHub repo `martinscaune/Spidola` (2026-11-28)
+- [ ] `open` Make the repo public once there is something worth publishing (owner: "later this year")
 
 ### Connecting to GitHub
 1. On github.com, open Settings → Emails. Tick **Keep my email addresses private** and copy your `…@users.noreply.github.com` address, so your real email never appears in commits.
@@ -48,105 +62,108 @@ The owner's six goals, as phases. Tick tasks when they are done.
 
 ## Phase 1: features (v1 scope)
 - [ ] `[owner]` Review the requirements: priorities and numeric targets
-- [x] Q4 wireless: no radio in v1, USB-C only (owner, 2026-11-28)
-- [x] Controls: screen with buttons and knobs beside it; 2 footswitches (FS1 cycles presets, FS2 activates the selected one) (owner, 2026-11-28)
-- [x] Q6 stereo: no, v1 is mono into an amp (owner, 2026-11-28)
-- [x] Front-panel layout: screen top left, three identical knobs (SELECT, VALUE, VOLUME) top right, footswitches bottom left and right (owner, 2026-11-28)
-- [x] Q5: BACK and SAVE buttons kept (owner, 2026-11-28)
-- [ ] Sketch the front panel (footswitches, knobs, buttons, screen, jacks); this fixes the enclosure size
+- [x] `hw` Q4 wireless: no radio in v1, USB-C only (owner, 2026-11-28)
+- [x] `mech` Controls: screen with buttons and knobs beside it; 2 footswitches (FS1 cycles presets, FS2 activates the selected one) (owner, 2026-11-28)
+- [x] `hw` Q6 stereo: no, v1 is mono into an amp (owner, 2026-11-28)
+- [x] `mech` Front-panel layout: screen top left, three identical knobs (SELECT, VALUE, VOLUME) top right, footswitches bottom left and right (owner, 2026-11-28)
+- [x] `mech` Q5: BACK and SAVE buttons kept (owner, 2026-11-28)
+- [ ] `mech` Sketch the front panel (footswitches, knobs, buttons, screen, jacks); this fixes the enclosure size
 - [ ] Freeze the v1 scope and record it in README Decisions
 
 ## Phase 2: hardware architecture and parts
-- [ ] Block diagram: signal path (in, send, return, out, bypass relay), power, control
-- [x] Q3 platform: one chip-down PCB (owner, 2026-11-28)
-- [x] Daisy Seed reference teardown and chip proposals per block: [hardware.md](hardware.md) (2026-11-28)
-- [x] Q11 MCU + memory: STM32H743ZIT6 + SDRAM + QSPI flash (owner, 2026-11-28)
-- [x] TAC5242 datasheet: filter delays, full scale, clocking, pin configuration (2026-11-28)
-- [x] Power architecture and budget: [hardware.md §3.4](hardware.md#34-power-9-v-in) (2026-11-28)
-- [x] Display and controls: what drives and powers the display, [hardware.md §3.5](hardware.md#35-display-controls-and-connectivity) (2026-11-28)
-- [x] Parts list v0 (power and signal): [parts-list.xlsx](../hardware/parts-list.xlsx) (2026-11-28)
-- [x] Q13 display: 3.5" IPS E35RM-I-XS800-N (owner, 2026-11-28)
-- [x] DC jack: pedal standard 5.5 × 2.1 mm, centre-negative (owner, 2026-11-28)
-- [x] Q12 op-amp rail: 9 V (owner, 2026-11-28)
-- [x] ST7796S: rated SPI clock 15 MHz, full redraw ≈ 160 ms; both modes wired (Q14, owner) (2026-11-28)
-- [x] Datasheets: links in `parts-list.xlsx`, local copies in `hardware/datasheets/` (2026-11-28)
-- [x] Analogue front end: 1 MΩ input buffer, input protection, gain staging to the codec, send/return levels, output buffer, headroom: [hardware.md §3.3](hardware.md#33-analogue-front-end-and-outputs) (2026-11-28)
-- [ ] Bypass relay circuit (A5)
-- [x] Pin map draft: [pinmap.csv](../hardware/Spidola_V1/pinmap.csv), checked against ST pin data (2026-11-28)
-- [x] KiCad 10.0 project created: `hardware/Spidola_V1/` (owner, 2026-11-28)
-- [x] Project libraries `hardware/lib/` (symbols, footprints, 3D models), linked with relative paths (2026-11-29)
-- [x] KiCad stock-library check: 27 of 38 parts complete; missing footprints FC68148, TAC5242, FH28-50S, PEC11R (2026-11-29)
-- [x] SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29)
-- [ ] `[owner]` Choose the enclosure (Q15: Hammond 1590XX recommended); this sets the PCB outline (with `mechanical/`). Get its drawing and STEP model from hammfg.com (the site blocks scripts)
-- [ ] `[owner]` Top-panel artwork, drawn on `mechanical/design/top-panel-template.svg`; final hole sizes and print area come with the enclosure and the front-panel drawing (Q15, Q7)
-- [ ] `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (9.1 mm above the board, Neutrik drawing)
-- [ ] `[owner]` Buy a dev board for early firmware work: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (hardware.md §4)
+- [ ] `hw` Block diagram: signal path (in, send, return, out, bypass relay), power, control
+- [x] `hw` Q3 platform: one chip-down PCB (owner, 2026-11-28)
+- [x] `hw` Daisy Seed reference teardown and chip proposals per block: [hardware.md](hardware.md) (2026-11-28)
+- [x] `hw` Q11 MCU + memory: STM32H743ZIT6 + SDRAM + QSPI flash (owner, 2026-11-28)
+- [x] `hw` TAC5242 datasheet: filter delays, full scale, clocking, pin configuration (2026-11-28)
+- [x] `hw` Power architecture and budget: [hardware.md §3.4](hardware.md#34-power-9-v-in) (2026-11-28)
+- [x] `hw` Display and controls: what drives and powers the display, [hardware.md §3.5](hardware.md#35-display-controls-and-connectivity) (2026-11-28)
+- [x] `hw` Parts list v0 (power and signal): [parts-list.xlsx](../hardware/parts-list.xlsx) (2026-11-28)
+- [x] `hw` Q13 display: 3.5" IPS E35RM-I-XS800-N (owner, 2026-11-28)
+- [x] `hw` DC jack: pedal standard 5.5 × 2.1 mm, centre-negative (owner, 2026-11-28)
+- [x] `hw` Q12 op-amp rail: 9 V (owner, 2026-11-28)
+- [x] `hw` ST7796S: rated SPI clock 15 MHz, full redraw ≈ 160 ms; both modes wired (Q14, owner) (2026-11-28)
+- [x] `hw` Datasheets: links in `parts-list.xlsx`, local copies in `hardware/datasheets/` (2026-11-28)
+- [x] `hw` Analogue front end: 1 MΩ input buffer, input protection, gain staging to the codec, send/return levels, output buffer, headroom: [hardware.md §3.3](hardware.md#33-analogue-front-end-and-outputs) (2026-11-28)
+- [ ] `hw` Bypass relay circuit (A5)
+- [x] `hw` Pin map draft: [pinmap.csv](../hardware/Spidola_V1/pinmap.csv), checked against ST pin data (2026-11-28)
+- [x] `hw` KiCad 10.0 project created: `hardware/Spidola_V1/` (owner, 2026-11-28)
+- [x] `hw` Project libraries `hardware/lib/` (symbols, footprints, 3D models), linked with relative paths (2026-11-29)
+- [x] `hw` KiCad stock-library check: 27 of 38 parts complete; missing footprints FC68148, TAC5242, FH28-50S, PEC11R (2026-11-29)
+- [x] `hw` SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29)
+- [ ] `mech` `[owner]` Choose the enclosure (Q15: Hammond 1590XX recommended); this sets the PCB outline (with `mechanical/`). Get its drawing and STEP model from hammfg.com (the site blocks scripts)
+- [ ] `mech` `[owner]` Top-panel artwork, drawn on `mechanical/design/top-panel-template.svg`; final hole sizes and print area come with the enclosure and the front-panel drawing (Q15, Q7)
+- [ ] `mech` `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (9.1 mm above the board, Neutrik drawing)
+- [x] `mech` Concept art of the pedal (Hammond 1590XX, to scale) and the top-panel template `mechanical/design/top-panel-template.svg` (2026-12-02)
+- [ ] `fw` `[owner]` Buy a dev board for early firmware work: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (hardware.md §4)
 
 ## Phase 3: PCB rev A
-- [x] Schematic pages: root block diagram + 7 pages (Power, MCU, Memory, USB_Debug, Audio, Display, Controls) (owner, 2026-11-29)
-- [ ] `[owner]` Schematic in KiCad, plus the pin map. Most symbols are placed; the codec is missing
-- [ ] `[owner]` TAC5242 symbol and footprint (RGE0024R: 24 pins, 2.1 mm exposed pad, 4 corner ground pads; datasheet p. 58–59)
-- [ ] `[owner]` Symbol values set to exact part numbers
-- [ ] `[owner]` Footprint check and allocation, after the schematic and before layout: every part checked against its datasheet; draw the missing ones (FC68148, FH28-50S, PEC11R) and fix wrong ones
-- [ ] `[owner]` Confirm the source and license of the downloaded footprints and 3D models in `hardware/lib/` (README §7) before the repo goes public
-- [ ] Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
-- [ ] Layout:
+- [x] `hw` Schematic pages: root block diagram + 7 pages (Power, MCU, Memory, USB_Debug, Audio, Display, Controls) (owner, 2026-11-29)
+- [ ] `hw` `[owner]` Schematic in KiCad, plus the pin map. Most symbols are placed; the codec is missing
+- [ ] `hw` `[owner]` TAC5242 symbol and footprint (RGE0024R: 24 pins, 2.1 mm exposed pad, 4 corner ground pads; datasheet p. 58–59)
+- [ ] `hw` `[owner]` Symbol values set to exact part numbers
+- [ ] `hw` `[owner]` Footprint check and allocation, after the schematic and before layout: every part checked against its datasheet; draw the missing ones (FC68148, FH28-50S, PEC11R) and fix wrong ones
+- [ ] `open` `[owner]` Confirm the source and license of the downloaded footprints and 3D models in `hardware/lib/` (README §7) before the repo goes public
+- [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
+- [ ] `hw` Layout:
   - keep the analogue and digital sections apart,
   - plan the ground,
   - take the jack and switch positions from the mechanical CAD.
-- [ ] DRC, and a 3D check against the enclosure STEP
-- [ ] Fab outputs and a JLCPCB assembly quote
-- [ ] `[owner]` Order 5 PCBs with one-sided surface-mount assembly at JLC. Through-hole parts, display, knobs and enclosure are added per unit by each builder
-- [ ] Build guide for the other builders: through-hole soldering, display, enclosure, flashing over USB
-- [ ] Bring-up plan: what to measure first, and in which order
+- [ ] `hw` DRC, and a 3D check against the enclosure STEP
+- [ ] `mech` Enclosure drawing: hole positions from the front-panel layout, STEP export, 1:1 drill template (PDF and DXF)
+- [ ] `hw` Fab outputs and a JLCPCB assembly quote
+- [ ] `hw` `[owner]` Order 5 PCBs with one-sided surface-mount assembly at JLC. Through-hole parts, display, knobs and enclosure are added per unit by each builder
+- [ ] `open` Build guide for the other builders: through-hole soldering, display, enclosure, flashing over USB
+- [ ] `hw` Bring-up plan: what to measure first, and in which order
 
 ## Phase 4: firmware (can start now)
-- [x] CMake skeleton: the host build (core + effects + simulator + tests). The firmware build is added with the dev board (2026-12-02)
-- [x] Effect API and registry, plus the parameter system (ranges, units, smoothing): [firmware.md](firmware.md) (2026-12-02)
-- [x] PC simulator:
+- [x] `fw` CMake skeleton: the host build (core + effects + simulator + tests). The firmware build is added with the dev board (2026-12-02)
+- [x] `fw` Effect API and registry, plus the parameter system (ranges, units, smoothing): [firmware.md](firmware.md) (2026-12-02)
+- [x] `fw` PC simulator:
   - WAV in → WAV out (`spidola-sim`),
   - live audio through the Focusrite: the plugins in a DAW or Carla (2026-12-02; `[owner]` try it with the interface)
-- [x] First four simple effects with tests: drive, tremolo, delay, filter (2026-12-02)
-- [x] Graphical test bench `spidola-lab`: chain cards, sliders, bypass, reorder, meters, CPU, live audio or a looped WAV (2026-12-02)
-- [x] `[owner]` Try `spidola-lab` with the Focusrite: latency and UI good enough for testing (2026-12-03)
-- [x] GoldenDrive (owner's overdrive), Centaur (Klon-style) and a 7-band EQ (2026-12-03)
-- [ ] `[owner]` Listen to GoldenDrive and Centaur against the real pedals and give feedback (tone, clipping, levels)
-- [x] Reverb and noise gate; EQ narrowed to ±6 dB; typed values in the test bench (2026-12-03)
-- [x] Effect library: two models of well-known pedals per kind (compressor, overdrive, distortion, fuzz, octave, filter, chorus, flanger, phaser, tremolo, delay, reverb), 27 effects in all; placeholders deleted, `gain` hidden as the template (2026-12-03)
-- [x] Test bench: presets (save, load, clear) and an autosave that restores the last session (2026-12-03)
-- [x] Test bench interface: concept colours, category colours, drag-and-drop chain in balanced rows, preset loop, live spectrum, Add menu by category (2026-12-03)
-- [x] Looper (C7): global, after the chain, kept across presets; record/play/overdub/stop/clear, 60 s; in the test bench with keys L/K (2026-12-03)
-- [ ] Looper extras: undo the last overdub, half speed, reverse; a second buffer for undo would take another 5.5 MB
-- [ ] `[owner]` Decide the looper's footswitch control on the pedal (Q18)
-- [ ] `[owner]` Play through the new effects and note which ones need work (tone, levels, knob ranges)
-- [ ] `[owner]` Decide on display names before going public (Q17)
-- [ ] Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
-- [x] Chain engine: ordered blocks, per-block bypass with crossfade, the FX loop block, master volume (2026-12-02)
-- [ ] Presets and the gap-free preset switch (load blocks while playing)
-- [ ] Python measurement tools: latency, frequency response, THD+N, noise; CPU-load logging
-- [ ] Dev board: audio pass-through; measure latency against block size
-- [ ] Controls and display UI
-- [ ] UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys
-- [x] Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
-- [ ] Neural amp block (C8): a small GRU model through RTNeural; CPU measured on the dev board
-- [ ] Preset storage in flash
-- [ ] Control protocol over USB, plus the computer editor (U4)
-- [ ] Firmware update over USB from the browser (P2)
-- [ ] Tutorial: "write your first effect" (P4)
-- [ ] CI: GitHub Actions builds and tests every push
+- [x] `fw` First four simple effects with tests: drive, tremolo, delay, filter (2026-12-02)
+- [x] `fw` Graphical test bench `spidola-lab`: chain cards, sliders, bypass, reorder, meters, CPU, live audio or a looped WAV (2026-12-02)
+- [x] `fw` `[owner]` Try `spidola-lab` with the Focusrite: latency and UI good enough for testing (2026-12-03)
+- [x] `fw` GoldenDrive (owner's overdrive), Centaur (Klon-style) and a 7-band EQ (2026-12-03)
+- [ ] `fw` `[owner]` Listen to GoldenDrive and Centaur against the real pedals and give feedback (tone, clipping, levels)
+- [x] `fw` Reverb and noise gate; EQ narrowed to ±6 dB; typed values in the test bench (2026-12-03)
+- [x] `fw` Effect library: two models of well-known pedals per kind (compressor, overdrive, distortion, fuzz, octave, filter, chorus, flanger, phaser, tremolo, delay, reverb), 27 effects in all; placeholders deleted, `gain` hidden as the template (2026-12-03)
+- [x] `fw` Test bench: presets (save, load, clear) and an autosave that restores the last session (2026-12-03)
+- [x] `fw` Test bench interface: concept colours, category colours, drag-and-drop chain in balanced rows, preset loop, live spectrum, Add menu by category (2026-12-03)
+- [x] `fw` Looper (C7): global, after the chain, kept across presets; record/play/overdub/stop/clear, 60 s; in the test bench with keys L/K (2026-12-03)
+- [ ] `fw` Looper extras: undo the last overdub, half speed, reverse; a second buffer for undo would take another 5.5 MB
+- [ ] `fw` `[owner]` Decide the looper's footswitch control on the pedal (Q18)
+- [ ] `fw` `[owner]` Play through the new effects and note which ones need work (tone, levels, knob ranges)
+- [ ] `open` `[owner]` Decide on display names before going public (Q17)
+- [ ] `fw` Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
+- [x] `fw` Chain engine: ordered blocks, per-block bypass with crossfade, the FX loop block, master volume (2026-12-02)
+- [ ] `fw` Presets and the gap-free preset switch (load blocks while playing)
+- [ ] `fw` Python measurement tools: latency, frequency response, THD+N, noise; CPU-load logging
+- [ ] `fw` Dev board: audio pass-through; measure latency against block size
+- [ ] `fw` Controls and display UI
+- [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys
+- [x] `fw` Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
+- [ ] `fw` Neural amp block (C8): a small GRU model through RTNeural; CPU measured on the dev board
+- [ ] `fw` Preset storage in flash
+- [ ] `fw` Control protocol over USB, plus the computer editor (U4)
+- [ ] `fw` Firmware update over USB from the browser (P2)
+- [ ] `open` Tutorial: "write your first effect" (P4)
+- [ ] `fw` CI: GitHub Actions builds and tests every push
 
 ## Phase 5: assemble, test, improve
-- [ ] `[owner]` Assemble rev A; drill and finish the enclosure
-- [ ] Bring-up: power rails, clocks, codec, pass-through, then each input and output
-- [ ] Measure against the targets in requirements §4, and log the numbers in the README
-- [ ] Noise hunt: ground loops, switching converters, display/SPI noise
+- [ ] `hw` `[owner]` Assemble rev A
+- [ ] `mech` `[owner]` Drill and finish the enclosure; fit the panel print, knobs and footswitches
+- [ ] `hw` Bring-up: power rails, clocks, codec, pass-through, then each input and output
+- [ ] `hw` Measure against the targets in requirements §4, and log the numbers in the README
+- [ ] `hw` Noise hunt: ground loops, switching converters, display/SPI noise
 - [ ] `[owner]` Play it at a rehearsal and a gig, and take notes
-- [ ] List the rev B changes, and go back to Phase 3 if needed
+- [ ] `hw` List the rev B changes, and go back to Phase 3 if needed
 
 ## Phase 6: website and v1 release
-- [ ] Docs site built from `docs/` (e.g. MkDocs on GitHub Pages, which is free)
-- [ ] Downloads on GitHub Releases: firmware binaries, gerbers/BOM/CPL, STEP files, drill templates
-- [ ] Build guide with photos; effect SDK tutorial
+- [ ] `open` Docs site built from `docs/` (e.g. MkDocs on GitHub Pages, which is free)
+- [ ] `open` Downloads on GitHub Releases: firmware binaries, gerbers/BOM/CPL, STEP files, drill templates
+- [ ] `open` Build guide with photos; effect SDK tutorial
 - [ ] Q8: find out what selling assembled units in the EU requires, before taking orders
 - [ ] Order page (a form or an email address)
-- [ ] `[owner]` Demo video, then announce in DIY pedal and DSP communities
+- [ ] `open` `[owner]` Demo video, then announce in DIY pedal and DSP communities

@@ -22,9 +22,10 @@ How the code is organised, how to add an effect, and how to run effects on the P
 | Sample rate | 48 kHz on every target | `core/config.h` |
 | Block size | 32 samples (0.67 ms) | `core/config.h` |
 | Format | mono, 32-bit float, processed in place | `core/effect.h` |
-| Blocks per chain | 8 | `core/config.h` |
+| Blocks per chain | 12 (owner, 2026-12-03): 12 × 2 MB = 24 MB of the 32 MB SDRAM, and 12 × 4 KB of internal RAM for the effect objects | `core/config.h` |
 | Effect object size | ≤ 4 KB; long buffers come from the slot's arena | `core/config.h` |
 | Slot memory | 2 MB of SDRAM per slot (≈ 10.9 s of mono audio) | `core/config.h` |
+| Looper | 60 s, 16-bit: 5.5 MB of SDRAM (with the slots, 29.5 MB of 32 MB) | `core/config.h` |
 
 ## 3. The effect API
 An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in `firmware/effects/<name>/<name>.h`. The reference is `effects/gain/gain.h`.
@@ -54,11 +55,21 @@ Smoothing takes 20 ms, so knob moves never cause zipper noise.
 4. Listen: run a WAV file through it with `spidola-sim`, or load `spidola-<name>` in a DAW.
 
 ## 4. The engine
-- **Chain:** up to 8 slots, processed in order.
+- **Chain:** up to 12 slots, processed in order.
 - **Bypass:** each slot fades in and out over 5 ms. A fully bypassed slot costs no CPU and passes the signal bit for bit.
 - **FX loop:** a block like any other (`fx_loop`). It copies the signal to SEND and continues with RETURN; one per chain. Without hardware (simulator, plugin) it passes the signal through.
 - **Master volume:** −60 to +6 dB, smoothed; the bottom of the range mutes.
 - **Loading blocks:** `set_slot()` and `clear_slot()` run while audio is stopped. Presets with a gap-free switch while playing are the next step (roadmap, Phase 4).
+
+### The looper
+`core/looper.h`. It is **not a block of the chain**, and presets do not contain it, so switching presets (say from a clean rhythm sound to a distorted lead) changes only the live sound. The recorded loop keeps the tone it was played with and keeps playing through the switch.
+- **Why:** this is how Kemper does it (a global looper with a Pre/Post setting; on Post, changing rigs does not change the loop). Line 6 Helix puts the looper inside each preset as a block, and loops stop when the next preset lacks the same looper block, a common complaint on its forums.
+- **Where:** the platform runs it after the chain and after the master volume (`LOOPER_AFTER_CHAIN` in the lab, default on), so the loop records exactly what you heard. Set it to false and it runs before the chain: the loop then records the dry guitar and plays back through the current preset (Kemper's Pre).
+- **One button:** Record → Play (closes the loop) → Overdub → Play → …; Stop (a stopped loop starts again from the top); Clear fades out and forgets it. Loop level −40…+6 dB.
+- **Clean edges:** 5 ms fades at the start and on stop; the recording runs on for 5 ms past the loop point and fades into the start, a crossfade, so the loop point does not click.
+- **Memory:** 60 s at 16 bits, stored at half level, so it holds 6 dB above full scale before clipping. Overdubs add to the loop.
+- **While a preset loads**, the chain is silent for one audio cycle, but the looper keeps running, so the backing track does not stutter.
+- Tested in `core_test`: playback equals the recording (within 0.1 %), the length is exact, an overdub adds, Clear empties.
 
 ## 5. The effects
 Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. `gain` is the template for new effects and is hidden from menus.
@@ -127,11 +138,11 @@ The default volumes give roughly unity level at the default gain.
 `Ramp` (in `core/dsp.h`) moves a per-block value smoothly across the block's 32 samples; most effects use it for their gains and coefficients.
 
 ## 6. Running effects on the PC
-**The test bench: `build/sim/lab/spidola-lab`.** Its colours are the concept art's screen: a dark background, the pedal's orange as accent, and the top-face beams (deep red to yellow) in the title band and the spectrum.
+**The test bench: `build/sim/lab/spidola-lab`.** Text is in Roboto and the name in Climate Crisis, the concept art's lettering (`firmware/sim/lab/fonts/`, made by `tools/lab_fonts.py`). Its colours are the concept art's screen: a dark background, the pedal's orange as accent, and the top-face beams (deep red to yellow) in the title band and the spectrum.
 - **Top:** input and volume, level meters, CPU load, presets, a live **spectrum** (output filled in the beam colours, input as a cream line; 20 Hz–20 kHz, −96…0 dBFS, 4096-point FFT), and the **preset loop**.
 - **Chain:** the pedals from IN to OUT, left to right, each with its category colour: a stripe on top, a light that shows on/off, and the whole pedal filled in that colour when it is selected.
   - **Click** a pedal to show its settings in the panel below; **drag** it onto another pedal to move it there; click its **light** to switch it on or off; **right-click** for Switch off and Remove; **Delete** removes the selected one.
-  - When the chain does not fit in one row it takes two rows of equal length (the upper one is longer by one if the count is odd), both centred. A cable with arrows runs from the end of the upper row back to the start of the lower one.
+  - Up to 12 pedals. When the chain does not fit in one row it takes two rows of equal length (the upper one is longer by one if the count is odd), both centred. A cable with arrows runs from the end of the upper row back to the start of the lower one.
   - **+ Add effect** opens a menu with one submenu per category.
 - **Category colours** (`CATEGORIES` in `sim/lab/main.cpp`): Utility teal, Dynamics yellow, Overdrive red, Distortion pink, Fuzz purple, Octave lilac, Filter green, Chorus blue, Flanger indigo, Phaser mint, Tremolo rose, Delay orange, Reverb cream. COMP, DRV, LOOP and DLY keep the concept's colours.
 - **It starts where you left off.** The chain is saved every second while it changes, and when the lab closes, to `~/.config/spidola/autosave.txt`. The very first start uses a demo chain (Screamer Drive → Analog Delay → Plate Reverb). A chain given on the command line replaces it:
@@ -139,6 +150,7 @@ The default volumes give roughly unity level at the default gain.
   spidola-lab screamer drive=70 analog_delay delay=300 bypass=1 plate
   ```
 - **Presets:** type a name and press **Save**; **Load** lists the saved ones; **Clear** empties the chain. Presets are text files in `~/.config/spidola/presets/`, one line per block, in the same words as the command line, so they can be edited by hand or passed to `spidola-sim`.
+- **Looper** (bottom right): one button that records, plays and overdubs, plus Stop, Clear and the loop level; keys **L** (the button) and **K** (stop/start). It runs after the chain and outside the presets, so you can record a clean backing part, load a lead preset and solo over it (§4, The looper).
 - **Preset loop** (top right, like a set list): up to 9 saved presets. **+ Add** puts the current preset in; right-click an entry to move or remove it. Keys **1–9** load an entry; **Space** switches back and forth between the last two presets loaded. Kept in `~/.config/spidola/loop.txt`.
 - **Audio** goes through PipeWire's JACK support, which Fedora installs by default. The lab connects its output to the first two physical outputs and its input to the first physical input. Pick another input in the **Input** menu; on a Scarlett Solo the instrument jack is the second input.
 - **Without a guitar:** drop a 48 kHz WAV file on the window. It loops as the input.

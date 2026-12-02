@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper.
 #include "core/engine.h"
+#include "core/looper.h"
 #include "core/registry.h"
 #include "platform/host/host.h"
 #include "tests/check.h"
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 using namespace spidola;
 
@@ -127,6 +129,50 @@ void test_registry(Engine& e) {
 } // namespace
 
 /// Runs every core test; the exit code is the number of failures.
+/// The loop plays back what was recorded, keeps its length, overdubs add, and clear empties it.
+void test_looper() {
+    std::vector<std::int16_t> mem(static_cast<std::size_t>(SAMPLE_RATE)); // 1 s
+    Looper lp(mem.data(), mem.size());
+    float buf[BLOCK];
+    const std::size_t blocks = 150, fade = std::size_t(LOOP_FADE_MS * 0.001f * SAMPLE_RATE); // 4800 samples = 0.1 s of loop
+    lp.press();
+    for (std::size_t b = 0; b < blocks; ++b) {
+        for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = sine(b * BLOCK + i);
+        lp.process(buf);
+        CHECK(buf[0] == sine(b * BLOCK), "recording must pass the input unchanged");
+    }
+    lp.press(); // play from here on, with silence at the input
+    float worst = 0.0f;
+    for (std::size_t b = 0; b < blocks; ++b) {
+        for (float& v : buf) v = 0.0f;
+        lp.process(buf);
+        for (std::size_t i = 0; i < BLOCK; ++i)
+            if (b * BLOCK + i >= fade) worst = std::fmax(worst, std::fabs(buf[i] - sine(b * BLOCK + i)));
+    }
+    CHECK(lp.state() == Looper::PLAYING, "a second press must play, state %d", int(lp.state()));
+    CHECK(std::fabs(lp.length_s() - float(blocks * BLOCK) / SAMPLE_RATE) < 1e-6f, "loop length %g s", double(lp.length_s()));
+    CHECK(worst < 1e-3f, "playback differs from the recording by %g", double(worst));
+    lp.press(); // overdub the same sine: the loop doubles
+    for (std::size_t b = 0; b < blocks; ++b) {
+        for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = sine(b * BLOCK + i);
+        lp.process(buf);
+    }
+    lp.press();
+    float peak = 0.0f;
+    for (std::size_t b = 0; b < blocks; ++b) {
+        for (float& v : buf) v = 0.0f;
+        lp.process(buf);
+        for (float v : buf) peak = std::fmax(peak, std::fabs(v));
+    }
+    CHECK(std::fabs(peak - 0.5f) < 0.01f, "after an overdub of the same sine the peak should be 0.5, got %g", double(peak));
+    lp.clear();
+    for (std::size_t b = 0; b < 20; ++b) {
+        for (float& v : buf) v = 0.0f;
+        lp.process(buf);
+    }
+    CHECK(lp.state() == Looper::EMPTY && lp.length_s() == 0.0f && buf[BLOCK - 1] == 0.0f, "clear must fade out and empty the loop");
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -138,6 +184,7 @@ int main() {
     test_bypass(*e);
     test_loop(*e);
     test_registry(*e);
+    test_looper();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

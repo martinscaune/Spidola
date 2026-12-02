@@ -44,10 +44,11 @@ Pedalboard/
     - `build/sim/spidola-sim`: the WAV simulator;
     - `build/bin/`: one VST3, CLAP and LV2 plugin per effect.
   - Configuring downloads DPF, Dear ImGui and the SDL3 headers, all at pinned versions. `-DSPIDOLA_PLUGIN=OFF` and `-DSPIDOLA_LAB=OFF` leave them out.
+  - The lab's fonts are in the repo; to remake them: `python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt && .venv/bin/python tools/lab_fonts.py`.
   - At run time the lab needs SDL3 and PipeWire's JACK library. Fedora installs both by default, and no development packages are needed.
   - How to add an effect and how to play through it: [docs/firmware.md](docs/firmware.md).
 - The pedal and dev-board firmware build comes with the dev board.
-- Tool versions: KiCad 10.0 (project `hardware/Spidola_V1/`); GCC 16.2 and CMake 4.3 (host build, tested on Fedora); ARM compiler (arm-none-eabi-gcc, version set with the first firmware build); Python (`.venv/`, created with the first script).
+- Tool versions: KiCad 10.0 (project `hardware/Spidola_V1/`); GCC 16.2 and CMake 4.3 (host build, tested on Fedora); ARM compiler (arm-none-eabi-gcc, version set with the first firmware build); Python 3.14 (`.venv/`, packages in `tools/requirements.txt`).
 
 ## 4. Decisions
 | Date | Decision | Who |
@@ -88,6 +89,9 @@ Pedalboard/
 | 2026-12-03 | **Effect library:** model two well-known pedals per kind of effect (not functions such as the gate or tuner). The placeholder effects `drive`, `tremolo`, `delay` and `filter` are deleted; `gain` stays as the hidden template. | owner |
 | 2026-12-03 | **Test bench presets and autosave:** the lab restores the last session on start. | owner |
 | 2026-12-03 | **Test bench interface:** the concept art's colours, one colour per effect category; pedals selected by click and moved by drag; one or two balanced rows joined by a cable; a preset loop (keys 1–9, Space for the last two); a live spectrum; Add menu by category. Effect names include the kind of effect (e.g. "Screamer Drive", like "GoldenDrive"). Replaces the card layout. | owner |
+| 2026-12-03 | **12 blocks per chain**, 2 MB of SDRAM each (24 MB of 32 MB). Replaces 8. | owner |
+| 2026-12-03 | **Test-bench fonts:** Roboto for text, Climate Crisis (YEAR 2015, as in the concept art) for the name. | owner |
+| 2026-12-03 | **Looper (C7):** global, outside the chain and the presets, after the chain by default (as Kemper's "post"), so a backing loop keeps its tone when presets change; one button for record/play/overdub, plus stop and clear; 60 s at 16 bits in SDRAM. "Before the chain" stays as a toggle. | proposal accepted by the owner ("do what is a good practice") |
 | 2026-12-02 | **Firmware libraries:** DPF for the plugin build, LVGL for the UI, RTNeural for small neural models. | proposal accepted by the owner |
 
 ## 5. Issues found
@@ -109,12 +113,15 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
 - **Q15 Enclosure.** Recommended: Hammond **1590XX**, 145 × 121 × 39 mm with lid (Tayda sells the same size, with custom drilling and UV printing). Inside the top face it leaves about 135 × 111 mm. That fits the 3.5" display (85 × 56 mm), a two-column knob block beside it, and the two footswitches below. Too small: 1590J (145 × 95 mm), because the display plus the footswitch row needs about 110 mm of depth. Bigger fallback: 1590DD, 188 × 120 mm but only about 33–37 mm tall. Confirm the height with the measured footswitch.
 - **Q8 Selling assembled units in the EU.** It needs CE marking (EMC and RoHS), WEEE registration and invoicing/VAT. With no radio in v1, the Radio Equipment Directive does not apply. This affects Phase 2: an EMC-friendly layout.
 - **Q17 Effect display names.** Several names are close to product trademarks (Phase 90, Octavia, Centaur, CE Chorus, Mistress; less so Screamer, Muff, Dyno Comp, Face Fuzz, Dist One). Fine while the repo is private; before it goes public or units are sold, pick generic names (e.g. "Script Phaser", "Octave Fuzz") or confirm the current ones. Ids can stay.
+- **Q18 Looper on the pedal.** The two footswitches already scroll and select presets. Options for the looper: hold a footswitch to enter a looper mode (FS1 record/play/overdub, FS2 stop, hold to clear), an external footswitch on the EXP jack, or MIDI. Decide before the UI design (Phase 4).
 - **Q16 Processor for v2.** Needed if full-size neural amp models are a v2 goal: a faster Cortex-M7 (NXP i.MX RT1170, 1 GHz), a Cortex-M55 with vector instructions (ST STM32N6), or a Linux application processor (slow boot, conflicts with H6). See [docs/versions.md](docs/versions.md) §3.
 
 ## 7. Third-party
 - `hardware/lib/`: footprints AO3407A, SMAJ20A and LMR51430YFDDCR, and STEP models for FC68148, AO3407A (the maker's AO3400A model, same SOT-23 body), SMAJ20A, LMR51430 (TI DDC6) and TAC5242 (TI RGE24). Downloaded by the owner from part libraries and maker sites. **Source and license to be confirmed before the repo goes public** (SnapEDA/SnapMagic parts are CC BY-SA 4.0 with their Design Exception 1.0; maker STEP files follow each maker's terms).
 - **DPF** (DISTRHO Plugin Framework, ISC): builds the VST3/CLAP/LV2 plugins in `firmware/platform/plugin/`. Fetched at configure time from github.com/DISTRHO/DPF, pinned to commit 4238e1c; not stored in the repo.
 - **Dear ImGui** (MIT): the test bench's interface, `firmware/sim/lab/`. Fetched at configure time, tag v1.92.9b; not stored in the repo.
+- **Roboto** (Google, SIL OFL 1.1) and **Climate Crisis** (The Climate Crisis Project Authors, SIL OFL 1.1): the test bench's fonts in `firmware/sim/lab/fonts/`, with their licence texts. Made from a pinned Google Fonts commit by `tools/lab_fonts.py` (Climate Crisis fixed at YEAR 2015, both cut to Latin).
+- **fontTools** (MIT): used by `tools/lab_fonts.py`.
 - **SDL3** (zlib): window and drawing for the test bench. The installed library is used; if its development package is missing, the 3.4.20 release headers are fetched at configure time. Not stored in the repo.
 - Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT), RTNeural (BSD-3) and NeuralAmpModelerCore (MIT) for neural models. All are compatible with our licenses.
 
@@ -204,3 +211,7 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
   - New Q17: effect display names and trademarks.
   - Owner request: new test-bench interface (firmware.md §6): concept-art colours, category colours, click-to-select and drag-to-move pedals with on/off lights, a settings panel for the selected pedal, one or two balanced rows with a return cable, an Add menu by category, a preset loop (1–9 and Space) and a live spectrum (4096-point FFT of input and output).
   - Effect names now say what kind of effect they are ("Screamer Drive", "Muff Fuzz", "Plate Reverb" …), and every effect has a category (`EffectInfo::category`, checked by `core_test`).
+  - Owner request: the test bench uses Roboto for text and the concept art's Climate Crisis lettering (YEAR 2015) for the name; `tools/lab_fonts.py` makes both from a pinned Google Fonts commit.
+  - Owner decision: 12 blocks per chain (was 8). In the lab 12 pedals make two rows of 6; pedals shrink when the window is too narrow.
+  - Owner question: where is the looper, and how do the big units keep a backing loop when presets change? Researched Kemper (global looper, Post keeps the loop) and Line 6 Helix (looper block per preset, loops break across presets). Added a global looper (`core/looper.h`) after the chain, outside the presets: record, play, overdub, stop, clear, loop level, 60 s at 16 bits (5.5 MB of SDRAM). Test in `core_test`. In the lab: a looper panel and keys L/K; the loop keeps playing while presets load.
+  - New Q18: looper controls on the pedal's two footswitches.

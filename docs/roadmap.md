@@ -115,6 +115,9 @@ The owner's six goals, as phases. Tick tasks when they are done.
 - [x] Effect library: two models of well-known pedals per kind (compressor, overdrive, distortion, fuzz, octave, filter, chorus, flanger, phaser, tremolo, delay, reverb), 27 effects in all; placeholders deleted, `gain` hidden as the template (2026-12-03)
 - [x] Test bench: presets (save, load, clear) and an autosave that restores the last session (2026-12-03)
 - [x] Test bench interface: concept colours, category colours, drag-and-drop chain in balanced rows, preset loop, live spectrum, Add menu by category (2026-12-03)
+- [x] Looper (C7): global, after the chain, kept across presets; record/play/overdub/stop/clear, 60 s; in the test bench with keys L/K (2026-12-03)
+- [ ] Looper extras: undo the last overdub, half speed, reverse; a second buffer for undo would take another 5.5 MB
+- [ ] `[owner]` Decide the looper's footswitch control on the pedal (Q18)
 - [ ] `[owner]` Play through the new effects and note which ones need work (tone, levels, knob ranges)
 - [ ] `[owner]` Decide on display names before going public (Q17)
 - [ ] Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.

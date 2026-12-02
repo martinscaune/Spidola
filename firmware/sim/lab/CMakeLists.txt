@@ -26,4 +26,7 @@ add_executable(spidola-lab main.cpp jack.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
 target_include_directories(spidola-lab PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(spidola-lab PRIVATE spidola_simlib SDL3::SDL3 ${CMAKE_DL_LIBS})
+# The fonts (made by tools/lab_fonts.py) go beside the program, where it looks for them.
+add_custom_command(TARGET spidola-lab POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts $<TARGET_FILE_DIR:spidola-lab>/fonts)
 set_source_files_properties(main.cpp jack.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")

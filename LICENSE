@@ -14,4 +14,5 @@ In short: you may build, modify, share and even sell this project. If you
 distribute it or anything made from it, you must publish your changes
 under the same license and credit this project.
 
-Third-party code keeps its own license; see README.md, "Third-party".
+Third-party code and fonts keep their own licenses; see README.md, "Third-party".
+The fonts in firmware/sim/lab/fonts/ are under the SIL Open Font License 1.1 (texts beside them).

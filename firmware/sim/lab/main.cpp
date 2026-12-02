@@ -638,7 +638,7 @@ int main(int argc, char** argv) {
         message_until = ImGui::GetTime() + 6.0;
     };
     /// Loads a saved preset into the chain and remembers it as one of the last two.
-    auto load_preset = [&](const std::string& name) {
+    auto load_preset = [&](std::string name) { // a copy: Space passes loaded_before, which this changes
         const std::string text = read_file(presets / (name + ".txt"));
         std::string err = text.empty() ? "the file is missing or empty" : "";
         if (err.empty()) edited(lab, audio, [&] { err = sim::load_words(*lab.engine, text); });

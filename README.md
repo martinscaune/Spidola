@@ -215,3 +215,4 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
   - Owner decision: 12 blocks per chain (was 8). In the lab 12 pedals make two rows of 6; pedals shrink when the window is too narrow.
   - Owner question: where is the looper, and how do the big units keep a backing loop when presets change? Researched Kemper (global looper, Post keeps the loop) and Line 6 Helix (looper block per preset, loops break across presets). Added a global looper (`core/looper.h`) after the chain, outside the presets: record, play, overdub, stop, clear, loop level, 60 s at 16 bits (5.5 MB of SDRAM). Test in `core_test`. In the lab: a looper panel and keys L/K; the loop keeps playing while presets load.
   - New Q18: looper controls on the pedal's two footswitches.
+  - Fixed (owner report): Space switched 1 → 2 → 1 and then stayed on 1. The preset loader took the "previous preset" name by reference and overwrote it while loading; it now takes a copy.

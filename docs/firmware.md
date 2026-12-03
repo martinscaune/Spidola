@@ -45,7 +45,7 @@ An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in
 Smoothing takes 20 ms, so knob moves never cause zipper noise.
 
 ### Adding an effect
-1. Copy `firmware/effects/gain/` to `firmware/effects/<name>/` and rename the file, the namespace (`fx::<name>`) and `INFO.id`. Delete the `true` at the end of `INFO`: it hides `gain` from the menus, since it is only a template.
+1. Copy `firmware/effects/gain/` to `firmware/effects/<name>/` and rename the file, the namespace (`fx::<name>`), `INFO.id`, `INFO.name` and the category. (`gain` is also the Level pedal in the menus.)
 2. Add `<name>` to `SPIDOLA_EFFECTS` in `firmware/effects/CMakeLists.txt`. That list generates the C++ registry and the plugins, so there is no second list.
 3. Build and run the tests. The new effect also appears in the test bench and as its own plugin. `effects_test` checks every registered effect automatically:
    - finite output for silence, an impulse, a sine, noise and a square wave, at default, all-minimum and all-maximum settings;
@@ -79,11 +79,14 @@ Smoothing takes 20 ms, so knob moves never cause zipper noise.
 - **Accuracy and cost:** `core_test` checks tones from 41 Hz to 988 Hz within 1 cent (all found within 0.01 Hz), and silence and noise give no note. One estimate takes 0.77 ms on the development PC, once per screen frame; pedal numbers come with the dev board.
 
 ## 5. The effects
-Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. `gain` is the template for new effects and is hidden from menus.
+Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. `gain` (Level) is also the template for new effects.
 
 | Kind | Effect (`id`) | Models | Parameters | How |
 |---|---|---|---|---|
 | Utility | Noise Gate (`gate`) | noise gate | Threshold, Release, Range | peak follower, 6 dB hysteresis, 20 ms hold |
+| | Level (`gain`) | volume pedal | Level ±24 dB | a clean gain, ramped per block |
+| | Volume Leveler (`leveler`) | automatic level matching | Window 1–10 s, Max boost 0–30 dB | slow RMS gain towards −23 dBFS, peaks capped at −3 dBFS (see below) |
+| | Hiss Reducer (`hiss`) | single-ended noise reduction (Rocktron Hush, Boss NS-2 family) | Threshold, Depth, Filter, Release | a 12 dB/octave low-pass opened by the treble above Filter, plus a 1:2 expander below Threshold; no added latency (see below) |
 | Compressor | Dyno Comp (`dyno_comp`) | MXR Dyna Comp | Sensitivity, Output | OTA gain 1/(1 + k·envelope): 4 ms attack lets the pick through, 300 ms release |
 | | Smooth Comp (`smooth_comp`) | optical studio compressor (LA-2A family) | Compression, Gain, Blend | 4:1 with a 10 dB soft knee; release slows the longer it compresses, like an opto cell; parallel blend |
 | Overdrive | GoldenDrive (`golden_drive`) | the owner's two-op-amp MOSFET overdrive | Gain, Tone, Volume | each RC network a one-pole filter, op-amp rails and the clipper as smooth curves |
@@ -143,6 +146,40 @@ The models convert samples to volts (full scale = 2.83 V peak, the codec's 2 Vrm
 The default volumes give roughly unity level at the default gain.
 
 `Ramp` (in `core/dsp.h`) moves a per-block value smoothly across the block's 32 samples; most effects use it for their gains and coefficients.
+
+### The volume leveler
+Sounds differ in loudness by knob settings and by input level; the master volume (up to +6 dB) cannot always make up the difference. Put the leveler **last in the chain** and every preset comes out equally loud; the master volume then fine-tunes by ear.
+- **Target (owner):** the loudest peaks at 70 % of full scale (−3.1 dBFS), with no unintended clipping. Matching peaks alone would leave a clean sound ≈ 10 dB quieter than a driven one, because a clean guitar's peaks sit ≈ 20 dB above its RMS and a driven one's only 5–10 dB. So it matches the **loudness** (RMS) to −23 dBFS, where a clean guitar's peaks land at about −3 dBFS, and never lets the recent peaks above −3 dBFS.
+- **How:** it measures loudness and peaks over Window (3 s) only while you play: blocks more than 20 dB below the playing's loudness, or below −70 dBFS, are pauses (gating as in EBU R128). Pauses and hiss do not pull the gain up. It turns down within a block and lifts at most 6 dB/s, so it does not pump. Max boost (24 dB) limits how far it lifts a quiet input.
+- **Safety:** above −3.1 dBFS a soft knee bends towards −0.9 dBFS, so a sudden harder pick never clips hard.
+- **Master volume:** with peaks at −3 dBFS, more than +3 dB of master volume can clip the output.
+- **Cost:** a very soft passage held longer than the window comes up slowly (that is what the leveler is for).
+- **Measured** with a guitar recording (5 s, played three times, measured on the last pass), input at −18, −6 and 0 dB:
+
+  | Chain | RMS without | RMS with the leveler | Highest peak with it |
+  |---|---|---|---|
+  | Noise Gate → Plate Reverb | −43.7 … −25.7 dBFS | −24.0 dBFS | −4.0 dBFS |
+  | Smooth Comp → Centaur → Screamer → Spring | −26.7 … −22.9 dBFS | −23.0 dBFS | −14.0 dBFS |
+  | Muff Fuzz | −28.1 … −26.8 dBFS | −23.0 dBFS | −16.7 dBFS |
+  | Octavia | −27.4 … −25.2 dBFS | −23.1 … −23.2 dBFS | −15.8 dBFS |
+
+  CPU on the development PC: 0.22 µs per block (0.03 %).
+
+### The hiss reducer
+Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss comes out at −58.9 dBFS after Dyno Comp and at −45.3 dBFS after Dyno Comp → Screamer Drive (defaults). A gate cannot help while a soft note holds it open. The hiss reducer works on what the note does not cover:
+- **Filter:** a high-pass at Filter feeds a "treble" envelope. When the playing has treble above Threshold, the low-pass opens fully (20 kHz, reached 20 dB above Threshold); when only hiss is up there, it closes to Filter. A soft clean note has little above 2–3 kHz, so the hiss there goes and the note stays.
+- **Expander:** below Threshold the level falls 1:2 (−10 dB of input, −20 dB out), at most by Depth, so hiss between notes fades instead of being cut.
+- **Where:** after the compressor and the drives, before delay and reverb (their tails then fade naturally).
+- **Setting it:** raise Threshold until the hiss between notes drops, then back off if soft notes lose sparkle. Defaults: −45 dB, 20 dB, 2.5 kHz, 200 ms.
+- **Measured** with sustained G3 tones (6 harmonics) and −70 dBFS white hiss at the input, on vs off:
+
+  | Chain before it | Hiss alone | Hiss above 6 kHz under a −40 dBFS note | That note's level |
+  |---|---|---|---|
+  | Smooth Comp | −21.2 dB | −25.6 dB | −0.0 dB |
+  | Smooth Comp → Screamer Drive | −9.6 dB | −21.3 dB | −0.1 dB |
+  | Dyno Comp → Screamer Drive, Threshold −35 dB | −11.0 dB | −24.0 dB | −0.1 dB |
+
+  On a real guitar recording (no added hiss) the bands below 6 kHz change by at most 0.2 dB. CPU on the development PC: 0.70 µs per block (0.11 %).
 
 ## 6. Running effects on the PC
 **The test bench: `build/sim/lab/spidola-lab`.** Text is in Roboto and the name in Climate Crisis, the concept art's lettering (`firmware/sim/lab/fonts/`, made by `tools/lab_fonts.py`). Its colours are the concept art's screen: a dark background, the pedal's orange as accent, and the top-face beams (deep red to yellow) in the title band and the spectrum.

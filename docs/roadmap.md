@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ██████████████▍░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  48 % of v1 (49/102 tasks)
-Software     ██████████████▌░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  48 % of v1 (15/31 tasks)
+Overall      ██████████████▋░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  49 % of v1 (51/105 tasks)
+Software     ███████████████░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  50 % of v1 (17/34 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (6/15 tasks)
@@ -132,6 +132,9 @@ Open source  ████████████░░░░░░░░░░�
 - [x] `fw` Test bench: presets (save, load, clear) and an autosave that restores the last session (2026-12-03)
 - [x] `fw` Test bench interface: concept colours, category colours, drag-and-drop chain in balanced rows, preset loop, live spectrum, Add menu by category (2026-12-03)
 - [x] `fw` Looper (C7): global, after the chain, kept across presets; record/play/overdub/stop/clear, 60 s; in the test bench with keys L/K (2026-12-03)
+- [x] `fw` Hiss reducer (`hiss`): treble-driven dynamic low-pass plus expander, after compressor and drives; measured on test tones and a guitar recording (2026-12-03)
+- [x] `fw` Level pedal (`gain` shown as "Level") and Volume Leveler (`leveler`): equal loudness at the end of the chain, peaks at −3 dBFS (2026-12-03)
+- [ ] `fw` `[owner]` Try the hiss reducer on the "glassy clean" chain and set its defaults by ear
 - [x] `fw` Tuner (C6): always on, on the dry input, outside the audio callback; adjustable A4 (default 440 Hz); in the test bench beside the spectrum (2026-12-03)
 - [ ] `fw` Looper extras: undo the last overdub, half speed, reverse; a second buffer for undo would take another 5.5 MB
 - [ ] `fw` `[owner]` Decide the looper's footswitch control on the pedal (Q18)

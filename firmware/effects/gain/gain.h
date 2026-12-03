@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Gain: the reference effect. Copy this folder to start a new effect (see docs/firmware.md).
+// Level: a clean volume change of ±24 dB, and the reference effect: copy this folder to start a new one (docs/firmware.md).
 #pragma once
 #include "core/dsp.h"
 #include "core/effect.h"
@@ -13,7 +13,7 @@ public:
     static constexpr spidola::ParamSpec PARAMS[] = {
         {"level", "Level", "dB", -24.0f, 24.0f, 0.0f, false},
     };
-    static constexpr spidola::EffectInfo INFO = {"gain", "Gain", PARAMS, std::size(PARAMS), "Utility", true}; // hidden template
+    static constexpr spidola::EffectInfo INFO = {"gain", "Level", PARAMS, std::size(PARAMS), "Utility"};
 
     Effect() noexcept : spidola::Effect(INFO) {}
 

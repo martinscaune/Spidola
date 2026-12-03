@@ -2,7 +2,7 @@
 # The one place effects are registered. Each name is a folder here with <name>.h declaring fx::<name>::Effect.
 set(SPIDOLA_EFFECTS
     gain
-    gate
+    gate hiss leveler
     dyno_comp smooth_comp
     golden_drive centaur screamer
     rodent dist_one

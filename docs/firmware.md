@@ -71,6 +71,13 @@ Smoothing takes 20 ms, so knob moves never cause zipper noise.
 - **While a preset loads**, the chain is silent for one audio cycle, but the looper keeps running, so the backing track does not stutter.
 - Tested in `core_test`: playback equals the recording (within 0.1 %), the length is exact, an overdub adds, Clear empties.
 
+### The tuner
+`core/tuner.h`. It is **not in the audio path**: the audio callback only copies the dry input into a ring buffer (the lab already keeps one for the spectrum), and pitch detection runs in the main loop at a lower priority than audio. It adds no latency and no audio-callback time, and it works whatever the chain does (even with every block off).
+- **Method:** YIN (de Cheveigné and Kawahara, JASA 111(4), 2002), written from the paper. On 4096 samples (85 ms): average sample pairs down to 24 kHz; find the first dip of the normalised difference function below 0.15 (lags for 40 Hz to 1.4 kHz, a bass's low E to a guitar's 22nd fret on the high E); then refine the period at the full 48 kHz with a parabola through three difference values, because at high notes the 24 kHz period is only ~24 samples and a parabola there is off by ~2 cents.
+- **Note:** the nearest equal-tempered note to A4 = 440 Hz (the standard, ISO 16), with sharps. The reference can be set from 415 to 466 Hz.
+- **Gate:** below −60 dBFS RMS, or without a clear dip (noise), it shows no note.
+- **Accuracy and cost:** `core_test` checks tones from 41 Hz to 988 Hz within 1 cent (all found within 0.01 Hz), and silence and noise give no note. One estimate takes 0.77 ms on the development PC, once per screen frame; pedal numbers come with the dev board.
+
 ## 5. The effects
 Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. `gain` is the template for new effects and is hidden from menus.
 
@@ -139,7 +146,8 @@ The default volumes give roughly unity level at the default gain.
 
 ## 6. Running effects on the PC
 **The test bench: `build/sim/lab/spidola-lab`.** Text is in Roboto and the name in Climate Crisis, the concept art's lettering (`firmware/sim/lab/fonts/`, made by `tools/lab_fonts.py`). Its colours are the concept art's screen: a dark background, the pedal's orange as accent, and the top-face beams (deep red to yellow) in the title band and the spectrum.
-- **Top:** input and volume, level meters, CPU load, presets, a live **spectrum** (output filled in the beam colours, input as a cream line; 20 Hz–20 kHz, −96…0 dBFS, 4096-point FFT), and the **preset loop**.
+- **Top:** input and volume, level meters, CPU load, presets, a live **spectrum** (output filled in the beam colours, input as a cream line; 20 Hz–20 kHz, −96…0 dBFS, 4096-point FFT), the **tuner**, and the **preset loop**.
+- **Tuner** (beside the spectrum, always on, on the dry input): the note in the title lettering with its octave, a ±50-cent scale in the beam colours (deep red at the ends, the yellow core in the middle) with a cream needle, and the cents and Hz below. Within ±2 cents the note and needle turn yellow; the last note stays, dimmed, for 0.6 s after the string fades. **A4 440 Hz** at the top opens the reference pitch: a slider (415–466 Hz), quick buttons 432/440/442/444, right-click to go back to 440. Kept in `~/.config/spidola/tuner.txt`. Detection runs in the window's thread, not the audio callback (§4, The tuner).
 - **Chain:** the pedals from IN to OUT, left to right, each with its category colour: a stripe on top, a light that shows on/off, and the whole pedal filled in that colour when it is selected.
   - **Click** a pedal to show its settings in the panel below; **drag** it onto another pedal to move it there; click its **light** to switch it on or off; **right-click** for Switch off and Remove; **Delete** removes the selected one.
   - Up to 12 pedals. When the chain does not fit in one row it takes two rows of equal length (the upper one is longer by one if the count is odd), both centred. A cable with arrows runs from the end of the upper row back to the start of the lower one.

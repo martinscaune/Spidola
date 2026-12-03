@@ -5,6 +5,7 @@
 #include "core/engine.h"
 #include "core/looper.h"
 #include "core/registry.h"
+#include "core/tuner.h"
 #include "platform/host/host.h"
 #include "sim/chain_args.h"
 #include "sim/lab/jack.h"
@@ -34,11 +35,11 @@ namespace {
 
 using namespace spidola;
 
-constexpr float WINDOW_W = 1360.0f, WINDOW_H = 860.0f; // px before display scaling
+constexpr float WINDOW_W = 1500.0f, WINDOW_H = 860.0f; // px before display scaling
 constexpr float FONT_PX = 17.0f;                        // px: body text
 constexpr float BOX_W = 72.0f;                          // px: the typed-value box beside each slider
-constexpr float HEADER_H = 214.0f;                      // px: the top band (controls, spectrum, preset loop)
-constexpr float SPEC_W = 400.0f, LOOP_W = 280.0f;       // px: spectrum and preset-loop panels in the top band
+constexpr float HEADER_H = 214.0f;                      // px: the top band (controls, spectrum, tuner, preset loop)
+constexpr float SPEC_W = 350.0f, TUNER_W = 250.0f, LOOP_W = 260.0f; // px: the panels in the top band
 constexpr float TILE_W = 150.0f, TILE_H = 96.0f;        // px: one pedal in the chain
 constexpr float CABLE = 44.0f;                          // px: between pedals, where the cable runs
 constexpr float ROW_GAP = 48.0f;                        // px: between the two rows, where the cable returns
@@ -50,6 +51,10 @@ constexpr std::size_t SCOPE_N = 4096;                   // samples per spectrum:
 constexpr float SPEC_FLOOR_DB = -96.0f;                 // dBFS: bottom of the spectrum
 constexpr float SPEC_LO_HZ = 20.0f, SPEC_HI_HZ = 20000.0f;
 constexpr float SPEC_FALL_DB = 1.2f;                    // dB per frame: peak fall-back, ≈ 70 dB/s at 60 fps
+constexpr float TUNER_IN_CENTS = 2.0f;                  // cents: within this the note lights up as in tune
+constexpr double TUNER_HOLD_S = 0.6;                    // s: the last note stays this long after the string fades
+constexpr float TUNER_SMOOTH = 0.35f;                   // per frame: needle smoothing, ≈ 50 ms at 60 fps
+constexpr float TUNER_NOTE_PX = 66.0f;                  // px: the note name, in the title lettering
 constexpr std::size_t LOOP_MAX = 9;                     // presets in the loop: keys 1–9
 constexpr const char* QUANTUM = "64/48000"; // frames/Hz asked of PipeWire while the lab runs: 1.3 ms cycles
 constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the window suggests a shorter one
@@ -107,6 +112,19 @@ struct Lab {
     std::atomic<std::uint32_t> scope_pos{0};                   // next write index into the scope rings
     std::unique_ptr<std::int16_t[]> loop_mem;                  // the looper's memory (SDRAM on the pedal)
     std::unique_ptr<Looper> looper;                            // outside the chain: presets never touch it
+};
+
+/// The tuner's reference pitch as a slider.
+constexpr ParamSpec A4_SPEC = {"a4", "A4", "Hz", TUNER_A4_MIN, TUNER_A4_MAX, TUNER_A4_HZ, false};
+static_assert(Tuner::FRAME <= SCOPE_N, "the tuner reads its frame from the scope ring");
+
+/// The tuner panel's state between frames.
+struct TunerView {
+    Tuner tuner;
+    std::vector<float> frame = std::vector<float>(Tuner::FRAME);
+    float a4 = TUNER_A4_HZ, hz = 0.0f, cents = 0.0f; // the reference, the last pitch, the needle
+    int midi = -1;                                   // the last note; -1 until a string is heard
+    double heard = -1e9;                             // s: when a pitch was last found
 };
 
 /// One pedal as the window shows it; the engine is rebuilt from these on every structural change.
@@ -472,6 +490,89 @@ void heading(const char* text) {
     ImGui::PopFont();
 }
 
+/// The tuner: the note in the title lettering, a cents scale in the beam colours with a cream needle, then cents and Hz.
+/// It detects on the dry input here in the window's thread, so the audio callback does no extra work. True if A4 changed.
+bool tuner(Lab& lab, TunerView& t, ImFont* lettering, float s) {
+    const std::uint32_t pos = lab.scope_pos.load(std::memory_order_acquire);
+    for (std::size_t i = 0; i < Tuner::FRAME; ++i)
+        t.frame[i] = lab.scope_in[(pos + SCOPE_N - Tuner::FRAME + i) & (SCOPE_N - 1)].load(std::memory_order_relaxed);
+    const double now = ImGui::GetTime();
+    if (const float hz = t.tuner.detect(t.frame.data()).hz; hz > 0.0f) {
+        const Note n = nearest_note(hz, t.a4);
+        t.cents = n.midi == t.midi && now - t.heard < TUNER_HOLD_S ? t.cents + TUNER_SMOOTH * (n.cents - t.cents) : n.cents;
+        t.midi = n.midi, t.hz = hz, t.heard = now;
+    }
+    const bool live = now - t.heard < 0.1, held = now - t.heard < TUNER_HOLD_S, in_tune = held && std::fabs(t.cents) < TUNER_IN_CENTS;
+
+    // Heading, and the reference pitch on the right; it opens a window to change it.
+    bool changed = false;
+    heading("TUNER");
+    char ref[32];
+    std::snprintf(ref, sizeof ref, "A4 %.0f Hz", double(t.a4));
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(ref).x - 2.0f * ImGui::GetStyle().FramePadding.x);
+    ImGui::PushStyleColor(ImGuiCol_Text, t.a4 == TUNER_A4_HZ ? vec(DIM) : vec(ACCENT));
+    if (ImGui::SmallButton(ref)) ImGui::OpenPopup("reference");
+    ImGui::PopStyleColor();
+    ImGui::SetNextWindowPos({ImGui::GetItemRectMax().x, ImGui::GetItemRectMax().y + 4.0f * s}, ImGuiCond_Appearing, {1.0f, 0.0f}); // under the button
+    if (ImGui::BeginPopup("reference")) {
+        heading("REFERENCE PITCH");
+        changed |= param_row(A4_SPEC, t.a4, 320.0f * s, s);
+        for (float f : {432.0f, 440.0f, 442.0f, 444.0f}) {
+            if (f != 432.0f) ImGui::SameLine();
+            ImGui::PushID(int(f));
+            if (ImGui::Button(f == TUNER_A4_HZ ? "440 standard" : std::to_string(int(f)).c_str())) t.a4 = f, changed = true;
+            ImGui::PopID();
+        }
+        ImGui::TextColored(vec(DIM), "A4 = 440 Hz is the standard (ISO 16).\nRight-click the slider to go back to it.");
+        ImGui::EndPopup();
+    }
+
+    // The note, centred: yellow (the beams' core) when in tune, cream when not, dim while held after the string fades.
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float w = ImGui::GetContentRegionAvail().x;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    const std::string note = held ? note_name(t.midi) : "-", octave = held ? std::to_string(t.midi / 12 - 1) : "";
+    ImGui::PushFont(lettering, TUNER_NOTE_PX);
+    const ImVec2 sz = ImGui::CalcTextSize(note.c_str());
+    ImFont* font = ImGui::GetFont();
+    ImGui::PopFont();
+    const ImVec2 at = {p.x + 0.5f * (w - sz.x), p.y};
+    const ImU32 col = !held ? rgb(DIM, 0.5f) : rgb(in_tune ? BEAM[3] : CREAM, live ? 1.0f : 0.5f);
+    dl->AddText(font, TUNER_NOTE_PX, at + ImVec2(2.5f * s, 3.0f * s), rgb(0x000000), note.c_str());
+    dl->AddText(font, TUNER_NOTE_PX, at, col, note.c_str());
+    dl->AddText({at.x + sz.x + 4.0f * s, at.y + sz.y - ImGui::GetFontSize() - 6.0f * s}, rgb(DIM, live ? 1.0f : 0.5f), octave.c_str());
+    ImGui::Dummy({w, sz.y + 4.0f * s});
+
+    // The scale: −50…+50 cents, deep red at the ends to the yellow core in the middle, ticks every 10 cents.
+    p = ImGui::GetCursorScreenPos();
+    const float h = 32.0f * s, mid = p.x + 0.5f * w;
+    auto x_of = [&](float c) { return mid + 0.5f * w * std::clamp(c, -50.0f, 50.0f) / 50.0f; };
+    constexpr int SEGMENTS = 50;
+    for (int i = 0; i < SEGMENTS; ++i) {
+        const float c0 = -50.0f + 100.0f * float(i) / SEGMENTS, c1 = c0 + 100.0f / SEGMENTS;
+        const ImU32 c = beam_colour(1.0f - std::fabs(0.5f * (c0 + c1)) / 50.0f);
+        dl->AddRectFilled({x_of(c0), p.y + 0.35f * h}, {x_of(c1), p.y + 0.65f * h}, (c & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, in_tune ? 230 : 110));
+    }
+    for (int c = -50; c <= 50; c += 10) {
+        const float th = c == 0 ? 0.5f * h : 0.2f * h;
+        dl->AddLine({x_of(float(c)), p.y + 0.5f * h - th}, {x_of(float(c)), p.y + 0.5f * h + th}, rgb(c == 0 ? INK : DIM, c == 0 ? 0.9f : 0.5f), 1.0f * s);
+    }
+    if (held) { // the needle: a cream bar with a small head
+        const float x = x_of(t.cents), a = live ? 1.0f : 0.5f;
+        dl->AddRectFilled({x - 1.5f * s, p.y}, {x + 1.5f * s, p.y + h}, rgb(in_tune ? BEAM[3] : CREAM, a), 1.0f * s);
+        dl->AddTriangleFilled({x - 5.0f * s, p.y - 2.0f * s}, {x + 5.0f * s, p.y - 2.0f * s}, {x, p.y + 5.0f * s}, rgb(in_tune ? BEAM[3] : CREAM, a));
+    }
+    ImGui::Dummy({w, h});
+
+    // Cents and Hz, centred.
+    char line[48] = "Play a string";
+    if (held) std::snprintf(line, sizeof line, "%+.0f cents  ·  %.1f Hz", double(t.cents), double(t.hz));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 0.5f * (w - ImGui::CalcTextSize(line).x));
+    ImGui::TextColored(vec(held ? INK2 : DIM, live || !held ? 1.0f : 0.6f), "%s", line);
+    return changed;
+}
+
 /// The name in the concept's lettering: cream with a black outline and a hard black shadow.
 void title(const char* text, ImFont* lettering, float s) {
     ImGui::PushFont(lettering, TITLE_PX);
@@ -589,6 +690,9 @@ int main(int argc, char** argv) {
             if (!line.empty()) loop.push_back(line);
     }
     std::string loaded_now, loaded_before; // the last two presets loaded: Space switches between them
+    const std::filesystem::path tuner_file = config_dir() / "tuner.txt"; // the tuner's reference pitch in Hz
+    TunerView tuner_view;
+    if (const float a4 = std::strtof(read_file(tuner_file).c_str(), nullptr); a4 >= TUNER_A4_MIN && a4 <= TUNER_A4_MAX) tuner_view.a4 = a4;
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
@@ -707,7 +811,7 @@ int main(int argc, char** argv) {
         beam_band({0, 0}, io.DisplaySize.x, s);
         ImGui::Dummy({0, 2.0f * s});
         const float band_w = ImGui::GetContentRegionAvail().x, gap = ImGui::GetStyle().ItemSpacing.x;
-        const float head_h = HEADER_H * s, left_w = band_w - (SPEC_W + LOOP_W) * s - 2.0f * gap;
+        const float head_h = HEADER_H * s, left_w = band_w - (SPEC_W + TUNER_W + LOOP_W) * s - 3.0f * gap;
 
         // Top left: name, audio, input, volume, meters, CPU, presets.
         ImGui::PushStyleColor(ImGuiCol_ChildBg, vec(BG));
@@ -794,6 +898,16 @@ int main(int argc, char** argv) {
         ImGui::SameLine();
         ImGui::TextColored(vec(CREAM, 0.7f), " input");
         spectrum(lab, spec_in, spec_out, ImGui::GetContentRegionAvail(), s);
+        ImGui::EndChild();
+
+        // Beside it: the tuner, always on, on the dry input.
+        ImGui::SameLine(0.0f, gap);
+        ImGui::BeginChild("tuner", {TUNER_W * s, head_h}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+        if (tuner(lab, tuner_view, lettering, s)) {
+            char text[16];
+            std::snprintf(text, sizeof text, "%.1f\n", double(tuner_view.a4));
+            write_file(tuner_file, text);
+        }
         ImGui::EndChild();
 
         // Top right: the preset loop.

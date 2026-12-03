@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner.
 #include "core/engine.h"
 #include "core/looper.h"
+#include "core/tuner.h"
 #include "core/registry.h"
 #include "platform/host/host.h"
 #include "tests/check.h"
@@ -173,6 +174,29 @@ void test_looper() {
     CHECK(lp.state() == Looper::EMPTY && lp.length_s() == 0.0f && buf[BLOCK - 1] == 0.0f, "clear must fade out and empty the loop");
 }
 
+/// Guitar-like tones (rich in harmonics) from 41 Hz to 988 Hz are found within 1 cent; silence and noise give none.
+void test_tuner() {
+    Tuner t;
+    std::vector<float> x(Tuner::FRAME);
+    for (float hz : {41.2f, 82.41f, 110.0f, 196.0f, 329.63f, 440.0f, 987.77f}) {
+        for (std::size_t n = 0; n < x.size(); ++n) { // five harmonics, falling 1/k: close to a plucked string
+            x[n] = 0.0f;
+            for (int k = 1; k <= 5; ++k) x[n] += 0.2f / float(k) * std::sin(2.0f * PI * hz * float(k) * float(n) / SAMPLE_RATE);
+        }
+        const float found = t.detect(x.data()).hz, cents = 1200.0f * std::log2(found / hz);
+        CHECK(std::fabs(cents) < 1.0f, "%.2f Hz found as %.3f Hz (%.2f cents)", double(hz), double(found), double(cents));
+    }
+    for (float& v : x) v = 0.0f;
+    CHECK(t.detect(x.data()).hz == 0.0f, "silence must give no pitch");
+    std::uint32_t seed = 1;
+    for (float& v : x) v = 0.3f * (float((seed = seed * 1664525u + 1013904223u) >> 8) / 8388608.0f - 1.0f);
+    CHECK(t.detect(x.data()).hz == 0.0f, "noise must give no pitch");
+    const Note a = nearest_note(445.0f, TUNER_A4_HZ), b = nearest_note(432.0f, 432.0f), e = nearest_note(82.41f, TUNER_A4_HZ);
+    CHECK(a.midi == 69 && std::fabs(a.cents - 19.56f) < 0.05f, "445 Hz: A4 +19.6 cents, got %d %+.2f", a.midi, double(a.cents));
+    CHECK(b.midi == 69 && std::fabs(b.cents) < 1e-3f, "432 Hz with A4 = 432 Hz must be A4");
+    CHECK(e.midi == 40 && std::strcmp(note_name(e.midi), "E") == 0, "82.41 Hz must be E2");
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -185,6 +209,7 @@ int main() {
     test_loop(*e);
     test_registry(*e);
     test_looper();
+    test_tuner();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

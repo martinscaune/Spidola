@@ -4,6 +4,7 @@
 #include "core/registry.h"
 #include "platform/host/host.h"
 #include "sim/chain_args.h"
+#include "sim/embedded.h"
 #include "sim/lab/pedal_link.h"
 #include <algorithm>
 #include <cctype>
@@ -17,6 +18,9 @@
 #include <ctime>
 #include <fstream>
 #include <sstream>
+
+extern const spidola::sim::Embedded FACTORY[]; // sim/lab/factory/, built in by sim/embed.cmake
+extern const std::size_t FACTORY_COUNT;
 
 namespace spidola::lab {
 
@@ -693,10 +697,21 @@ void draw_jack(ImDrawList* dl, ImVec2 c, const char* label, float s) {
     dl->AddText({c.x - t.x / 2.0f, c.y - 14.0f * s - t.y}, rgb(DIM), label);
 }
 
-/// Reads the chain from the playing engine, and the preset loop and the tuner's pitch from their files.
+/// Writes every factory file except the start chain, if the presets folder does not exist yet.
+void install_factory() {
+    std::error_code ec;
+    if (std::filesystem::exists(config_dir() / "presets", ec)) return;
+    for (std::size_t i = 0; i < FACTORY_COUNT; ++i)
+        if (std::strcmp(FACTORY[i].name, "start.txt") != 0) write_file(config_dir() / utf8(FACTORY[i].name), sim::text(&FACTORY[i]));
+}
+
+/// The factory's start chain.
+std::string factory_start() { return sim::text(sim::find(FACTORY, FACTORY_COUNT, "start.txt")); }
+
 Screen::Screen(Lab& lab_, Hooks hooks_)
     : lab(lab_), hooks(std::move(hooks_)), presets(config_dir() / "presets"), loop_file(config_dir() / "loop.txt"),
       tuner_file(config_dir() / "tuner.txt") {
+    install_factory();
     cards = read_chain(lab.sw->live());
     sel = cards.empty() ? -1 : 0;
     chain_seen = lab.chain_gen.load();

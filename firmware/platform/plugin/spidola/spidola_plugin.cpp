@@ -6,9 +6,10 @@
 
 START_NAMESPACE_DISTRHO
 
-/// Starts with an empty chain; the DAW project or a preset fills it.
+/// Starts with the factory chain; a saved DAW project replaces it.
 SpidolaPlugin::SpidolaPlugin() : Plugin(0, 0, 1), lab_(new spidola::lab::Lab) {
     lab_->always_buffer = true; // the DAW is told one latency, so it must not change with the host's buffer size
+    spidola::sim::load_words(lab_->sw->live(), spidola::lab::factory_start());
     setLatency(uint32_t(spidola::BLOCK));
 }
 
@@ -16,7 +17,7 @@ SpidolaPlugin::SpidolaPlugin() : Plugin(0, 0, 1), lab_(new spidola::lab::Lab) {
 void SpidolaPlugin::initState(uint32_t, State& state) {
     state.key = "chain";
     state.label = "Chain";
-    state.defaultValue = "";
+    state.defaultValue = String(spidola::lab::factory_start().c_str());
     state.hints = kStateIsOnlyForDSP;
 }
 

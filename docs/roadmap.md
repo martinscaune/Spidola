@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████░░░░░░░░░░░░░░┃░░░░░░░░░░┃  53 % of v1 (64/120 tasks)
-Software     █████████████████▊░░░░░░░░░░░░┃░░░░░░░░░░┃  59 % of v1 (29/49 tasks)
+Overall      ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (68/123 tasks)
+Software     ███████████████████░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (33/52 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (7/15 tasks)
@@ -150,7 +150,10 @@ Open source  ██████████████░░░░░░░░�
 - [x] `fw` Lab on Windows and macOS (miniaudio) beside Linux (JACK) (2026-12-04)
 - [ ] `fw` `[owner]` Check the lab's live audio on Linux after the audio-layer change, before the band practice
 - [ ] `fw` `[owner]` Push, then check the first CI run on all three systems; fix what fails
-- [ ] `fw` `[owner]` Try the Windows package (lab and plugin) on the owner's Windows PC before sending it
+- [x] `fw` Windows lab: the interface's ASIO driver first, WASAPI as the fallback (2026-12-04)
+- [x] `fw` Factory presets: the owner's chain, presets and preset loop on the first start of the lab and the plugin (2026-12-04)
+- [ ] `fw` `[owner]` Try the Windows lab with ASIO on the owner's PC: round trip shown, by ear against the plugin in Ableton
+- [x] `fw` `[owner]` Try the Windows package (lab and plugin) on the owner's Windows PC before sending it (2026-12-04: all works; the plugin in Ableton over ASIO)
 - [ ] `fw` `[owner]` Send the pre-alpha packages (`spidola-prealpha-<system>`: the lab, plus the plugin on Windows and Linux) to friends with the quick-start guide
 - [ ] `fw` Spidola plugin on macOS (CI builds only the lab there)
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
@@ -158,7 +161,7 @@ Open source  ██████████████░░░░░░░░�
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)
 - [x] `fw` Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
 - [x] `fw` One Spidola plugin (VST3, CLAP): the lab's screen, chain and presets in a DAW; the chain saved in the project (2026-12-04)
-- [ ] `fw` `[owner]` Try the Spidola plugin in Reaper (own download, project at 48 kHz): window, mouse, typing in the preset box, keys
+- [x] `fw` `[owner]` Try the Spidola plugin in Reaper (own download, project at 48 kHz): window, mouse, typing in the preset box, keys (2026-12-04)
 - [x] `fw` Neural amp block (C8) in the lab: NAM WaveNet models, own inference code, checked against an independent implementation
 - [x] `fw` Amp after the chain, outside the presets (Q21); NAM A2 and multi-size files
 - [ ] `fw` Amp on the pedal: CPU on the dev board, model size that fits, models from flash

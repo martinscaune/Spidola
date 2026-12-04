@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The lab's screen (Dear ImGui, MIT), shared with the Spidola plugin; spidola-lab: the screen on SDL3 (zlib) with audio
-# through JACK on Linux, miniaudio on Windows and macOS.
+# through JACK on Linux, an ASIO driver or WASAPI on Windows (WASAPI through miniaudio), miniaudio on macOS.
 include(FetchContent)
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
@@ -24,7 +24,16 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/../.git/logs/HEAD) # configure again after each co
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/../.git/logs/HEAD)
 endif()
 
-add_library(spidola_labui STATIC lab_ui.cpp pedal_link.cpp
+# The presets, preset loop and chain a first start gets (the owner's), built into the lab and the plugin.
+file(GLOB_RECURSE factory RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/factory CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/factory/*)
+list(TRANSFORM factory PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/factory/ OUTPUT_VARIABLE factory_paths)
+string(REPLACE ";" "," factory_list "${factory}")
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
+    COMMAND ${CMAKE_COMMAND} -DBASE=${CMAKE_CURRENT_SOURCE_DIR}/factory -DFILES=${factory_list} -DNAME=FACTORY
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/factory.cpp -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
+    DEPENDS ${factory_paths} ${CMAKE_SOURCE_DIR}/sim/embed.cmake VERBATIM)
+
+add_library(spidola_labui STATIC lab_ui.cpp pedal_link.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp)
 target_include_directories(spidola_labui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(spidola_labui PUBLIC spidola_simlib)
@@ -73,6 +82,17 @@ else()
     set_source_files_properties(${miniaudio_SOURCE_DIR}/miniaudio.c PROPERTIES COMPILE_DEFINITIONS
         "MA_NO_DECODING;MA_NO_ENCODING;MA_NO_GENERATION;MA_NO_RESOURCE_MANAGER;MA_NO_NODE_GRAPH;MA_NO_ENGINE")
 endif()
+# Windows: an interface's ASIO driver first. Steinberg's ASIO SDK (GPL-3.0 option, see its LICENSE.txt) is fetched, not stored.
+if(WIN32)
+    FetchContent_Declare(asiosdk
+        URL https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip
+        URL_HASH SHA256=d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR no-build) # download only: we compile its host files ourselves
+    FetchContent_MakeAvailable(asiosdk)
+    set(asio ${asiosdk_SOURCE_DIR})
+    list(APPEND LAB_AUDIO ${asio}/common/asio.cpp ${asio}/host/asiodrivers.cpp ${asio}/host/pc/asiolist.cpp)
+endif()
 
 add_executable(spidola-lab main.cpp ${LAB_AUDIO}
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
@@ -86,6 +106,9 @@ if(APPLE)
     target_link_libraries(spidola-lab PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
 endif()
 if(WIN32) # a window, no console; one .exe without MinGW's runtime DLLs
+    target_compile_definitions(spidola-lab PRIVATE SPIDOLA_ASIO)
+    target_include_directories(spidola-lab PRIVATE ${asio}/common ${asio}/host ${asio}/host/pc)
+    target_link_libraries(spidola-lab PRIVATE ole32 advapi32 user32) # COM, the registry (driver list), the desktop window
     set_target_properties(spidola-lab PROPERTIES WIN32_EXECUTABLE TRUE)
     target_link_options(spidola-lab PRIVATE -static)
 endif()

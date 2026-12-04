@@ -1,0 +1,9 @@
+volume=0
+gate threshold=-65.2 release=150 range=40
+smooth_comp compression=41 gain=6.1 blend=50
+centaur gain=23 treble=70 output=-15
+screamer drive=11 tone=77 level=-6.9
+analog_delay delay=37 regen=22 mix=21 mod=20
+spring dwell=79 decay=57 tone=57 mix=60
+hiss threshold=-45 depth=20 filter=2500 release=200
+leveler window=3 max_boost=24

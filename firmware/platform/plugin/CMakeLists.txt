@@ -19,9 +19,10 @@ if(OPENGL_FOUND AND (X11_FOUND OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     FetchContent_GetProperties(imgui)
     set(fonts ${CMAKE_CURRENT_BINARY_DIR}/fonts.cpp)
     set(font_dir ${CMAKE_SOURCE_DIR}/sim/lab/fonts)
-    add_custom_command(OUTPUT ${fonts}
-        COMMAND ${CMAKE_COMMAND} -DDIR=${font_dir} -DOUT=${fonts} -P ${CMAKE_CURRENT_SOURCE_DIR}/embed_fonts.cmake
-        DEPENDS embed_fonts.cmake ${font_dir}/Roboto-Regular.ttf ${font_dir}/ClimateCrisis-2015.ttf)
+    add_custom_command(OUTPUT ${fonts} # a plugin has no folder of its own to read fonts from, so they are built in
+        COMMAND ${CMAKE_COMMAND} -DBASE=${font_dir} -DFILES=Roboto-Regular.ttf,ClimateCrisis-2015.ttf -DNAME=FONTS -DOUT=${fonts}
+                -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
+        DEPENDS ${CMAKE_SOURCE_DIR}/sim/embed.cmake ${font_dir}/Roboto-Regular.ttf ${font_dir}/ClimateCrisis-2015.ttf VERBATIM)
     dpf_add_plugin(spidola TARGETS vst3 clap UI_TYPE opengl
         FILES_DSP spidola/spidola_plugin.cpp
         FILES_UI spidola/spidola_ui.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl2.cpp ${fonts})

@@ -30,7 +30,6 @@ constexpr const char* QUANTUM = "64/48000"; // frames/Hz asked of PipeWire while
 #endif
 constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the window suggests a shorter one
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
-constexpr const char* DEMO = "screamer analog_delay plate"; // chain on the very first start, before any autosave
 constexpr const char* UI_FONT = "fonts/Roboto-Regular.ttf";        // beside the program; made by tools/lab_fonts.py
 constexpr const char* TITLE_FONT = "fonts/ClimateCrisis-2015.ttf"; // the concept art's lettering
 
@@ -67,9 +66,9 @@ int main(int argc, char** argv) {
     } else {
         const std::string saved = read_file(autosave);
         message = saved.empty() ? "" : sim::load_words(lab.sw->live(), saved);
-        if (!message.empty()) message = "Could not load the last session (" + message + "); started with the demo chain";
+        if (!message.empty()) message = "Could not load the last session (" + message + "); started with the factory chain";
         else if (!saved.empty()) message = "Restored the last session";
-        if (saved.empty() || message.rfind("Could", 0) == 0) sim::load_words(lab.sw->live(), DEMO);
+        if (saved.empty() || message.rfind("Could", 0) == 0) sim::load_words(lab.sw->live(), factory_start());
     }
     if (!file_arg.empty()) {
         message = sim::read_wav(file_arg, lab.file);

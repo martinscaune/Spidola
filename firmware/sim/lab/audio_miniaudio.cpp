@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The lab's audio on Windows (WASAPI) and macOS (Core Audio), through miniaudio.
+// The lab's audio on Windows (an interface's ASIO driver, else WASAPI) and macOS (Core Audio, through miniaudio).
 #include "sim/lab/audio.h"
+#ifdef SPIDOLA_ASIO
+#ifndef NOMINMAX
+#define NOMINMAX // windows.h must not turn std::min into a macro
+#endif
+#include "asiosys.h"
+#include "asio.h"
+#include "asiodrivers.h"
+extern AsioDrivers* asioDrivers; // the SDK's driver list (host/asiodrivers.cpp)
+bool loadAsioDriver(char* name); // defined in host/asiodrivers.cpp, declared in no header
+#endif
 #include "miniaudio.h"
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
+#include <cstdio>
 #include <iterator>
 
 namespace spidola::lab {
@@ -30,6 +42,185 @@ bool builtin(std::string name) {
     std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
     return std::any_of(std::begin(OWN), std::end(OWN), [&](const char* w) { return name.find(w) != std::string::npos; });
 }
+
+#ifdef SPIDOLA_ASIO
+constexpr bool USE_ASIO = true;   // Windows: an interface's own ASIO driver first (Scarlett Solo: 7.8 ms round trip at 64 frames), WASAPI if none starts
+constexpr long MAX_CHANNELS = 32; // inputs used per driver: more than a small interface has
+constexpr int MAX_DRIVERS = 32;   // installed ASIO drivers looked at
+
+/// True for a driver that wraps the system's audio (ASIO4ALL, FlexASIO …): tried after the interfaces' own drivers.
+bool generic(std::string name) {
+    static constexpr const char* WRAPPERS[] = {"asio4all", "flexasio", "generic", "asio2wasapi", "voicemeeter"};
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return std::any_of(std::begin(WRAPPERS), std::end(WRAPPERS), [&](const char* w) { return name.find(w) != std::string::npos; });
+}
+
+/// True for the sample formats ASIO drivers use on Windows (little-endian integers and floats).
+bool readable(ASIOSampleType t) { return (t >= ASIOSTInt16LSB && t <= ASIOSTFloat64LSB) || (t >= ASIOSTInt32LSB16 && t <= ASIOSTInt32LSB24); }
+
+/// Full scale of an integer sample held in 32 bits: Int32LSB uses all 32, Int32LSB16…24 only the low 16…24.
+double full_scale(ASIOSampleType t) {
+    return t == ASIOSTInt32LSB16 ? 32768.0 : t == ASIOSTInt32LSB18 ? 131072.0 : t == ASIOSTInt32LSB20 ? 524288.0 : t == ASIOSTInt32LSB24 ? 8388608.0 : 2147483648.0;
+}
+
+/// `n` samples of one ASIO channel as float.
+void read(const void* src, ASIOSampleType t, float* dst, long n) {
+    const auto* b = static_cast<const unsigned char*>(src);
+    const float scale = float(1.0 / full_scale(t));
+    for (long i = 0; i < n; ++i) {
+        switch (t) {
+        case ASIOSTInt16LSB: dst[i] = float(std::int16_t(b[2 * i] | b[2 * i + 1] << 8)) / 32768.0f; break;
+        case ASIOSTInt24LSB: dst[i] = float(std::int32_t(std::uint32_t(b[3 * i]) << 8 | std::uint32_t(b[3 * i + 1]) << 16 | std::uint32_t(b[3 * i + 2]) << 24)) / 2147483648.0f; break;
+        case ASIOSTFloat32LSB: dst[i] = static_cast<const float*>(src)[i]; break;
+        case ASIOSTFloat64LSB: dst[i] = float(static_cast<const double*>(src)[i]); break;
+        default: dst[i] = float(static_cast<const std::int32_t*>(src)[i]) * scale;
+        }
+    }
+}
+
+/// `n` floats into one ASIO channel, clipped to full scale.
+void write(const float* src, ASIOSampleType t, void* dst, long n) {
+    auto* b = static_cast<unsigned char*>(dst);
+    const double scale = full_scale(t) - 1.0;
+    for (long i = 0; i < n; ++i) {
+        const float x = std::clamp(src[i], -1.0f, 1.0f);
+        switch (t) {
+        case ASIOSTInt16LSB: static_cast<std::int16_t*>(dst)[i] = std::int16_t(std::lrint(x * 32767.0f)); break;
+        case ASIOSTInt24LSB: {
+            const long v = std::lrint(x * 8388607.0f);
+            b[3 * i] = (unsigned char)(v), b[3 * i + 1] = (unsigned char)(v >> 8), b[3 * i + 2] = (unsigned char)(v >> 16);
+            break;
+        }
+        case ASIOSTFloat32LSB: static_cast<float*>(dst)[i] = x; break;
+        case ASIOSTFloat64LSB: static_cast<double*>(dst)[i] = x; break;
+        default: static_cast<std::int32_t*>(dst)[i] = std::int32_t(std::lrint(double(x) * scale));
+        }
+    }
+}
+
+/// The installed ASIO drivers to try: the interfaces' own first, wrappers last, built-in sound chips left out.
+std::vector<std::string> asio_drivers() {
+    static char store[MAX_DRIVERS][128];
+    char* names[MAX_DRIVERS];
+    for (int i = 0; i < MAX_DRIVERS; ++i) names[i] = store[i];
+    const long n = asioDrivers->getDriverNames(names, MAX_DRIVERS);
+    std::vector<std::string> list;
+    for (long i = 0; i < n; ++i)
+        if (!(ONLY_INTERFACES && builtin(names[i]))) list.push_back(names[i]);
+    std::stable_partition(list.begin(), list.end(), [](const std::string& d) { return !generic(d); });
+    return list;
+}
+
+/// One ASIO driver running at 48 kHz with the buffer set in its control panel; the mono output goes to its first two outputs.
+struct Asio {
+    std::string driver, why;                  // the running driver; why none runs
+    std::vector<std::string> names;           // its inputs, "driver · channel"
+    long inputs = 0, outputs = 0, buffer = 0, in_latency = 0, out_latency = 0;
+    ASIOBufferInfo bufs[MAX_CHANNELS + OUT_CHANNELS] = {};
+    ASIOSampleType types[MAX_CHANNELS + OUT_CHANNELS] = {};
+    ASIOCallbacks callbacks{};
+    int stage = 0;                            // 1 loaded, 2 initialised, 3 buffers made, 4 running
+    bool output_ready = false;
+    std::atomic<long> channel{0};             // the input in use
+    float in[MAX_FRAMES] = {}, out[MAX_FRAMES] = {};
+    Audio::Process process = nullptr;
+    void* user = nullptr;
+    inline static Asio* active = nullptr;     // the SDK's callbacks carry no pointer of ours
+
+    /// Tries the drivers in order; true once one runs.
+    bool start(Audio::Process p, void* u) {
+        process = p, user = u;
+        asioDrivers = new AsioDrivers; // also starts COM for the drivers
+        for (const std::string& d : asio_drivers())
+            if (open(d)) return true;
+        if (why.empty()) why = "no ASIO driver installed";
+        delete asioDrivers; // ends COM again, so WASAPI can start it its own way
+        asioDrivers = nullptr;
+        return false;
+    }
+
+    /// Loads driver `name` and starts it; true if it runs, else `why` says where it stopped.
+    bool open(const std::string& name) {
+        char copy[128];
+        std::snprintf(copy, sizeof copy, "%s", name.c_str());
+        if (!loadAsioDriver(copy)) return fail(name, "does not load");
+        stage = 1;
+        ASIODriverInfo info{};
+        info.asioVersion = 2;
+        info.sysRef = GetDesktopWindow(); // some drivers want a window handle
+        if (ASIOInit(&info) != ASE_OK) return fail(name, info.errorMessage);
+        stage = 2;
+        long min = 0, max = 0, gran = 0;
+        ASIOSampleRate rate = 0;
+        if (ASIOGetChannels(&inputs, &outputs) != ASE_OK || inputs < 1 || outputs < 1) return fail(name, "has no inputs or outputs");
+        if (ASIOGetBufferSize(&min, &max, &buffer, &gran) != ASE_OK || buffer < 1 || buffer > long(MAX_FRAMES)) return fail(name, "gives no usable buffer size");
+        if (ASIOGetSampleRate(&rate) != ASE_OK || rate != double(RATE))
+            if (ASIOCanSampleRate(RATE) != ASE_OK || ASIOSetSampleRate(RATE) != ASE_OK) return fail(name, "cannot run at 48 kHz");
+        inputs = std::min(inputs, MAX_CHANNELS), outputs = std::min(outputs, long(OUT_CHANNELS));
+        for (long i = 0; i < inputs + outputs; ++i) bufs[i] = {i < inputs ? ASIOTrue : ASIOFalse, i < inputs ? i : i - inputs, {nullptr, nullptr}};
+        callbacks = {on_switch, on_rate, on_message, on_switch_time};
+        if (ASIOCreateBuffers(bufs, inputs + outputs, buffer, &callbacks) != ASE_OK) return fail(name, "cannot make its buffers");
+        stage = 3;
+        names.clear();
+        for (long i = 0; i < inputs + outputs; ++i) {
+            ASIOChannelInfo ci{};
+            ci.channel = bufs[i].channelNum, ci.isInput = bufs[i].isInput;
+            if (ASIOGetChannelInfo(&ci) != ASE_OK || !readable(ci.type)) return fail(name, "uses a sample format the lab does not read");
+            types[i] = ci.type;
+            if (i < inputs) names.push_back(name + " · " + ci.name);
+        }
+        if (ASIOGetLatencies(&in_latency, &out_latency) != ASE_OK) in_latency = out_latency = buffer;
+        output_ready = ASIOOutputReady() == ASE_OK;
+        channel.store(0);
+        active = this;
+        if (ASIOStart() != ASE_OK) return fail(name, "does not start");
+        stage = 4, driver = name;
+        return true;
+    }
+
+    /// Undoes whatever open() got to and notes why; always false.
+    bool fail(const std::string& name, const std::string& reason) {
+        why = name + " " + reason;
+        close();
+        return false;
+    }
+
+    /// Stops and unloads the driver.
+    void close() {
+        if (stage >= 4) ASIOStop();
+        if (stage >= 3) ASIODisposeBuffers();
+        if (stage >= 2) ASIOExit();
+        if (stage >= 1) asioDrivers->removeCurrentDriver();
+        stage = 0;
+    }
+
+    ~Asio() {
+        close();
+        delete asioDrivers;
+        asioDrivers = nullptr;
+    }
+
+    /// The audio callback: one buffer half in, through the lab, out to both outputs.
+    static void on_switch(long half, ASIOBool) {
+        Asio& a = *active;
+        const long ch = a.channel.load(std::memory_order_relaxed);
+        read(a.bufs[ch].buffers[half], a.types[ch], a.in, a.buffer);
+        a.process(a.in, a.out, std::uint32_t(a.buffer), a.user);
+        for (long c = a.inputs; c < a.inputs + a.outputs; ++c) write(a.out, a.types[c], a.bufs[c].buffers[half], a.buffer);
+        if (a.output_ready) ASIOOutputReady();
+    }
+    static ASIOTime* on_switch_time(ASIOTime*, long half, ASIOBool direct) {
+        on_switch(half, direct);
+        return nullptr;
+    }
+    static void on_rate(ASIOSampleRate) {}
+    /// Answers the driver's questions: ASIO 2 host, no time info needed.
+    static long on_message(long selector, long value, void*, double*) {
+        if (selector == kAsioSelectorSupported) return value == kAsioEngineVersion ? 1 : 0;
+        return selector == kAsioEngineVersion ? 2 : 0;
+    }
+};
+#endif
 } // namespace
 
 /// The context, the open device, and every input jack to choose from.
@@ -49,6 +240,17 @@ struct Audio::Impl {
     std::uint32_t in_channels = 1;
     float in[MAX_FRAMES] = {}, out[MAX_FRAMES] = {};
     Audio* owner = nullptr;
+#ifdef SPIDOLA_ASIO
+    Asio asio;
+#endif
+    /// True while an ASIO driver carries the audio.
+    bool on_asio() const {
+#ifdef SPIDOLA_ASIO
+        return asio.stage == 4;
+#else
+        return false;
+#endif
+    }
 
     /// The audio callback: picks our input channel, runs the lab, copies the mono output to every output channel.
     static void on_data(ma_device* dev, void* output, const void* input, ma_uint32 frames) {
@@ -114,6 +316,12 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
     }
     d_ = new Impl;
     d_->owner = this;
+#ifdef SPIDOLA_ASIO
+    if (USE_ASIO && d_->asio.start(process, user)) {
+        input_ = d_->asio.names.front();
+        return;
+    }
+#endif
     if (ma_context_init(nullptr, 0, nullptr, &d_->ctx) != MA_SUCCESS) {
         error_ = "cannot start the system's audio";
         return;
@@ -156,19 +364,33 @@ Audio::~Audio() {
 }
 
 /// True while the device runs.
-bool Audio::ok() const { return d_ != nullptr && d_->dev_ok; }
-/// The system's audio API, and WASAPI's mode.
+bool Audio::ok() const { return d_ != nullptr && (d_->dev_ok || d_->on_asio()); }
+/// The system's audio API, and WASAPI's mode, or the ASIO driver.
 std::string Audio::backend() const {
-    if (!ok()) return "none";
+#ifdef SPIDOLA_ASIO
+    if (d_ != nullptr && d_->on_asio()) return "ASIO (" + d_->asio.driver + ")";
+    const std::string no_asio = d_ != nullptr && !d_->asio.why.empty() ? ", no ASIO: " + d_->asio.why : "";
+#else
+    const std::string no_asio;
+#endif
+    if (!ok()) return "none" + no_asio;
     const std::string api = ma_get_backend_name(d_->ctx.backend);
-    return d_->ctx.backend == ma_backend_wasapi ? api + (d_->exclusive ? " exclusive" : " shared") : api;
+    return (d_->ctx.backend == ma_backend_wasapi ? api + (d_->exclusive ? " exclusive" : " shared") : api) + no_asio;
 }
 /// The device's rate as we see it (the system converts to it).
-std::uint32_t Audio::sample_rate() const { return ok() ? d_->dev.sampleRate : 0; }
+std::uint32_t Audio::sample_rate() const { return d_ != nullptr && d_->on_asio() ? RATE : ok() ? d_->dev.sampleRate : 0; }
 /// The output's period.
-std::uint32_t Audio::buffer_size() const { return ok() ? d_->dev.playback.internalPeriodSizeInFrames : 0; }
-/// Every buffered period on both sides.
+std::uint32_t Audio::buffer_size() const {
+#ifdef SPIDOLA_ASIO
+    if (d_ != nullptr && d_->on_asio()) return std::uint32_t(d_->asio.buffer);
+#endif
+    return ok() ? d_->dev.playback.internalPeriodSizeInFrames : 0;
+}
+/// Every buffered period on both sides; for ASIO, the driver's own figures (converters and USB included).
 std::uint32_t Audio::latency() const {
+#ifdef SPIDOLA_ASIO
+    if (d_ != nullptr && d_->on_asio()) return std::uint32_t(d_->asio.in_latency + d_->asio.out_latency);
+#endif
     if (!ok()) return 0;
     const ma_device& v = d_->dev;
     return v.capture.internalPeriodSizeInFrames * v.capture.internalPeriods + v.playback.internalPeriodSizeInFrames * v.playback.internalPeriods;
@@ -176,6 +398,9 @@ std::uint32_t Audio::latency() const {
 /// Every input jack of every device.
 std::vector<std::string> Audio::inputs() const {
     std::vector<std::string> list;
+#ifdef SPIDOLA_ASIO
+    if (d_ != nullptr && d_->on_asio()) return d_->asio.names;
+#endif
     if (d_ != nullptr)
         for (const Impl::Choice& c : d_->choices) list.push_back(c.name);
     return list;
@@ -183,6 +408,14 @@ std::vector<std::string> Audio::inputs() const {
 /// Another jack on the open device switches at once; another device is opened.
 void Audio::use_input(const std::string& name) {
     if (d_ == nullptr) return;
+#ifdef SPIDOLA_ASIO
+    if (d_->on_asio()) {
+        const auto& n = d_->asio.names;
+        const auto it = std::find(n.begin(), n.end(), name);
+        if (it != n.end()) d_->asio.channel.store(long(it - n.begin()), std::memory_order_relaxed), input_ = name;
+        return;
+    }
+#endif
     for (const Impl::Choice& c : d_->choices) {
         if (c.name != name) continue;
         if (!(d_->dev_ok && d_->open_device == c.device) && !d_->open(c.device)) return;

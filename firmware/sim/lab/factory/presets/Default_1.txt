@@ -1,0 +1,4 @@
+volume=0
+gate threshold=-65.9 release=150 range=40
+golden_drive gain=75 tone=61 volume=-14.3
+plate decay=60 damping=30 predelay=15 mix=25

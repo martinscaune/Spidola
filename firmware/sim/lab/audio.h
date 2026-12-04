@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Duplex mono audio for the lab: JACK on Linux (PipeWire provides it), miniaudio on Windows and macOS.
+// Duplex mono audio for the lab: JACK on Linux (PipeWire provides it), ASIO or WASAPI on Windows, Core Audio on macOS.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -25,7 +25,7 @@ public:
     bool ok() const;
     /// Why audio is not running.
     const std::string& error() const { return error_; }
-    /// What carries the audio, e.g. "JACK" or "WASAPI exclusive".
+    /// What carries the audio, e.g. "JACK", "ASIO (Focusrite USB ASIO)" or "WASAPI exclusive".
     std::string backend() const;
     /// The sample rate in Hz.
     std::uint32_t sample_rate() const;

@@ -1,0 +1,5 @@
+volume=0
+gate threshold=-65.9 release=150 range=40
+muff sustain=60 tone=50 volume=-23
+plate decay=60 damping=30 predelay=15 mix=25
+eq b100=0 b200=0 b400=0 b800=0 b1600=1.1 b3200=1.1 b6400=1 level=1.1

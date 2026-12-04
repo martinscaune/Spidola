@@ -5,6 +5,7 @@
 #endif
 #include "DistrhoUI.hpp"
 #include "imgui_impl_opengl2.h"
+#include "sim/embedded.h"
 #include "spidola_plugin.h"
 #include <algorithm>
 #include <chrono>
@@ -18,8 +19,8 @@
 #include <GL/gl.h>
 #endif
 
-extern const unsigned char FONT_UI[], FONT_TITLE[]; // the lab's fonts, built in by embed_fonts.cmake
-extern const std::size_t FONT_UI_SIZE, FONT_TITLE_SIZE;
+extern const spidola::sim::Embedded FONTS[]; // the lab's fonts, built in by sim/embed.cmake
+extern const std::size_t FONTS_COUNT;
 
 START_NAMESPACE_DISTRHO
 
@@ -65,8 +66,12 @@ public:
         style(scale_);
         ImFontConfig cfg;
         cfg.FontDataOwnedByAtlas = false; // the arrays are part of the program
-        io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(FONT_UI), int(FONT_UI_SIZE), 0.0f, &cfg);
-        lettering_ = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(FONT_TITLE), int(FONT_TITLE_SIZE), 0.0f, &cfg);
+        auto font = [&](const char* name) {
+            const spidola::sim::Embedded* f = spidola::sim::find(FONTS, FONTS_COUNT, name);
+            return io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(f->data), int(f->size), 0.0f, &cfg);
+        };
+        font("Roboto-Regular.ttf");
+        lettering_ = font("ClimateCrisis-2015.ttf");
         ImGui_ImplOpenGL2_Init();
 
         Hooks hooks;

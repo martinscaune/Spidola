@@ -17,10 +17,12 @@ The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, 
 - The lab only works with an audio interface: the computer's own sound chip is not offered. Plug the interface in before starting the lab.
 - Pick the input in the **Input** menu at the top left. On a Focusrite Solo the guitar jack is **input 2**.
 - Set the interface to **48 kHz** if its software lets you.
-- The top line shows the delay from input to output ("round trip"). Under about 10 ms feels instant. On Windows the lab asks for exclusive use of the interface (lowest delay); other programs may go quiet while it runs.
+- The top line shows the delay from input to output ("round trip"). Under about 10 ms feels instant.
+- **Windows:** the lab uses your interface's **ASIO** driver (Focusrite's comes with Focusrite Control). Set the buffer to **64 or 128 samples** in the interface's own control panel, then start the lab again. Close other music programs first: an ASIO driver often serves only one program at a time. If the top line says **WASAPI** instead of ASIO, the driver did not start (the reason is shown); it still works, but with more delay.
 - No guitar at hand? Drop a 48 kHz WAV file on the window and it plays in a loop.
 
 ## Use it
+- The first start opens with the maker's chain, presets and preset loop; change them as you like, they are yours.
 - **+ Add effect** adds a pedal; click a pedal to edit it, drag it to move it, click its light to switch it on or off.
 - **Knobs:** type a value in the box and press Enter; right-click a slider to reset it.
 - **SYNC** (on time and speed knobs): the knob picks a note value (1/4, dotted 1/8, …) and follows the tempo.

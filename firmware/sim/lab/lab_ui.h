@@ -92,6 +92,11 @@ std::string load_chain(Lab& lab, const std::string& words);
 
 /// Where the lab keeps its files: %APPDATA%\Spidola, ~/Library/Application Support/Spidola or ~/.config/spidola.
 std::filesystem::path config_dir();
+/// On the first start on a computer (no presets folder yet), writes the presets and the preset loop the programs
+/// come with (`sim/lab/factory/`, the owner's) into config_dir().
+void install_factory();
+/// The chain a first start shows (`factory/start.txt`).
+std::string factory_start();
 /// The whole file as text; empty if it cannot be read.
 std::string read_file(const std::filesystem::path& p);
 /// Writes text to a file, creating its folder; true on success.
@@ -142,6 +147,7 @@ struct TunerView {
 /// the preset loop and the tuner's pitch are files in config_dir(), shared by every program that shows it.
 class Screen {
 public:
+    /// Installs the factory presets on a first start, then reads the chain, the preset loop and the tuner's pitch.
     Screen(Lab& lab, Hooks hooks);
     /// Draws one frame into the current ImGui context, filling the whole display.
     void draw(ImFont* lettering, float s);

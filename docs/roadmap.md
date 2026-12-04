@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ███████████████▎░░░░░░░░░░░░░░┃░░░░░░░░░░┃  51 % of v1 (58/114 tasks)
-Software     ████████████████▊░░░░░░░░░░░░░┃░░░░░░░░░░┃  56 % of v1 (24/43 tasks)
+Overall      ███████████████▌░░░░░░░░░░░░░░┃░░░░░░░░░░┃  52 % of v1 (58/112 tasks)
+Software     █████████████████▌░░░░░░░░░░░░┃░░░░░░░░░░┃  59 % of v1 (24/41 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (6/15 tasks)
@@ -136,7 +136,7 @@ Open source  ████████████░░░░░░░░░░�
 - [x] `fw` Level pedal (`gain` shown as "Level") and Volume Leveler (`leveler`): equal loudness at the end of the chain, peaks at −3 dBFS (2026-12-03)
 - [ ] `fw` `[owner]` Try the hiss reducer on the "glassy clean" chain and set its defaults by ear
 - [x] `fw` Tuner (C6): always on, on the dry input, outside the audio callback; adjustable A4 (default 440 Hz); in the test bench beside the spectrum (2026-12-03)
-- [ ] `fw` Looper extras: undo the last overdub, half speed, reverse; a second buffer for undo would take another 5.5 MB
+- [ ] `fw` Looper extras: undo the last overdub, half speed, reverse; a second buffer for undo would take another 5.5 MB. On hold until there are footswitches (owner, 2026-12-04)
 - [ ] `fw` `[owner]` Decide the looper's footswitch control on the pedal (Q18)
 - [ ] `fw` `[owner]` Play through the new effects and note which ones need work (tone, levels, knob ranges)
 - [ ] `open` `[owner]` Decide on display names before going public (Q17)
@@ -151,11 +151,9 @@ Open source  ████████████░░░░░░░░░░�
 - [ ] `fw` `[owner]` Check the lab's live audio on Linux after the audio-layer change, before the band practice
 - [ ] `fw` `[owner]` Push, then check the first CI run on all three systems; fix what fails
 - [ ] `fw` `[owner]` Send the packaged lab (`SL-…1.0.0`) to friends with the quick-start guide
-- [ ] `fw` Expression pedal (U6) and MIDI preset changes (U7) in the engine and the lab
-- [ ] `fw` Python measurement tools: latency, frequency response, THD+N, noise; CPU-load logging
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI
-- [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys
+- [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)
 - [x] `fw` Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
 - [ ] `fw` Neural amp block (C8): a small GRU model through RTNeural; CPU measured on the dev board
 - [ ] `fw` Preset storage in flash

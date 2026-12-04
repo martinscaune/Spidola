@@ -7,11 +7,12 @@ The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, 
 ## Start it
 - **Windows:** unzip, open the folder, run `spidola-lab.exe`. Windows may warn that the app is unknown: click **More info → Run anyway**.
 - **macOS:** unzip, then in Terminal: `xattr -dr com.apple.quarantine spidola-lab` (inside the folder) and `./spidola-lab`. Allow microphone access when asked; that is how macOS names audio input.
-- **Linux:** the lab uses PipeWire's JACK support. Fedora has it; on Ubuntu or Debian install `pipewire-jack` and start the lab with `pw-jack ./spidola-lab`. Use a USB interface: a laptop's own sound chip may stop working at the lab's short cycles. If sound stops everywhere, run `systemctl --user restart wireplumber pipewire pipewire-pulse`.
+- **Linux:** the lab uses PipeWire's JACK support. Fedora has it; on Ubuntu or Debian install `pipewire-jack` and start the lab with `pw-jack ./spidola-lab`. If sound stops everywhere, run `systemctl --user restart wireplumber pipewire pipewire-pulse`.
 - Keep the `fonts` folder next to the program.
 
 ## Sound
 - Plug the guitar into your audio interface (a USB interface such as a Focusrite works best; a laptop's own input is noisy and slow).
+- The lab only works with an audio interface: the computer's own sound chip is not offered. Plug the interface in before starting the lab.
 - Pick the input in the **Input** menu at the top left. On a Focusrite Solo the guitar jack is **input 2**.
 - Set the interface to **48 kHz** if its software lets you.
 - The top line shows the delay from input to output ("round trip"). Under about 10 ms feels instant. On Windows the lab asks for exclusive use of the interface (lowest delay); other programs may go quiet while it runs.

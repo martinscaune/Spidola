@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The lab's audio on Linux: a JACK client, loaded with dlopen so no JACK headers are needed.
 #include "sim/lab/audio.h"
+#include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <dlfcn.h>
+#include <filesystem>
+#include <fstream>
 #include <future>
 #include <memory>
 #include <optional>
@@ -44,6 +48,25 @@ template <class F> bool load(void* lib, F& f, const char* name) {
     return f != nullptr;
 }
 
+/// The names PipeWire gives the computer's own sound cards (udev's bus is not USB): their ports start with these.
+std::vector<std::string> builtin_cards() {
+    std::vector<std::string> names;
+    std::error_code e;
+    for (const auto& f : std::filesystem::directory_iterator("/run/udev/data", e)) {
+        if (f.path().filename().string().rfind("+sound:card", 0) != 0) continue;
+        std::ifstream in(f.path());
+        std::string line, bus;
+        std::vector<std::string> card;
+        while (std::getline(in, line)) {
+            if (line.rfind("E:ID_BUS=", 0) == 0) bus = line.substr(9);
+            for (const char* key : {"E:ID_MODEL_FROM_DATABASE=", "E:SOUND_DESCRIPTION="})
+                if (line.rfind(key, 0) == 0 && line.size() > std::strlen(key)) card.push_back(line.substr(std::strlen(key)));
+        }
+        if (bus != "usb") names.insert(names.end(), card.begin(), card.end());
+    }
+    return names;
+}
+
 /// Runs `f` on a helper thread and returns its result, or nothing if it has not returned within ANSWER_MS (a stuck
 /// PipeWire would otherwise freeze the window); the helper is then left to finish on its own.
 template <class T, class F> std::optional<T> in_time(F f) {
@@ -63,13 +86,18 @@ struct Audio::Impl {
     void* in = nullptr;
     void* out = nullptr;
     Audio* owner = nullptr;
+    std::vector<std::string> builtin; // name starts of the computer's own sound cards, hidden when ONLY_INTERFACES
     bool stuck = false; // PipeWire stopped answering: never call it again, and never free what a helper may still use
 
-    /// Physical audio ports with these flags.
-    std::vector<std::string> ports(unsigned long flags) const {
+    /// Physical audio ports with these flags, without the computer's own sound cards.
+    std::vector<std::string> ports(void* c, unsigned long flags) const {
         std::vector<std::string> list;
-        const char** names = a.get_ports(client, nullptr, AUDIO_TYPE, flags);
-        for (std::size_t i = 0; names != nullptr && names[i] != nullptr; ++i) list.emplace_back(names[i]);
+        const char** names = a.get_ports(c, nullptr, AUDIO_TYPE, flags);
+        for (std::size_t i = 0; names != nullptr && names[i] != nullptr; ++i) {
+            const std::string port = names[i];
+            const auto own = [&](const std::string& card) { return port.rfind(card, 0) == 0; };
+            if (!(ONLY_INTERFACES && std::any_of(builtin.begin(), builtin.end(), own))) list.push_back(port);
+        }
         if (names != nullptr) a.free(static_cast<void*>(names));
         return list;
     }
@@ -91,6 +119,7 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
     }
     d_ = new Impl;
     d_->owner = this;
+    d_->builtin = builtin_cards();
     d_->lib = dlopen("libjack.so.0", RTLD_NOW | RTLD_LOCAL);
     if (d_->lib == nullptr) {
         error_ = "libjack.so.0 not found (Fedora: pipewire-jack-audio-connection-kit)";
@@ -120,13 +149,17 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
         if (client == nullptr) return Opened{nullptr, status};
         d->in = a.port_register(client, "in", AUDIO_TYPE, PORT_IS_INPUT, 0);
         d->out = a.port_register(client, "out", AUDIO_TYPE, PORT_IS_OUTPUT, 0);
+        // Not started until an interface with both an input and an output is found, so no other device runs at our cycle.
+        const std::vector<std::string> outs = d->ports(client, PORT_IS_PHYSICAL | PORT_IS_INPUT);
+        if (outs.empty() || d->ports(client, PORT_IS_PHYSICAL | PORT_IS_OUTPUT).empty()) {
+            a.client_close(client);
+            return Opened{nullptr, -2};
+        }
         if (d->in == nullptr || d->out == nullptr || a.set_process_callback(client, Impl::on_process, d) != 0 || a.activate(client) != 0) {
             a.client_close(client);
             return Opened{nullptr, -1};
         }
-        const char** outs = a.get_ports(client, nullptr, AUDIO_TYPE, PORT_IS_PHYSICAL | PORT_IS_INPUT);
-        for (std::size_t i = 0; outs != nullptr && outs[i] != nullptr && i < 2; ++i) a.connect(client, a.port_name(d->out), outs[i]);
-        if (outs != nullptr) a.free(static_cast<void*>(outs));
+        for (std::size_t i = 0; i < outs.size() && i < 2; ++i) a.connect(client, a.port_name(d->out), outs[i].c_str());
         return Opened{client, 0};
     });
     if (!opened) {
@@ -135,7 +168,7 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
         return;
     }
     if (opened->client == nullptr) {
-        error_ = opened->status < 0 ? "cannot start the JACK client" : "cannot connect to JACK or PipeWire (status " + std::to_string(opened->status) + ")";
+        error_ = opened->status == -2 ? NO_INTERFACE : opened->status < 0 ? "cannot start the JACK client" : "cannot connect to JACK or PipeWire (status " + std::to_string(opened->status) + ")";
         return;
     }
     d_->client = opened->client;
@@ -169,8 +202,8 @@ std::uint32_t Audio::latency() const {
     return in.max + out.max;
 }
 
-/// The physical capture ports.
-std::vector<std::string> Audio::inputs() const { return ok() ? d_->ports(PORT_IS_PHYSICAL | PORT_IS_OUTPUT) : std::vector<std::string>(); }
+/// The physical capture ports of audio interfaces.
+std::vector<std::string> Audio::inputs() const { return ok() ? d_->ports(d_->client, PORT_IS_PHYSICAL | PORT_IS_OUTPUT) : std::vector<std::string>(); }
 
 /// Reconnects our input to `port`; gives up on audio if PipeWire does not answer.
 void Audio::use_input(const std::string& port) {

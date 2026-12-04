@@ -4,6 +4,8 @@
 #include "miniaudio.h"
 #include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <iterator>
 
 namespace spidola::lab {
 
@@ -18,6 +20,15 @@ constexpr std::uint32_t MAX_FRAMES = 4096;  // frames per callback handled in on
 std::string hardware(const std::string& name) {
     const std::size_t a = name.rfind('('), b = name.rfind(')');
     return a != std::string::npos && b != std::string::npos && b > a ? name.substr(a + 1, b - a - 1) : name;
+}
+
+/// True for the computer's own sound chip, a webcam or a Bluetooth headset, judged by the name: miniaudio does not
+/// say which bus a device is on.
+bool builtin(std::string name) {
+    static constexpr const char* OWN[] = {"realtek", "high definition audio", "intel", "smart sound", "conexant", "cirrus", "microphone array",
+                                          "macbook", "imac", "mac mini", "mac studio", "built-in", "webcam", "camera", "hands-free", "bluetooth", "airpods"};
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return std::any_of(std::begin(OWN), std::end(OWN), [&](const char* w) { return name.find(w) != std::string::npos; });
 }
 } // namespace
 
@@ -55,13 +66,18 @@ struct Audio::Impl {
         }
     }
 
+    /// The output on the same hardware as capture device `k`, or null.
+    const ma_device_info* paired(std::size_t k) const {
+        for (const ma_device_info& p : playbacks)
+            if (hardware(p.name) == hardware(captures[k].name)) return &p;
+        return nullptr;
+    }
+
     /// Opens capture device `k` with its paired output, exclusive mode first; true if it runs.
     bool open(std::size_t k) {
         if (dev_ok) ma_device_uninit(&dev);
         dev_ok = false;
-        const ma_device_info* play = nullptr;
-        for (const ma_device_info& p : playbacks)
-            if (hardware(p.name) == hardware(captures[k].name)) play = &p;
+        const ma_device_info* play = paired(k);
         for (ma_share_mode mode : {ma_share_mode_exclusive, ma_share_mode_shared}) {
             ma_device_config cfg = ma_device_config_init(ma_device_type_duplex);
             cfg.sampleRate = RATE;
@@ -90,7 +106,7 @@ struct Audio::Impl {
     }
 };
 
-/// Lists the inputs (one entry per input jack) and opens the system's default input.
+/// Lists the interfaces' inputs (one entry per input jack) and opens the default one, else the first.
 Audio::Audio(const char* name, Process process, void* user) : process_(process), user_(user) {
     if (name == nullptr) {
         error_ = "audio is off while taking a screenshot";
@@ -112,6 +128,7 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
     d_->playbacks.assign(play, play + nplay);
     d_->captures.assign(cap, cap + ncap);
     for (std::size_t k = 0; k < d_->captures.size(); ++k) {
+        if (ONLY_INTERFACES && (builtin(d_->captures[k].name) || d_->paired(k) == nullptr)) continue; // an interface has both
         ma_device_info info{};
         ma_uint32 channels = 0;
         if (ma_context_get_device_info(&d_->ctx, ma_device_type_capture, &d_->captures[k].id, &info) == MA_SUCCESS)
@@ -119,6 +136,10 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
         if (channels == 0) channels = 2; // the device takes any count: offer a stereo pair
         for (ma_uint32 c = 0; c < channels; ++c)
             d_->choices.push_back({std::string(d_->captures[k].name) + (channels > 1 ? " · input " + std::to_string(c + 1) : ""), k, c});
+    }
+    if (d_->choices.empty()) {
+        error_ = NO_INTERFACE;
+        return;
     }
     const auto first = std::find_if(d_->choices.begin(), d_->choices.end(), [&](const Impl::Choice& c) { return d_->captures[c.device].isDefault; });
     const Impl::Choice& start = first != d_->choices.end() ? *first : d_->choices.front();

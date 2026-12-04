@@ -7,6 +7,9 @@
 
 namespace spidola::lab {
 
+constexpr bool ONLY_INTERFACES = true; // list only external audio interfaces: a laptop's own sound chip may fail at the lab's short cycles
+constexpr const char* NO_INTERFACE = "no audio interface found. Plug in a USB audio interface (such as a Focusrite) and start the lab again";
+
 /// One mono input and one mono output (sent to the first two outputs); the system's audio thread calls `process`.
 class Audio {
 public:

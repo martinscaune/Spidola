@@ -70,6 +70,7 @@ The effects and the UI are platform-independent C++ (`firmware/core/`, `firmware
 | Mono in, mono out | yes | yes | owner, 2026-11-28 |
 | Stereo output | no | candidate | owner, 2026-11-28 (A6) |
 | Wireless phone control (BLE or WiFi) | no | candidate | owner, 2026-11-28 (U5) |
+| MIDI preset changes | no | candidate, after testing the real pedal | owner, 2026-12-04 (U7) |
 | 64 MB SDRAM | yes (was 32 MB until 2026-12-04) | yes | owner, 2026-12-04 |
 | Neural amp models | small (GRU size 8–10, NAM nano-class), Could | full-size; needs a faster processor (Q16) | owner, 2026-12-02 |
 | Effects as a VST3/CLAP plugin | yes, development tool | yes | owner, 2026-12-02 (P7) |

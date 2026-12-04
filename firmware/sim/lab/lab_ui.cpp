@@ -987,12 +987,11 @@ void Screen::draw(ImFont* lettering, float s) {
         if (ImGui::Button("Tap")) tap();
     }
     if (ImGui::BeginPopup("add")) {
-        const char* shown[REGISTRY_SIZE] = {};
-        std::size_t cats = 0;
+        std::vector<const char*> shown; // categories already in the menu
         for (std::size_t r = 0; r < REGISTRY_SIZE; ++r) { // categories in registry order, each once
             const char* cat = REGISTRY[r].info->category;
-            if (REGISTRY[r].info->hidden || std::any_of(shown, shown + cats, [&](const char* c) { return std::strcmp(c, cat) == 0; })) continue;
-            shown[cats++] = cat;
+            if (REGISTRY[r].info->hidden || std::any_of(shown.begin(), shown.end(), [&](const char* c) { return std::strcmp(c, cat) == 0; })) continue;
+            shown.push_back(cat);
             ImGui::PushStyleColor(ImGuiCol_Text, vec(colour_of(*REGISTRY[r].info)));
             const bool open = ImGui::BeginMenu(cat);
             ImGui::PopStyleColor();

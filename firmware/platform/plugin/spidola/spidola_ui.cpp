@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Spidola plugin's window: the lab's screen, drawn with Dear ImGui on DPF's OpenGL view.
-#define NOMINMAX // windows.h must not turn std::max into a macro
+#ifndef NOMINMAX // DPF sets it on Windows; windows.h must not turn std::max into a macro
+#define NOMINMAX
+#endif
 #include "DistrhoUI.hpp"
 #include "imgui_impl_opengl2.h"
 #include "spidola_plugin.h"

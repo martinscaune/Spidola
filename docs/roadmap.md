@@ -10,11 +10,11 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ███████████████▋░░░░░░░░░░░░░░┃░░░░░░░░░░┃  52 % of v1 (59/113 tasks)
-Software     █████████████████▉░░░░░░░░░░░░┃░░░░░░░░░░┃  60 % of v1 (25/42 tasks)
+Overall      ████████████████▏░░░░░░░░░░░░░┃░░░░░░░░░░┃  54 % of v1 (62/115 tasks)
+Software     ██████████████████▍░░░░░░░░░░░┃░░░░░░░░░░┃  61 % of v1 (27/44 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
-Open source  ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (6/15 tasks)
+Open source  ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (7/15 tasks)
 ```
 *Counted from the ticked tasks below by `tools/roadmap_progress.py`; each task counts the same. The v2 stretch fills once its tasks are listed ([versions.md](versions.md)).*
 <!-- /progress -->
@@ -155,12 +155,14 @@ Open source  ████████████░░░░░░░░░░�
 - [ ] `fw` Controls and display UI
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)
 - [x] `fw` Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
-- [ ] `fw` Neural amp block (C8): a small GRU model through RTNeural; CPU measured on the dev board
+- [x] `fw` Neural amp block (C8) in the lab: NAM WaveNet models, own inference code, checked against an independent implementation
+- [ ] `fw` Neural Amp on the pedal: CPU on the dev board, model size that fits, models from flash
 - [x] `fw` Preset storage: one interface, littlefs for the pedal's flash (tested on the PC, power cuts included), a folder for the lab
 - [ ] `fw` Preset storage on the dev board: the QSPI flash driver under littlefs
-- [ ] `fw` Control protocol over USB, plus the computer editor (U4)
+- [x] `fw` Control protocol over USB and the lab's Send to pedal button (U4), tested against a simulated pedal
+- [ ] `fw` USB serial port on the dev board, so Send to pedal reaches a real pedal
 - [ ] `fw` Firmware update over USB from the browser (P2)
-- [ ] `open` Tutorial: "write your first effect" (P4)
+- [x] `open` Tutorial: "write your first effect" (P4), `docs/tutorial-first-effect.md`
 - [x] `fw` CI: GitHub Actions builds and tests every push on Linux, Windows and macOS, and packages the lab (2026-12-04; first run pending)
 
 ## Phase 5: assemble, test, improve

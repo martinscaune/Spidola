@@ -48,6 +48,8 @@ An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in
 Smoothing takes 20 ms, so knob moves never cause zipper noise.
 
 ### Adding an effect
+A step-by-step walk-through with a worked example: [tutorial-first-effect.md](tutorial-first-effect.md).
+
 1. Copy `firmware/effects/gain/` to `firmware/effects/<name>/` and rename the file, the namespace (`fx::<name>`), `INFO.id`, `INFO.name` and the category. (`gain` is also the Level pedal in the menus.)
 2. Add `<name>` to `SPIDOLA_EFFECTS` in `firmware/effects/CMakeLists.txt`. That list generates the C++ registry and the plugins, so there is no second list.
 3. Build and run the tests. The new effect also appears in the test bench and as its own plugin. `effects_test` checks every registered effect automatically:
@@ -212,6 +214,19 @@ Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss 
 
   On a real guitar recording (no added hiss) the bands below 6 kHz change by at most 0.2 dB. CPU on the development PC: 0.70 µs per block (0.11 %).
 
+### The Neural Amp
+`effects/neural_amp/`. Plays a capture of a real amp or pedal made with [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler) (NAM), the free tool most amp captures are shared in. The owner wants it in the lab for sure (2026-12-04); whether it fits on the pedal is measured on the dev board.
+- **Models:** `.nam` files with the WaveNet architecture in its classic ("A1") layout, which covers NAM's standard, lite, feather and nano sizes. Newer NAM variants (A2, FiLM, gated layers, LSTM) are refused with a message. The model must be for 48 kHz.
+- **Our own inference code** (`wavenet.h/.cpp`, about 250 lines, no heap, no exceptions), so the same code can run on the pedal. It reads the weights in the file's order: per layer array a 1×1 "rechannel", then per layer a dilated convolution with bias, the guitar signal mixed in, tanh, a 1×1 back into the residual, the activations summed into a "head"; the last head times the head scale is the output.
+- **Checked** against an independent numpy implementation written from NAM's source, on NAM's example models and input: the largest difference is −112 dB below the peak (float rounding).
+- **Exact tanh** (`FAST_TANH` = false): NAM's fast approximation saved only about 10 % here and differed by up to −39 dB.
+- **CPU:** NAM's standard model (13 802 weights, 16 + 8 channels, 4 093-sample receptive field) takes 60 µs per block, 9 % of the block time, on the development PC (plain x86-64, no AVX). Memory: 0.8 MB of the slot's 2 MB.
+- **Pedal estimate (not measured):** the standard model needs about 0.44 M multiply-adds per block; at 0.5–1 per cycle on the 480 MHz Cortex-M7 that is 140–275 % of the block, so it does not fit. A nano-sized model is about ten times smaller and should fit. To be measured on the dev board (versions.md, Q16).
+- **Knobs:** Input (dB, into the model) and Level (dB). If the file states its loudness, the output is levelled to −18 dB as NAM's plugin does.
+- **Model changes:** the platform loads a model and hands it over with `fx::neural_amp::use_model()` (an atomic pointer). Each Neural Amp picks it up at its next block, stays silent until the model's history is full (85 ms for the standard model), then fades in over 10 ms.
+- **One model for all Neural Amps** for now; the lab remembers the last one. Per-preset models are an open question (Q21).
+- In a plugin the Neural Amp passes the sound through: plugins cannot load a model yet.
+
 ## 6. Running effects on the PC
 **The test bench: `build/sim/lab/spidola-lab`.** Text is in Roboto and the name in Climate Crisis, the concept art's lettering (`firmware/sim/lab/fonts/`, made by `tools/lab_fonts.py`). Its colours are the concept art's screen: a dark background, the pedal's orange as accent, and the top-face beams (deep red to yellow) in the title band and the spectrum.
 - **Top:** input and volume, level meters, CPU load, presets, a live **spectrum** (output filled in the beam colours, input as a cream line; 20 Hz–20 kHz, −96…0 dBFS, 4096-point FFT), the **tuner**, and the **preset loop**.
@@ -220,7 +235,7 @@ Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss 
   - **Click** a pedal to show its settings in the panel below; **drag** it onto another pedal to move it there; click its **light** to switch it on or off; **right-click** for Switch off and Remove; **Delete** removes the selected one.
   - Up to 12 pedals. When the chain does not fit in one row it takes two rows of equal length (the upper one is longer by one if the count is odd), both centred. A cable with arrows runs from the end of the upper row back to the start of the lower one.
   - **+ Add effect** opens a menu with one submenu per category.
-- **Category colours** (`CATEGORIES` in `sim/lab/main.cpp`): Utility teal, Dynamics yellow, Overdrive red, Distortion pink, Fuzz purple, Octave lilac, Filter green, Chorus blue, Flanger indigo, Phaser mint, Tremolo rose, Delay orange, Reverb cream. COMP, DRV, LOOP and DLY keep the concept's colours.
+- **Category colours** (`CATEGORIES` in `sim/lab/main.cpp`): Utility teal, Dynamics yellow, Overdrive red, Distortion pink, Fuzz purple, Octave lilac, Filter green, Chorus blue, Flanger indigo, Phaser mint, Tremolo rose, Delay orange, Reverb cream, Amp brown. COMP, DRV, LOOP and DLY keep the concept's colours.
 - **It starts where you left off.** The chain is saved every second while it changes, and when the lab closes, to `~/.config/spidola/autosave.txt`. The very first start uses a demo chain (Screamer Drive → Analog Delay → Plate Reverb). A chain given on the command line replaces it:
   ```
   spidola-lab screamer drive=70 analog_delay delay=300 bypass=1 plate
@@ -231,6 +246,8 @@ Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss 
 - **Audio** on Linux goes through PipeWire's JACK support, which Fedora installs by default. The lab connects its output to the first two outputs and its input to the first input of an audio interface. Pick another input in the **Input** menu; on a Scarlett Solo the instrument jack is the second input.
 - **Only audio interfaces (owner, `ONLY_INTERFACES` in `sim/lab/audio.h`):** the computer's own sound chip, webcams and Bluetooth headsets are hidden, because a laptop chip can stall PipeWire at the lab's 64-frame cycles (README "Issues found"). On Linux a card counts as built in when udev puts it on another bus than USB (`/run/udev/data/+sound:card*`); the lab only starts its audio when an interface with both an input and an output is plugged in. On Windows and macOS miniaudio gives no bus, so devices are hidden by name (Realtek, Intel, MacBook, webcam, Bluetooth, …) and an input must have an output on the same hardware.
 - **Without a guitar:** drop a 48 kHz WAV file on the window. It loops as the input.
+- **Neural Amp models:** drop a `.nam` file on the window; every Neural Amp plays it, and the lab loads it again at the next start (`amp_model.txt` in the settings folder). The selected Neural Amp shows the model's name.
+- **Send to pedal** (beside Clear): saves the chain on the pedal under the name in the preset box ("Lab" if empty) and plays it, over USB ([usb-protocol.md](usb-protocol.md)). Tested against a simulated pedal (the real control code on a pseudo-terminal); the pedal's USB side comes with the dev board.
 - **Screenshots:** `spidola-lab --screenshot out.bmp --file guitar.wav <chain>` renders the window without audio; the file runs through the chain once, so the spectrum shows it.
 - **Latency:** PipeWire's default cycle is 1024 frames (21 ms); buffered about three times, that is ≈ 64 ms. While it runs, the lab asks PipeWire for 64-frame cycles (`PIPEWIRE_QUANTUM=64/48000`), and PipeWire goes back to normal when the lab closes. The top of the window shows the cycle actually in use. Start the lab with `PIPEWIRE_QUANTUM=128/48000` in front of the command for a different size.
 - **Same delay as the pedal:** when the cycle is a multiple of 32 frames (PipeWire's always are), the lab adds no delay of its own. The latency shown is the interface's and PipeWire's.
@@ -265,5 +282,5 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 In roadmap order:
 - the QSPI flash driver under the preset file system;
 - the UI simulator (LVGL);
-- the dev-board build, the first `platform/<board>/`;
-- a neural amp block (RTNeural).
+- the dev-board build, the first `platform/<board>/`, with the USB serial port for the control protocol;
+- the Neural Amp on the pedal: CPU measured on the dev board, models from flash.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter, preset storage.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol.
 #include "core/chain_switch.h"
+#include "core/control.h"
 #include "core/engine.h"
 #include "core/looper.h"
 #include "core/preset_store.h"
@@ -411,6 +412,25 @@ void test_presets() {
     }
 }
 
+/// The control protocol on a preset store: every command, a preset text with newlines in it, bytes arriving one at
+/// a time, and errors.
+void test_control() {
+    RamFlash flash;
+    LfsPresets store(flash.config());
+    store.mount();
+    std::string played;
+    Control ctl(store, [](void* user, const std::string& text) { *static_cast<std::string*>(user) = text; return std::string(); }, &played);
+    const std::string text = "volume=0 tempo=120\nscreamer drive=50\nplate mix=25\n";
+    const std::string in = "hello\r\nsave " + std::to_string(text.size()) + " My Tone\n" + text + "list\nget My Tone\nload My Tone\n" +
+                           "get none\nsave 5 ../x\nab\ncdfrobnicate\ndelete My Tone\nlist\n";
+    std::string out;
+    for (char c : in) ctl.feed(&c, 1, out); // byte by byte, as a USB serial port may deliver them
+    const std::string want = "spidola 1\nok\nok\nMy Tone\nok\ntext " + std::to_string(text.size()) + "\n" + text +
+                             "ok\nok\nerror no such preset\nerror bad name\nerror unknown command\nok\nok\n";
+    CHECK(out == want, "control replies differ:\n%s", out.c_str());
+    CHECK(played == text, "load must play the saved text");
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -428,6 +448,7 @@ int main() {
     test_switch();
     test_limiter();
     test_presets();
+    test_control();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

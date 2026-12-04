@@ -8,9 +8,12 @@
 #include "core/registry.h"
 #include "core/tuner.h"
 #include "platform/host/host.h"
+#include "effects/neural_amp/neural_amp.h"
 #include "sim/chain_args.h"
+#include "sim/nam_file.h"
 #include "sim/preset_folder.h"
 #include "sim/lab/audio.h"
+#include "sim/lab/pedal_link.h"
 #include "sim/wav.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -71,6 +74,7 @@ constexpr const char* HOME_VAR = "HOME";
 #endif                     // presets in the loop: keys 1–9
 constexpr const char* QUANTUM = "64/48000"; // frames/Hz asked of PipeWire while the lab runs: 1.3 ms cycles
 constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the window suggests a shorter one
+constexpr const char* PEDAL_DEFAULT_NAME = "Lab"; // preset name on the pedal when the name box is empty
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
 constexpr const char* DEMO = "screamer analog_delay plate"; // chain on the very first start, before any autosave
 constexpr double BLOCK_US = 1e6 * double(BLOCK) / double(SAMPLE_RATE); // µs of real time per block
@@ -93,7 +97,7 @@ constexpr Category CATEGORIES[] = {
     {"Utility", 0x4fc1c6}, {"Dynamics", 0xffc81f}, {"Overdrive", 0xe8281e}, {"Distortion", 0xff4d8d},
     {"Fuzz", 0xa646ff},    {"Octave", 0xd68cff},   {"Filter", 0x8bd43a},    {"Chorus", 0x3fa9ff},
     {"Flanger", 0x6a6cff}, {"Phaser", 0x2ed39a},   {"Tremolo", 0xffa3c4},   {"Delay", 0xff7b0f},
-    {"Reverb", 0xfff1d2}};
+    {"Reverb", 0xfff1d2}, {"Amp", 0xc0874f}};
 
 /// A 0xRRGGBB colour with alpha as ImGui's packed colour.
 constexpr ImU32 rgb(std::uint32_t c, float a = 1.0f) {
@@ -882,6 +886,22 @@ int main(int argc, char** argv) {
     };
     /// Loads a saved preset into the spare chain and crossfades to it, so playing never stops; the old preset's
     /// delay and reverb tails ring on. Remembers it as one of the last two.
+    // The Neural Amp's model: a .nam file dropped on the window, remembered across starts.
+    const std::filesystem::path model_file = config_dir() / "amp_model.txt";
+    std::vector<std::unique_ptr<sim::NamFile>> models; // every model of this session: the audio thread may still read an older one
+    std::string model_path;
+    /// Loads a model and hands it to every Neural Amp.
+    auto load_model = [&](const std::string& path) {
+        auto m = std::make_unique<sim::NamFile>();
+        const std::string err = sim::read_nam(utf8(path), *m);
+        if (!err.empty()) return say("Model " + utf8(path).filename().string() + ": " + err);
+        fx::neural_amp::use_model(&m->model);
+        models.push_back(std::move(m));
+        model_path = path;
+        write_file(model_file, path);
+        say("Neural Amp model: " + models.back()->name);
+    };
+    if (const std::string p = read_file(model_file); !p.empty() && screenshot.empty()) load_model(p);
     auto load_preset = [&](std::string name) { // a copy: Space passes loaded_before, which this changes
         std::string text;
         presets.read(name, text);
@@ -954,6 +974,7 @@ int main(int argc, char** argv) {
             presets.read(n, text);
             r << "[" << n << "]\n" << text;
         }
+        r << "\n--- Neural Amp ---\nmodel: " << (model_path.empty() ? "-" : tidy(model_path)) << "\n";
         r << "\n--- Tuner ---\nA4 = " << tuner_view.a4 << " Hz, last note " << (tuner_view.midi >= 0 ? note_name(tuner_view.midi) : "-") << " at " << tuner_view.hz << " Hz\n"
           << "\n--- Looper ---\n" << LOOPER_STATES[lp.state()] << ", length " << lp.length_s() << " s, at " << lp.position_s() << " s, level "
           << lab.looper->level().get() << " dB, " << (LOOPER_AFTER_CHAIN ? "after" : "before") << " the chain\n"
@@ -978,7 +999,9 @@ int main(int argc, char** argv) {
         while (SDL_PollEvent(&ev)) {
             ImGui_ImplSDL3_ProcessEvent(&ev);
             if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) done = 1;
-            if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr) {
+            if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && utf8(ev.drop.data).extension() == ".nam") {
+                load_model(ev.drop.data);
+            } else if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr) {
                 sim::Audio a;
                 message = sim::read_wav(ev.drop.data, a);
                 if (message.empty() && a.rate != int(SAMPLE_RATE))
@@ -1104,6 +1127,13 @@ int main(int argc, char** argv) {
             cards.clear();
             sel = -1;
         }
+        ImGui::SameLine();
+        if (ImGui::Button("Send to pedal")) { // saves the chain on the pedal under the name in the box and plays it
+            const std::string name = clean_name(*preset ? preset : PEDAL_DEFAULT_NAME), port = lab::find_pedal();
+            const std::string err = port.empty() ? "no pedal found: connect it over USB" : lab::send_preset(port, name, sim::chain_words(lab.sw->live()));
+            say(err.empty() ? "Sent \"" + name + "\" to the pedal on " + port : "Send to pedal: " + err);
+        }
+        ImGui::SetItemTooltip("Saves this chain on the pedal under the preset name and plays it");
         ImGui::EndChild();
         ImGui::PopStyleColor();
 
@@ -1357,6 +1387,10 @@ int main(int argc, char** argv) {
             ImGui::SameLine();
             const bool removing = ImGui::Button("Remove");
             ImGui::Unindent(16.0f * s);
+            if (std::strcmp(info.id, fx::neural_amp::Effect::INFO.id) == 0) {
+                if (models.empty()) ImGui::TextColored(vec(BAD), "No model: drop a .nam file (Neural Amp Modeler, WaveNet) on the window");
+                else ImGui::TextColored(vec(INK2), "Model: %s  ·  drop another .nam file to change it", models.back()->name.c_str());
+            }
             ImGui::Separator();
             const float avail = ImGui::GetContentRegionAvail().x;
             const int ncol = std::clamp(int(avail / (PARAM_COL_W * s)), 1, 3);
@@ -1435,7 +1469,7 @@ int main(int argc, char** argv) {
 
         // Footer: messages and hints, the version, and the bug report.
         if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(vec(ACCENT), "%s", message.c_str());
-        else ImGui::TextColored(vec(DIM), "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it");
+        else ImGui::TextColored(vec(DIM), "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it, or a .nam model for the Neural Amp");
         {
             const float bug_w = ImGui::CalcTextSize("Report a bug").x + 2.0f * ImGui::GetStyle().FramePadding.x;
             ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - bug_w - ImGui::CalcTextSize(LAB_VERSION).x - ImGui::GetStyle().ItemSpacing.x);

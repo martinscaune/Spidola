@@ -27,6 +27,7 @@ The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, 
 - **Presets:** type a name and **Save**; **Load** brings one back. Add presets to the **preset loop** (top right): keys **1–9** load them, **Space** switches between the last two. Switching never cuts the sound, and delay and reverb tails ring on.
 - **Looper** (bottom right): **L** records, plays and overdubs; **K** stops and starts. It keeps playing when you change presets, so you can play a backing part and solo over it.
 - **Tuner** (top): always on. **A4 440 Hz** changes the reference pitch.
+- **Neural Amp** (Add effect → Amp): plays a Neural Amp Modeler capture of a real amp. Drop a `.nam` file on the window (free captures are shared on sites such as ToneHunt). The lab keeps the last one.
 - **Volume Leveler** (Add effect → Utility) at the end of the chain makes every preset equally loud.
 
 ## Report a bug

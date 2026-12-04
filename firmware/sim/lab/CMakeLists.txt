@@ -47,7 +47,7 @@ else()
         "MA_NO_DECODING;MA_NO_ENCODING;MA_NO_GENERATION;MA_NO_RESOURCE_MANAGER;MA_NO_NODE_GRAPH;MA_NO_ENGINE")
 endif()
 
-add_executable(spidola-lab main.cpp ${LAB_AUDIO}
+add_executable(spidola-lab main.cpp pedal_link.cpp ${LAB_AUDIO}
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
@@ -67,7 +67,7 @@ endif()
 # The fonts (made by tools/lab_fonts.py) go beside the program, where it looks for them.
 add_custom_command(TARGET spidola-lab POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts $<TARGET_FILE_DIR:spidola-lab>/fonts)
-set_source_files_properties(main.cpp jack.cpp audio_miniaudio.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+set_source_files_properties(main.cpp jack.cpp audio_miniaudio.cpp pedal_link.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
 
 # The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
 # number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or I.

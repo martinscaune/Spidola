@@ -16,6 +16,7 @@ set(SPIDOLA_EFFECTS
     opto_trem harmonic_trem
     analog_delay tape_echo
     reverb spring plate
+    neural_amp
 )
 set(SPIDOLA_EFFECTS ${SPIDOLA_EFFECTS} PARENT_SCOPE)
 

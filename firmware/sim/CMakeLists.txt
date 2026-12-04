@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PC test programs: spidola-sim (WAV through a chain) and spidola-lab (graphical test bench, live audio).
-add_library(spidola_simlib STATIC chain_args.cpp wav.cpp)
+add_library(spidola_simlib STATIC chain_args.cpp preset_folder.cpp wav.cpp)
 target_link_libraries(spidola_simlib PUBLIC spidola_effects)
 target_compile_options(spidola_simlib PRIVATE ${SPIDOLA_WARNINGS})
 

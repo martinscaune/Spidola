@@ -9,6 +9,7 @@
 #include "core/tuner.h"
 #include "platform/host/host.h"
 #include "sim/chain_args.h"
+#include "sim/preset_folder.h"
 #include "sim/lab/audio.h"
 #include "sim/wav.h"
 #include "imgui.h"
@@ -183,16 +184,6 @@ bool write_file(const std::filesystem::path& p, const std::string& text) {
     std::ofstream f(p);
     f << text;
     return bool(f);
-}
-
-/// Preset names (files in the presets folder without ".txt"), sorted.
-std::vector<std::string> preset_names() {
-    std::vector<std::string> names;
-    std::error_code ec;
-    for (const auto& f : std::filesystem::directory_iterator(config_dir() / "presets", ec))
-        if (f.path().extension() == ".txt") names.push_back(f.path().stem().string());
-    std::sort(names.begin(), names.end());
-    return names;
 }
 
 /// A name that is safe as a file name: letters, digits, space, '-' and '_' kept, the rest turned into '_'.
@@ -802,8 +793,8 @@ int main(int argc, char** argv) {
     lab.sw = std::make_unique<ChainSwitch>(*lab.engines[0], *lab.engines[1]);
     lab.loop_mem.reset(new std::int16_t[LOOP_SAMPLES]());
     lab.looper = std::make_unique<Looper>(lab.loop_mem.get(), LOOP_SAMPLES);
-    const std::filesystem::path autosave = config_dir() / "autosave.txt", loop_file = config_dir() / "loop.txt",
-                                presets = config_dir() / "presets";
+    const std::filesystem::path autosave = config_dir() / "autosave.txt", loop_file = config_dir() / "loop.txt";
+    sim::FolderPresets presets(config_dir() / "presets");
     if (first < argc) {
         const std::string err = sim::build_chain(lab.sw->live(), argc, argv, first);
         if (!err.empty()) {
@@ -892,7 +883,8 @@ int main(int argc, char** argv) {
     /// Loads a saved preset into the spare chain and crossfades to it, so playing never stops; the old preset's
     /// delay and reverb tails ring on. Remembers it as one of the last two.
     auto load_preset = [&](std::string name) { // a copy: Space passes loaded_before, which this changes
-        const std::string text = read_file(presets / (name + ".txt"));
+        std::string text;
+        presets.read(name, text);
         std::string err = text.empty() ? "the file is missing or empty" : "";
         if (!audio) lab.sw->settle();
         if (!lab.sw->spare_free()) lab.sw->cut(); // a tail from the last switch is still ringing: fade it out
@@ -957,7 +949,11 @@ int main(int argc, char** argv) {
           << "preset loop:";
         for (const std::string& n : loop) r << " [" << n << "]";
         r << "\n";
-        for (const std::string& n : preset_names()) r << "[" << n << "]\n" << read_file(presets / (n + ".txt"));
+        for (const std::string& n : presets.names()) {
+            std::string text;
+            presets.read(n, text);
+            r << "[" << n << "]\n" << text;
+        }
         r << "\n--- Tuner ---\nA4 = " << tuner_view.a4 << " Hz, last note " << (tuner_view.midi >= 0 ? note_name(tuner_view.midi) : "-") << " at " << tuner_view.hz << " Hz\n"
           << "\n--- Looper ---\n" << LOOPER_STATES[lp.state()] << ", length " << lp.length_s() << " s, at " << lp.position_s() << " s, level "
           << lab.looper->level().get() << " dB, " << (LOOPER_AFTER_CHAIN ? "after" : "before") << " the chain\n"
@@ -1090,13 +1086,13 @@ int main(int argc, char** argv) {
         if ((ImGui::Button("Save") || enter) && *preset) {
             const std::string name = clean_name(preset);
             std::snprintf(preset, sizeof preset, "%s", name.c_str());
-            say(write_file(presets / (name + ".txt"), sim::chain_words(lab.sw->live())) ? "Saved preset \"" + name + "\" in " + presets.string()
-                                                                                     : "Could not write the preset to " + presets.string());
+            say(presets.write(name, sim::chain_words(lab.sw->live())) ? "Saved preset \"" + name + "\" in " + presets.dir().string()
+                                                                   : "Could not write the preset to " + presets.dir().string());
         }
         ImGui::SameLine();
         ImGui::SetNextItemWidth(150.0f * s);
         if (ImGui::BeginCombo("##load", "Load", ImGuiComboFlags_HeightLarge)) {
-            const std::vector<std::string> names = preset_names();
+            const std::vector<std::string> names = presets.names();
             for (const std::string& name : names)
                 if (ImGui::Selectable(name.c_str(), name == loaded_now)) load_preset(name);
             if (names.empty()) ImGui::TextColored(vec(DIM), "No presets yet: type a name and press Save");
@@ -1172,7 +1168,7 @@ int main(int argc, char** argv) {
         if (loop.empty()) ImGui::TextWrapped("Save presets, then add them here. Keys 1–9 load them; Space goes back to the one before.");
         const std::string name = clean_name(preset);
         const bool can_add = !name.empty() && loop.size() < LOOP_MAX && std::find(loop.begin(), loop.end(), name) == loop.end() &&
-                             std::filesystem::exists(presets / (name + ".txt"));
+                             presets.exists(name);
         ImGui::BeginDisabled(!can_add);
         if (ImGui::Button(name.empty() ? "+ Add the current preset" : ("+ Add \"" + name + "\"").c_str())) {
             loop.push_back(name);

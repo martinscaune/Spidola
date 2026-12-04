@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter, preset storage.
 #include "core/chain_switch.h"
 #include "core/engine.h"
 #include "core/looper.h"
+#include "core/preset_store.h"
 #include "core/tuner.h"
 #include "core/registry.h"
 #include "platform/host/host.h"
@@ -10,7 +11,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <chrono>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace spidola;
@@ -302,6 +305,112 @@ void test_limiter() {
     CHECK(err == 0.0f, "below the ceiling the limiter must not change the signal");
 }
 
+/// A NOR flash in RAM with the W25Q128JV's geometry: erase sets a 4 KB block to 0xFF, programming can only clear
+/// bits. After `progs_left` programs the power is cut: every later access fails, as on a pedal that was unplugged.
+struct RamFlash {
+    static constexpr lfs_size_t PAGE = 256, BLOCK_BYTES = 4096, BLOCKS = 4096; // 16 MB
+    std::vector<std::uint8_t> data = std::vector<std::uint8_t>(std::size_t(BLOCK_BYTES) * BLOCKS, 0xFF);
+    long progs_left = -1; // < 0: no cut
+    std::size_t progs = 0, erases = 0;
+
+    /// The device functions for littlefs.
+    lfs_config config() {
+        lfs_config c{};
+        c.context = this;
+        c.read = [](const lfs_config* c, lfs_block_t b, lfs_off_t off, void* dst, lfs_size_t n) {
+            auto& f = *static_cast<RamFlash*>(c->context);
+            if (f.progs_left == 0) return int(LFS_ERR_IO);
+            std::memcpy(dst, &f.data[std::size_t(b) * BLOCK_BYTES + off], n);
+            return 0;
+        };
+        c.prog = [](const lfs_config* c, lfs_block_t b, lfs_off_t off, const void* src, lfs_size_t n) {
+            auto& f = *static_cast<RamFlash*>(c->context);
+            if (f.progs_left == 0) return int(LFS_ERR_IO);
+            if (f.progs_left > 0) --f.progs_left;
+            ++f.progs;
+            const auto* in = static_cast<const std::uint8_t*>(src);
+            for (lfs_size_t i = 0; i < n; ++i) f.data[std::size_t(b) * BLOCK_BYTES + off + i] &= in[i];
+            return 0;
+        };
+        c.erase = [](const lfs_config* c, lfs_block_t b) {
+            auto& f = *static_cast<RamFlash*>(c->context);
+            if (f.progs_left == 0) return int(LFS_ERR_IO);
+            ++f.erases;
+            std::memset(&f.data[std::size_t(b) * BLOCK_BYTES], 0xFF, BLOCK_BYTES);
+            return 0;
+        };
+        c.sync = [](const lfs_config*) { return 0; };
+        c.read_size = 1;
+        c.prog_size = PAGE;
+        c.block_size = BLOCK_BYTES;
+        c.block_count = BLOCKS;
+        return c;
+    }
+};
+
+/// Presets in littlefs: save, read, replace, list, delete, keep across a remount, and survive a power cut at every
+/// point of a save with either the old or the new text.
+void test_presets() {
+    RamFlash flash;
+    const std::string a = "volume=0 tempo=120\ngate threshold=-65.9 release=150 range=40\nplate decay=60 mix=25\n";
+    const std::string b = a + "golden_drive gain=75 tone=61 volume=-14.3\n" + std::string(600, '#'); // longer than one page
+    {
+        LfsPresets store(flash.config());
+        CHECK(store.mount(), "a blank flash must format and mount");
+        CHECK(store.write("Mayer", a) && store.write("Fuzz", b) && store.write("clean", ""), "saving presets failed");
+        CHECK(!store.write("../x", a) && !store.write("", a) && !store.write(std::string(PRESET_NAME_MAX + 1, 'x'), a), "bad names must be refused");
+        std::string t;
+        CHECK(store.read("Mayer", t) && t == a, "read back differs");
+        CHECK(store.read("Fuzz", t) && t == b, "a multi-page preset reads back differently");
+        CHECK(store.read("clean", t) && t.empty(), "an empty preset must read back empty");
+        CHECK(!store.read("none", t), "a missing preset must not read");
+        const std::vector<std::string> names = store.names();
+        CHECK(names == std::vector<std::string>({"Fuzz", "Mayer", "clean"}), "names must be listed sorted, got %zu", names.size());
+        CHECK(store.write("Mayer", b) && store.read("Mayer", t) && t == b, "replacing a preset failed");
+        CHECK(store.remove("clean") && !store.remove("clean") && store.names().size() == 2, "deleting a preset failed");
+    }
+    {
+        LfsPresets again(flash.config());
+        std::string t;
+        CHECK(again.mount() && again.read("Fuzz", t) && t == b, "presets must survive an unmount and a mount");
+        const auto t0 = std::chrono::steady_clock::now();
+        const std::size_t erases0 = flash.erases;
+        for (int i = 0; i < 100; ++i) again.write("p" + std::to_string(i), a);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::printf("presets: 100 saves of %zu B: %zu KB of flash, %zu block erases, %.2f ms on this PC\n", a.size(), again.used_bytes() / 1024,
+                    flash.erases - erases0, ms);
+    }
+    // Power cut at every program step of one save of a 3 KB preset (12 pages): it is then the old or the new text.
+    const std::string c = std::string(3000, 'c') + a;
+    RamFlash count = flash;
+    {
+        LfsPresets s(count.config());
+        s.mount();
+        const std::size_t p0 = count.progs;
+        s.write("Mayer", c);
+        const long steps = long(count.progs - p0);
+        int olds = 0, news = 0;
+        for (long cut = 0; cut <= steps; ++cut) {
+            RamFlash f = flash;
+            {
+                LfsPresets s1(f.config());
+                s1.mount();
+                f.progs_left = cut;
+                s1.write("Mayer", c);
+            }
+            f.progs_left = -1;
+            LfsPresets s2(f.config());
+            std::string t;
+            const bool ok = s2.mount() && s2.read("Mayer", t) && (t == c || t == b);
+            CHECK(ok, "power cut after %ld of %ld programs: the preset is broken", cut, steps);
+            if (ok) (t == c ? news : olds)++;
+            CHECK(s2.read("p7", t) && t == a, "power cut after %ld programs: another preset changed", cut);
+        }
+        std::printf("presets: power cut at each of %ld program steps of a save: %d times the old text, %d times the new, never broken\n", steps,
+                    olds, news);
+    }
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -318,6 +427,7 @@ int main() {
     test_automation(*e);
     test_switch();
     test_limiter();
+    test_presets();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

@@ -28,6 +28,7 @@ How the code is organised, how to add an effect, and how to run effects on the P
 | Looper | 60 s, 16-bit: 5.5 MB of SDRAM (with both chains' slots, 53.5 MB of 64 MB) | `core/config.h` |
 | Preset switch | two chains (the playing one and a spare); each with its own 24 MB of slot memory on the pedal | `core/chain_switch.h` |
 | Output ceiling | −1 dBFS, safety limiter after the looper | `core/config.h` |
+| Presets | text files in littlefs on the 16 MB QSPI flash (pedal) or in a folder (PC) | `core/preset_store.h` |
 
 ## 3. The effect API
 An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in `firmware/effects/<name>/<name>.h`. The reference is `effects/gain/gain.h`.
@@ -81,6 +82,15 @@ Smoothing takes 20 ms, so knob moves never cause zipper noise.
 
 ### The output limiter
 `Limiter` in `core/dsp.h`, the last stage after the looper: it turns down at once when a peak passes −1 dBFS and recovers over 50 ms; a soft knee catches the first sample. Below the ceiling it changes nothing (bit for bit, tested); a signal 12 dB too hot stays under 0 dBFS. 0.07 µs per block.
+
+### Presets
+`core/preset_store.h`. One interface, `PresetStore` (read, write, remove, names), with two homes:
+- **On the pedal:** `LfsPresets`, files in a [littlefs](https://github.com/littlefs-project/littlefs) file system over the whole 16 MB QSPI flash (W25Q128JV: 4 KB erase blocks, 256 B pages), presets in `/presets/<name>.txt`. Cab IRs and fonts can later be files in the same file system. It uses no heap (1 KB of buffers); the platform gives only read, program and erase.
+  - **Power cuts:** littlefs replaces a file in one step when it is closed. Tested in `core_test` on a simulated flash: a 3 KB save was cut at each of its 14 program steps; every time the old preset was intact, and no other preset changed.
+  - **Wear:** littlefs spreads writes over the chip (`CYCLES` = 500 erases before it moves busy data). 100 saves of an 83-byte preset took 29 block erases; at 100 000 erases per block that is far beyond a lifetime of saves.
+  - A blank flash is formatted on the first mount.
+- **On the PC:** `sim::FolderPresets`, one `.txt` per preset in the lab's `presets` folder; a save writes a temporary file and renames it, so a crash never leaves half a preset.
+- **Format:** the same text on both, the lab's preset words (first line `volume=… tempo=…`, then one line per block), so presets copy between the lab and the pedal unchanged. Names: 1–63 characters, no `/`, `\` or leading `.`.
 
 ### The looper
 `core/looper.h`. It is **not a block of the chain**, and presets do not contain it, so switching presets (say from a clean rhythm sound to a distorted lead) changes only the live sound. The recorded loop keeps the tone it was played with and keeps playing through the switch.
@@ -253,7 +263,7 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 
 ## 7. Still to come
 In roadmap order:
-- presets on the pedal (flash storage);
+- the QSPI flash driver under the preset file system;
 - the UI simulator (LVGL);
 - the dev-board build, the first `platform/<board>/`;
 - a neural amp block (RTNeural).

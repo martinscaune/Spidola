@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ███████████████▌░░░░░░░░░░░░░░┃░░░░░░░░░░┃  52 % of v1 (58/112 tasks)
-Software     █████████████████▌░░░░░░░░░░░░┃░░░░░░░░░░┃  59 % of v1 (24/41 tasks)
+Overall      ███████████████▋░░░░░░░░░░░░░░┃░░░░░░░░░░┃  52 % of v1 (59/113 tasks)
+Software     █████████████████▉░░░░░░░░░░░░┃░░░░░░░░░░┃  60 % of v1 (25/42 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (6/15 tasks)
@@ -156,7 +156,8 @@ Open source  ████████████░░░░░░░░░░�
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)
 - [x] `fw` Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
 - [ ] `fw` Neural amp block (C8): a small GRU model through RTNeural; CPU measured on the dev board
-- [ ] `fw` Preset storage in flash
+- [x] `fw` Preset storage: one interface, littlefs for the pedal's flash (tested on the PC, power cuts included), a folder for the lab
+- [ ] `fw` Preset storage on the dev board: the QSPI flash driver under littlefs
 - [ ] `fw` Control protocol over USB, plus the computer editor (U4)
 - [ ] `fw` Firmware update over USB from the browser (P2)
 - [ ] `open` Tutorial: "write your first effect" (P4)

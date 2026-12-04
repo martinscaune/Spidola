@@ -22,10 +22,12 @@ How the code is organised, how to add an effect, and how to run effects on the P
 | Sample rate | 48 kHz on every target | `core/config.h` |
 | Block size | 32 samples (0.67 ms) | `core/config.h` |
 | Format | mono, 32-bit float, processed in place | `core/effect.h` |
-| Blocks per chain | 12 (owner, 2026-12-03): 12 × 2 MB = 24 MB of the 32 MB SDRAM, and 12 × 4 KB of internal RAM for the effect objects | `core/config.h` |
+| Blocks per chain | 12 (owner, 2026-12-03): 12 × 2 MB = 24 MB of the 64 MB SDRAM (twice: playing and spare chain), and 12 × 4 KB of internal RAM for the effect objects | `core/config.h` |
 | Effect object size | ≤ 4 KB; long buffers come from the slot's arena | `core/config.h` |
 | Slot memory | 2 MB of SDRAM per slot (≈ 10.9 s of mono audio) | `core/config.h` |
-| Looper | 60 s, 16-bit: 5.5 MB of SDRAM (with the slots, 29.5 MB of 32 MB) | `core/config.h` |
+| Looper | 60 s, 16-bit: 5.5 MB of SDRAM (with both chains' slots, 53.5 MB of 64 MB) | `core/config.h` |
+| Preset switch | two chains (the playing one and a spare); each with its own 24 MB of slot memory on the pedal | `core/chain_switch.h` |
+| Output ceiling | −1 dBFS, safety limiter after the looper | `core/config.h` |
 
 ## 3. The effect API
 An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in `firmware/effects/<name>/<name>.h`. The reference is `effects/gain/gain.h`.
@@ -59,7 +61,26 @@ Smoothing takes 20 ms, so knob moves never cause zipper noise.
 - **Bypass:** each slot fades in and out over 5 ms. A fully bypassed slot costs no CPU and passes the signal bit for bit.
 - **FX loop:** a block like any other (`fx_loop`). It copies the signal to SEND and continues with RETURN; one per chain. Without hardware (simulator, plugin) it passes the signal through.
 - **Master volume:** −60 to +6 dB, smoothed; the bottom of the range mutes.
-- **Loading blocks:** `set_slot()` and `clear_slot()` run while audio is stopped. Presets with a gap-free switch while playing are the next step (roadmap, Phase 4).
+- **Loading blocks:** `set_slot()` and `clear_slot()` run while audio is stopped (editing the chain); presets load into a spare chain while playing (below).
+- **Tempo:** each chain has a tempo (40–300 BPM, 120 by default), stored in its preset (owner), and a beat clock.
+
+### Tempo sync and LFOs
+`core/automation.h`. Any knob can be driven by more than a hand:
+- **SYNC** (knobs in ms or Hz): the knob is a note value, 1/1 to 1/32, dotted (`d`, ×1.5) or triplet (`t`, ×2/3), at the chain's tempo. A delay of 1/8d at 96 BPM is 469 ms; a tremolo of 1/8t at 96 BPM is 4.8 Hz. Out-of-range values are held at the knob's limit.
+- **LFO** (every knob): sine, triangle, ramp or square between two values, at 0.05–20 Hz or one cycle per note value. Synced LFOs follow the beat clock, so they stay in time with each other. Log knobs (frequencies) sweep on a log scale.
+- The engine sets the knobs' targets once per block before the blocks read them, so automated knobs are smoothed like hand-turned ones. Each setting is its own atomic, the mode written last (`apply()`).
+- In presets: `delay=1/8d`, `pedal=lfo:sine:1/4:20:80`, `speed=lfo:triangle:2Hz:3:8`, plus `tempo=96` at the start.
+- Tested in `core_test`: 1/8 at 120 BPM is 250 ms and follows a tempo change; a 10 Hz LFO and a 1/4-note LFO at 120 BPM make 10 and 2 cycles per second over their exact range.
+
+### The preset switch
+`core/chain_switch.h`. The next preset loads into a spare chain while the current one plays; then they crossfade over 8 ms (C3 asks for no gap over 10 ms; there is none).
+- **Spillover (C4, `SPILLOVER`, on):** the old chain's input fades out but its output rings on, so delay and reverb tails continue. It stops when the tail has been below −90 dBFS for 2 s (longer than any echo spacing in the library) or after 10 s. Switching again cuts a ringing tail with a 5 ms fade.
+- **Cost:** while a tail rings both chains run: a five-block chain took 4.0 µs per block alone and 7.1 µs (1.1 %) during a switch on the development PC. No added latency.
+- **On the pedal:** the spare chain has its own 24 MB of slot memory; that is why v1 has a 64 MB SDRAM (owner, 2026-12-04).
+- Tested in `core_test`: switching between identical chains changes no sample (error < 10⁻⁵); a delay's echo rings on after switching to an empty chain; a cut frees the spare within 5 ms.
+
+### The output limiter
+`Limiter` in `core/dsp.h`, the last stage after the looper: it turns down at once when a peak passes −1 dBFS and recovers over 50 ms; a soft knee catches the first sample. Below the ceiling it changes nothing (bit for bit, tested); a signal 12 dB too hot stays under 0 dBFS. 0.07 µs per block.
 
 ### The looper
 `core/looper.h`. It is **not a block of the chain**, and presets do not contain it, so switching presets (say from a clean rhythm sound to a distorted lead) changes only the live sound. The recorded loop keeps the tone it was played with and keeps playing through the switch.
@@ -197,12 +218,18 @@ Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss 
 - **Presets:** type a name and press **Save**; **Load** lists the saved ones; **Clear** empties the chain. Presets are text files in `~/.config/spidola/presets/`, one line per block, in the same words as the command line, so they can be edited by hand or passed to `spidola-sim`.
 - **Looper** (bottom right): one button that records, plays and overdubs, plus Stop, Clear and the loop level; keys **L** (the button) and **K** (stop/start). It runs after the chain and outside the presets, so you can record a clean backing part, load a lead preset and solo over it (§4, The looper).
 - **Preset loop** (top right, like a set list): up to 9 saved presets. **+ Add** puts the current preset in; right-click an entry to move or remove it. Keys **1–9** load an entry; **Space** switches back and forth between the last two presets loaded. Kept in `~/.config/spidola/loop.txt`.
-- **Audio** goes through PipeWire's JACK support, which Fedora installs by default. The lab connects its output to the first two physical outputs and its input to the first physical input. Pick another input in the **Input** menu; on a Scarlett Solo the instrument jack is the second input.
+- **Audio** on Linux goes through PipeWire's JACK support, which Fedora installs by default. The lab connects its output to the first two physical outputs and its input to the first physical input. Pick another input in the **Input** menu; on a Scarlett Solo the instrument jack is the second input.
 - **Without a guitar:** drop a 48 kHz WAV file on the window. It loops as the input.
 - **Screenshots:** `spidola-lab --screenshot out.bmp --file guitar.wav <chain>` renders the window without audio; the file runs through the chain once, so the spectrum shows it.
 - **Latency:** PipeWire's default cycle is 1024 frames (21 ms); buffered about three times, that is ≈ 64 ms. While it runs, the lab asks PipeWire for 64-frame cycles (`PIPEWIRE_QUANTUM=64/48000`), and PipeWire goes back to normal when the lab closes. The top of the window shows the cycle actually in use. Start the lab with `PIPEWIRE_QUANTUM=128/48000` in front of the command for a different size.
 - **Same delay as the pedal:** when the cycle is a multiple of 32 frames (PipeWire's always are), the lab adds no delay of its own. The latency shown is the interface's and PipeWire's.
 - **Sliders:** the box beside each slider takes a typed value (press Enter); right-click resets a slider.
+- **SYNC and LFO** beside each knob's name (§4, Tempo sync and LFOs). A time or rate knob set by hand shows its nearest note value ("≈ 1/8d at 96 BPM"); an automated one shows its live value in the pedal's colour.
+- **Tempo** at the top right of the chain: drag, double-click to type, **Tap**, or key **T** (the average of the last five taps; a gap over 2 s starts again).
+- **Preset switching** goes through the spare chain (§4, The preset switch): loading a preset never stops the sound.
+- **Report a bug** (bottom right, beside the version): the user describes the problem; the lab saves one text file to `Documents/Spidola reports/` with the version and commit, the system and audio setup, the chain as preset words, every preset and the preset loop, the tuner, the looper and the last 30 messages. The home folder's name becomes `~`.
+- **Version:** `SL-<platform><major>.<features>.<fixes>` (owner), e.g. `SL-L1.0.0`; platform L Linux, W Windows, M macOS. Set in `sim/lab/CMakeLists.txt` (`LAB_VERSION`): a fix release adds 1 to the last number, a feature release to the middle one.
+- **Other systems:** on Windows (WASAPI, exclusive mode first) and macOS (Core Audio) the audio goes through miniaudio (`sim/lab/audio_miniaudio.cpp`); every input jack of every device is listed, and the output goes to the same interface when its name matches. Settings live in `%APPDATA%\Spidola` and `~/Library/Application Support/Spidola`. GitHub Actions builds and tests all three systems on every push and packages the lab with [lab-quickstart.md](lab-quickstart.md), the guide for testers.
 
 **Offline, sample-exact:**
 ```
@@ -225,7 +252,7 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 
 ## 7. Still to come
 In roadmap order:
-- presets on the pedal and the gap-free preset switch;
+- presets on the pedal (flash storage);
 - the UI simulator (LVGL);
 - the dev-board build, the first `platform/<board>/`;
 - a neural amp block (RTNeural).

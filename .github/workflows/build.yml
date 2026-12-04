@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds and tests the host code on Linux, Windows and macOS on every push, and packages Spidola Lab for each system.
+# The packages are under each run's "Artifacts"; a release attaches them by hand (owner).
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages SDL needs to build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libdrm-dev libgbm-dev
+      - run: cmake -S firmware -B build -G Ninja -DSPIDOLA_FETCH_SDL=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - name: Package the lab
+        run: |
+          mkdir -p dist/spidola-lab
+          cp -r build/sim/lab/spidola-lab build/sim/lab/fonts dist/spidola-lab/
+          cp docs/lab-quickstart.md dist/spidola-lab/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spidola-lab-linux
+          path: dist
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+      - run: cmake -S firmware -B build -G Ninja -DSPIDOLA_FETCH_SDL=ON -DSPIDOLA_PLUGIN=OFF
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - name: Package the lab
+        run: |
+          mkdir -p dist/spidola-lab
+          cp -r build/sim/lab/spidola-lab.exe build/sim/lab/fonts dist/spidola-lab/
+          cp docs/lab-quickstart.md dist/spidola-lab/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spidola-lab-windows
+          path: dist
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - run: cmake -S firmware -B build -G Ninja -DSPIDOLA_FETCH_SDL=ON -DSPIDOLA_PLUGIN=OFF "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - name: Package the lab
+        run: |
+          mkdir -p dist/spidola-lab
+          cp -r build/sim/lab/spidola-lab build/sim/lab/fonts dist/spidola-lab/
+          cp docs/lab-quickstart.md dist/spidola-lab/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spidola-lab-macos
+          path: dist

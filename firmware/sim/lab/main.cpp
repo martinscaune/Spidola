@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Spidola Lab: a graphical test bench that runs the pedal's effect chain live through the audio interface.
 #define IMGUI_DEFINE_MATH_OPERATORS
+#include "core/chain_switch.h"
 #include "core/dsp.h"
 #include "core/engine.h"
 #include "core/looper.h"
@@ -8,12 +9,13 @@
 #include "core/tuner.h"
 #include "platform/host/host.h"
 #include "sim/chain_args.h"
-#include "sim/lab/jack.h"
+#include "sim/lab/audio.h"
 #include "sim/wav.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h> // on Windows, starts the lab as a window program
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -23,6 +25,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -55,7 +58,16 @@ constexpr float TUNER_IN_CENTS = 2.0f;                  // cents: within this th
 constexpr double TUNER_HOLD_S = 0.6;                    // s: the last note stays this long after the string fades
 constexpr float TUNER_SMOOTH = 0.35f;                   // per frame: needle smoothing, ≈ 50 ms at 60 fps
 constexpr float TUNER_NOTE_PX = 66.0f;                  // px: the note name, in the title lettering
-constexpr std::size_t LOOP_MAX = 9;                     // presets in the loop: keys 1–9
+constexpr double TAP_RESET_S = 2.0;                     // s: a longer gap between taps starts a new tempo
+constexpr std::size_t TAP_COUNT = 5;                    // taps averaged: four beats
+constexpr std::size_t LOOP_MAX = 9;
+constexpr const char* REPORT_DIR = "Spidola reports"; // in the user's Documents folder
+constexpr std::size_t REPORT_HISTORY = 30;            // footer messages kept for a bug report
+#ifdef _WIN32
+constexpr const char* HOME_VAR = "USERPROFILE"; // the home folder, hidden in bug reports
+#else
+constexpr const char* HOME_VAR = "HOME";
+#endif                     // presets in the loop: keys 1–9
 constexpr const char* QUANTUM = "64/48000"; // frames/Hz asked of PipeWire while the lab runs: 1.3 ms cycles
 constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the window suggests a shorter one
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
@@ -98,8 +110,10 @@ std::uint32_t colour_of(const EffectInfo& info) {
 
 /// State shared by the audio thread and the window.
 struct Lab {
-    std::unique_ptr<std::byte[]> mem;
-    std::unique_ptr<Engine> engine;
+    std::unique_ptr<std::byte[]> mem[2];
+    std::unique_ptr<Engine> engines[2];  // the playing chain and the spare the next preset loads into
+    std::unique_ptr<ChainSwitch> sw;     // crossfades between them, with spillover
+    Limiter limiter;                     // the output's safety limiter, after the looper
     std::atomic<unsigned> pause_gen{0}, ack_gen{0}; // odd pause_gen: the window is editing, audio is silent
     sim::Audio file;                                // looped input when use_file is set
     std::size_t file_pos = 0;
@@ -130,15 +144,28 @@ struct TunerView {
 /// One pedal as the window shows it; the engine is rebuilt from these on every structural change.
 struct Card {
     const Entry* entry;
-    float values[MAX_PARAMS];
+    float values[MAX_PARAMS]; // the knobs as set by hand
     bool bypass;
+    AutoSettings autos[MAX_PARAMS] = {}; // tempo sync or LFO per knob
 };
 
-/// Where the lab keeps its files: $XDG_CONFIG_HOME/spidola, or ~/.config/spidola.
+/// A path from UTF-8 text (what SDL gives), so names with letters such as ā work on Windows too.
+std::filesystem::path utf8(const std::string& s) { return std::filesystem::u8path(s); }
+
+/// Where the lab keeps its files: %APPDATA%\Spidola on Windows, ~/Library/Application Support/Spidola on macOS,
+/// $XDG_CONFIG_HOME/spidola or ~/.config/spidola on Linux.
 std::filesystem::path config_dir() {
+    const char* home = std::getenv(HOME_VAR);
+    const std::filesystem::path h = home != nullptr && *home ? std::filesystem::path(home) : std::filesystem::path(".");
+#if defined(_WIN32)
+    const char* appdata = std::getenv("APPDATA");
+    return (appdata != nullptr && *appdata ? std::filesystem::path(appdata) : h) / "Spidola";
+#elif defined(__APPLE__)
+    return h / "Library" / "Application Support" / "Spidola";
+#else
     const char* xdg = std::getenv("XDG_CONFIG_HOME");
-    const char* home = std::getenv("HOME");
-    return (xdg != nullptr && *xdg ? std::filesystem::path(xdg) : std::filesystem::path(home != nullptr ? home : ".") / ".config") / "spidola";
+    return (xdg != nullptr && *xdg ? std::filesystem::path(xdg) : h / ".config") / "spidola";
+#endif
 }
 
 /// The whole file as text; empty if it cannot be read.
@@ -188,7 +215,7 @@ inline void raise(std::atomic<float>& peak, float v) {
     if (v > peak.load(std::memory_order_relaxed)) peak.store(v, std::memory_order_relaxed);
 }
 
-/// The audio callback: input → chain and looper in BLOCK pieces → output, plus meters and the spectrum rings. No heap, locks or I/O.
+/// The audio callback: input → chain and looper in BLOCK pieces → limiter → output, plus meters and the spectrum rings. No heap, locks or I/O.
 void process(const float* in, float* out, std::uint32_t frames, void* user) {
     Lab& lab = *static_cast<Lab*>(user);
     host::flush_denormals();
@@ -198,8 +225,9 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
     auto run = [&](float* blk_in, float* blk_out) { // one block through the looper and the chain, in their order
         if (!LOOPER_AFTER_CHAIN) lab.looper->process(blk_in);
         if (paused) std::fill(blk_out, blk_out + BLOCK, 0.0f);
-        else lab.engine->process(blk_in, blk_out, nullptr, nullptr);
+        else lab.sw->process(blk_in, blk_out, nullptr, nullptr);
         if (LOOPER_AFTER_CHAIN) lab.looper->process(blk_out);
+        lab.limiter.process(blk_out);
     };
     const std::uint32_t pos = lab.scope_pos.load(std::memory_order_relaxed);
     float pin = 0.0f, pout = 0.0f;
@@ -267,7 +295,10 @@ std::vector<Card> read_chain(Engine& e) {
         Effect* fx = e.effect(s);
         if (fx == nullptr) continue;
         Card c{find_effect(fx->info().id), {}, e.bypassed(s)};
-        for (std::size_t p = 0; p < fx->info().num_params; ++p) c.values[p] = fx->param(p).get();
+        for (std::size_t p = 0; p < fx->info().num_params; ++p) {
+            c.values[p] = fx->param(p).get();
+            c.autos[p] = settings(e.automation(s, p));
+        }
         cards.push_back(c);
     }
     return cards;
@@ -276,7 +307,7 @@ std::vector<Card> read_chain(Engine& e) {
 /// Rebuilds the engine's slots from the cards.
 void write_chain(Lab& lab, bool audio_running, const std::vector<Card>& cards) {
     edited(lab, audio_running, [&] {
-        Engine& e = *lab.engine;
+        Engine& e = lab.sw->live();
         for (std::size_t s = 0; s < MAX_SLOTS; ++s) {
             e.clear_slot(s);
             e.set_bypass(s, false);
@@ -284,7 +315,10 @@ void write_chain(Lab& lab, bool audio_running, const std::vector<Card>& cards) {
         for (std::size_t s = 0; s < cards.size(); ++s) {
             e.set_bypass(s, cards[s].bypass);
             e.set_slot(s, *cards[s].entry);
-            for (std::size_t p = 0; p < cards[s].entry->info->num_params; ++p) e.effect(s)->param(p).set(cards[s].values[p]);
+            for (std::size_t p = 0; p < cards[s].entry->info->num_params; ++p) {
+                e.effect(s)->param(p).set(cards[s].values[p]);
+                apply(e.automation(s, p), cards[s].autos[p]);
+            }
         }
         e.snap();
     });
@@ -413,6 +447,110 @@ bool param_row(const ParamSpec& s, float& v, float width, float scale) {
     return changed;
 }
 
+/// A value with its unit, as the sliders show it, e.g. "320 ms".
+std::string shown(const ParamSpec& sp, float v) {
+    char b[48];
+    std::snprintf(b, sizeof b, format(sp).c_str(), double(v));
+    return b;
+}
+
+/// A small switch beside a knob's name, lit in `colour` when on; true when clicked.
+bool chip(const char* label, bool on, std::uint32_t colour) {
+    ImGui::PushStyleColor(ImGuiCol_Button, on ? vec(colour) : vec(0x23252b));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? vec(colour, 0.85f) : vec(0x2f3138));
+    ImGui::PushStyleColor(ImGuiCol_Text, on ? vec(ON_ACCENT) : vec(DIM));
+    const bool clicked = ImGui::SmallButton(label);
+    ImGui::PopStyleColor(3);
+    return clicked;
+}
+
+/// One knob of the selected pedal: its name with SYNC (time and rate knobs) and LFO switches, then a slider set by
+/// hand, a note value at the tempo, or the LFO's shape, rate and range. Writes the card and the engine.
+void knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, float s, std::uint32_t colour) {
+    const ParamSpec& sp = c.entry->info->params[p];
+    AutoSettings a = c.autos[p];
+    const float bpm = e.tempo().get(), now = e.effect(slot)->param(p).get();
+    const bool can_sync = syncable(sp);
+    auto at = [&](float u) { return sp.log ? sp.min * std::pow(sp.max / sp.min, u) : sp.min + (sp.max - sp.min) * u; };
+
+    // The name, what the knob is doing, and the switches on the right.
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(vec(INK2), "%s", sp.name);
+    ImGui::SameLine();
+    if (a.mode == Automation::OFF && can_sync) ImGui::TextColored(vec(DIM), "≈ %s at %.0f BPM", DIVISIONS[nearest_division(sp, c.values[p], bpm)].name, double(bpm));
+    else if (a.mode != Automation::OFF) ImGui::TextColored(vec(colour), "%s", shown(sp, now).c_str());
+    const float chips = ImGui::CalcTextSize(can_sync ? "SYNCLFO" : "LFO").x + (can_sync ? 4.0f : 2.0f) * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SameLine(width - chips);
+    bool changed = false;
+    if (can_sync) {
+        if (chip("SYNC", a.mode == Automation::SYNC, colour)) {
+            a.mode = a.mode == Automation::SYNC ? Automation::OFF : Automation::SYNC;
+            a.division = std::uint8_t(nearest_division(sp, c.values[p], bpm));
+            changed = true;
+        }
+        ImGui::SetItemTooltip("Follow the tempo: the knob picks a note value (1/4, dotted 1/8, ...)");
+        ImGui::SameLine();
+    }
+    if (chip("LFO", a.mode == Automation::LFO, colour)) {
+        if (a.mode != Automation::LFO && a.lo == a.hi) a.lo = at(0.2f), a.hi = at(0.8f);
+        a.mode = a.mode == Automation::LFO ? Automation::OFF : Automation::LFO;
+        changed = true;
+    }
+    ImGui::SetItemTooltip("Move this knob by itself: a wave between two values, in Hz or in time with the tempo");
+
+    // The body.
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    if (a.mode == Automation::OFF) {
+        if (param_row(sp, c.values[p], width, s)) e.effect(slot)->param(p).set(c.values[p]);
+    } else if (a.mode == Automation::SYNC) {
+        const float want = synced_value(sp, a.division, bpm);
+        const bool outside = want < sp.min || want > sp.max;
+        ImGui::SetNextItemWidth(outside ? width - BOX_W * s - gap : width);
+        if (ImGui::BeginCombo("##div", DIVISIONS[a.division].name)) {
+            for (std::size_t d = 0; d < NUM_DIVISIONS; ++d)
+                if (ImGui::Selectable((std::string(DIVISIONS[d].name) + "   " + shown(sp, synced_value(sp, d, bpm))).c_str(), d == a.division))
+                    a.division = std::uint8_t(d), changed = true;
+            ImGui::EndCombo();
+        }
+        if (outside) {
+            ImGui::SameLine(0.0f, gap);
+            ImGui::TextColored(vec(BAD), "limited");
+            ImGui::SetItemTooltip("%s at %.0f BPM is %s, outside this knob's range", DIVISIONS[a.division].name, double(bpm), shown(sp, want).c_str());
+        }
+    } else {
+        ImGui::SetNextItemWidth(100.0f * s);
+        if (ImGui::BeginCombo("##shape", SHAPE_NAMES[a.shape])) {
+            for (std::uint8_t k = 0; k < NUM_SHAPES; ++k)
+                if (ImGui::Selectable(SHAPE_NAMES[k], k == a.shape)) a.shape = k, changed = true;
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine(0.0f, gap);
+        if (chip(a.lfo_sync ? "BPM" : "Hz", true, colour)) a.lfo_sync = !a.lfo_sync, changed = true;
+        ImGui::SetItemTooltip("Rate in Hz (cycles per second), or one cycle per note value at the tempo");
+        ImGui::SameLine(0.0f, gap);
+        ImGui::SetNextItemWidth(width - 100.0f * s - ImGui::CalcTextSize("BPM").x - 2.0f * ImGui::GetStyle().FramePadding.x - 2.0f * gap);
+        if (a.lfo_sync) {
+            if (ImGui::BeginCombo("##rate", DIVISIONS[a.division].name)) {
+                for (std::size_t d = 0; d < NUM_DIVISIONS; ++d)
+                    if (ImGui::Selectable((std::string(DIVISIONS[d].name) + " per cycle").c_str(), d == a.division)) a.division = std::uint8_t(d), changed = true;
+                ImGui::EndCombo();
+            }
+        } else {
+            char fmt[48];
+            std::snprintf(fmt, sizeof fmt, "%%.2f Hz · %.0f ms", 1000.0 / double(a.hz));
+            changed |= ImGui::SliderFloat("##hz", &a.hz, LFO_RATE.min, LFO_RATE.max, fmt, ImGuiSliderFlags_Logarithmic);
+        }
+        ImGui::SetNextItemWidth(width);
+        const std::string f = format(sp);
+        changed |= ImGui::DragFloatRange2("##range", &a.lo, &a.hi, (sp.max - sp.min) / 400.0f, sp.min, sp.max, ("from " + f).c_str(), ("to " + f).c_str(),
+                                          ImGuiSliderFlags_AlwaysClamp | (sp.log ? ImGuiSliderFlags_Logarithmic : 0));
+    }
+    if (!changed) return;
+    c.autos[p] = a;
+    apply(e.automation(slot, p), a);
+    if (a.mode == Automation::OFF) e.effect(slot)->param(p).set(c.values[p]); // back to the hand-set value
+}
+
 /// A horizontal level meter from METER_FLOOR_DB to 0 dBFS: green, orange above −12 dB, red above −1 dB.
 void meter(const char* label, float peak, float width) {
     const float db = 20.0f * std::log10(std::max(peak, 1e-6f));
@@ -449,6 +587,7 @@ void style(float scale) {
     c[ImGuiCol_WindowBg] = vec(BG);
     c[ImGuiCol_ChildBg] = vec(PANEL);
     c[ImGuiCol_PopupBg] = vec(TILE);
+    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = vec(0x23252b);
     c[ImGuiCol_Border] = vec(EDGE);
     c[ImGuiCol_FrameBg] = vec(TRACK);
     c[ImGuiCol_FrameBgHovered] = vec(0x2f3138);
@@ -656,31 +795,34 @@ int main(int argc, char** argv) {
     Lab lab;
     for (std::size_t i = 0; i < SCOPE_N; ++i) lab.scope_in[i] = lab.scope_out[i] = 0.0f;
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
-    lab.mem.reset(new std::byte[bytes]);
-    lab.engine = std::make_unique<Engine>(lab.mem.get(), bytes);
+    for (int k = 0; k < 2; ++k) {
+        lab.mem[k].reset(new std::byte[bytes]);
+        lab.engines[k] = std::make_unique<Engine>(lab.mem[k].get(), bytes);
+    }
+    lab.sw = std::make_unique<ChainSwitch>(*lab.engines[0], *lab.engines[1]);
     lab.loop_mem.reset(new std::int16_t[LOOP_SAMPLES]());
     lab.looper = std::make_unique<Looper>(lab.loop_mem.get(), LOOP_SAMPLES);
     const std::filesystem::path autosave = config_dir() / "autosave.txt", loop_file = config_dir() / "loop.txt",
                                 presets = config_dir() / "presets";
     if (first < argc) {
-        const std::string err = sim::build_chain(*lab.engine, argc, argv, first);
+        const std::string err = sim::build_chain(lab.sw->live(), argc, argv, first);
         if (!err.empty()) {
             std::fprintf(stderr, "%s\n", err.c_str());
             return 2;
         }
     } else {
         const std::string saved = read_file(autosave);
-        message = saved.empty() ? "" : sim::load_words(*lab.engine, saved);
+        message = saved.empty() ? "" : sim::load_words(lab.sw->live(), saved);
         if (!message.empty()) message = "Could not load the last session (" + message + "); started with the demo chain";
         else if (!saved.empty()) message = "Restored the last session";
-        if (saved.empty() || message.rfind("Could", 0) == 0) sim::load_words(*lab.engine, DEMO);
+        if (saved.empty() || message.rfind("Could", 0) == 0) sim::load_words(lab.sw->live(), DEMO);
     }
     if (!file_arg.empty()) {
         message = sim::read_wav(file_arg, lab.file);
         if (message.empty() && lab.file.rate != int(SAMPLE_RATE)) message = file_arg + " is not 48 kHz";
         lab.use_file = message.empty();
     }
-    std::vector<Card> cards = read_chain(*lab.engine);
+    std::vector<Card> cards = read_chain(lab.sw->live());
     int sel = cards.empty() ? -1 : 0; // the selected pedal, whose parameters are shown
 
     std::vector<std::string> loop; // the preset loop: key k loads loop[k - 1]
@@ -690,6 +832,10 @@ int main(int argc, char** argv) {
             if (!line.empty()) loop.push_back(line);
     }
     std::string loaded_now, loaded_before; // the last two presets loaded: Space switches between them
+    std::vector<double> taps;              // s: the last tap-tempo times
+    std::vector<std::pair<double, std::string>> history; // the footer's recent messages, for bug reports
+    char report_words[8192] = "";          // the bug report being typed
+    std::filesystem::path report_saved;    // where the last bug report went
     const std::filesystem::path tuner_file = config_dir() / "tuner.txt"; // the tuner's reference pitch in Hz
     TunerView tuner_view;
     if (const float a4 = std::strtof(read_file(tuner_file).c_str(), nullptr); a4 >= TUNER_A4_MIN && a4 <= TUNER_A4_MAX) tuner_view.a4 = a4;
@@ -714,17 +860,19 @@ int main(int argc, char** argv) {
     style(scale);
     const char* base = SDL_GetBasePath(); // the program's folder, where the build puts fonts/
     const std::string dir = base != nullptr ? base : "";
-    if (std::filesystem::exists(dir + UI_FONT)) io.Fonts->AddFontFromFileTTF((dir + UI_FONT).c_str());
-    ImFont* lettering = std::filesystem::exists(dir + TITLE_FONT) ? io.Fonts->AddFontFromFileTTF((dir + TITLE_FONT).c_str()) : nullptr;
+    if (std::filesystem::exists(utf8(dir + UI_FONT))) io.Fonts->AddFontFromFileTTF((dir + UI_FONT).c_str());
+    ImFont* lettering = std::filesystem::exists(utf8(dir + TITLE_FONT)) ? io.Fonts->AddFontFromFileTTF((dir + TITLE_FONT).c_str()) : nullptr;
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
+#ifdef __linux__
     setenv("PIPEWIRE_QUANTUM", QUANTUM, 0); // PipeWire's default 1024-frame cycle adds ~64 ms; kept if already set
-    lab::Jack jack(screenshot.empty() ? "spidola-lab" : nullptr, process, &lab);
-    const bool audio = jack.ok();
-    if (audio) std::printf("audio: JACK at %u Hz, %u frames per cycle, input %s\n", jack.sample_rate(), jack.buffer_size(),
-                           jack.input().empty() ? "none" : jack.input().c_str());
-    else std::printf("no audio: %s\n", jack.error().c_str());
+#endif
+    lab::Audio sound(screenshot.empty() ? "spidola-lab" : nullptr, process, &lab);
+    const bool audio = sound.ok();
+    if (audio) std::printf("audio: %s at %u Hz, %u frames per cycle, input %s\n", sound.backend().c_str(), sound.sample_rate(), sound.buffer_size(),
+                           sound.input().empty() ? "none" : sound.input().c_str());
+    else std::printf("no audio: %s\n", sound.error().c_str());
     if (!audio && lab.use_file) { // e.g. a screenshot: run the file through the chain once so the spectrum shows it
         std::vector<float> out(SCOPE_N);
         process(nullptr, out.data(), std::uint32_t(SCOPE_N), &lab);
@@ -741,17 +889,86 @@ int main(int argc, char** argv) {
         message = m;
         message_until = ImGui::GetTime() + 6.0;
     };
-    /// Loads a saved preset into the chain and remembers it as one of the last two.
+    /// Loads a saved preset into the spare chain and crossfades to it, so playing never stops; the old preset's
+    /// delay and reverb tails ring on. Remembers it as one of the last two.
     auto load_preset = [&](std::string name) { // a copy: Space passes loaded_before, which this changes
         const std::string text = read_file(presets / (name + ".txt"));
         std::string err = text.empty() ? "the file is missing or empty" : "";
-        if (err.empty()) edited(lab, audio, [&] { err = sim::load_words(*lab.engine, text); });
-        cards = read_chain(*lab.engine);
+        if (!audio) lab.sw->settle();
+        if (!lab.sw->spare_free()) lab.sw->cut(); // a tail from the last switch is still ringing: fade it out
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+        while (!lab.sw->spare_free() && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if (err.empty() && !lab.sw->spare_free()) err = "the audio did not answer; try again";
+        if (err.empty()) err = sim::load_words(lab.sw->spare(), text);
+        if (err.empty()) {
+            lab.sw->swap();
+            if (!audio) lab.sw->settle();
+        }
+        cards = read_chain(lab.sw->live());
         sel = cards.empty() ? -1 : std::clamp(sel, 0, int(cards.size()) - 1);
         if (!err.empty()) return say("Preset \"" + name + "\": " + err);
         std::snprintf(preset, sizeof preset, "%s", name.c_str());
         if (name != loaded_now) loaded_before = loaded_now, loaded_now = name;
         say("Loaded \"" + name + "\"");
+    };
+    /// One tap of tap tempo: the average of the last TAP_COUNT taps sets the live preset's tempo.
+    auto tap = [&] {
+        const double t = ImGui::GetTime();
+        if (!taps.empty() && t - taps.back() > TAP_RESET_S) taps.clear();
+        taps.push_back(t);
+        if (taps.size() > TAP_COUNT) taps.erase(taps.begin());
+        if (taps.size() >= 2) lab.sw->live().tempo().set(float(60.0 * double(taps.size() - 1) / (taps.back() - taps.front())));
+    };
+    /// A bug report: their words, then everything needed to see and rebuild what they had. Returns the file, or empty.
+    auto write_report = [&](const std::string& words) -> std::filesystem::path {
+        const char* home = std::getenv(HOME_VAR);
+        auto tidy = [&](std::string t) { // no user names: the home folder becomes ~
+            for (std::size_t at; home != nullptr && *home && (at = t.find(home)) != std::string::npos;) t.replace(at, std::strlen(home), "~");
+            return t;
+        };
+        const std::time_t now = std::time(nullptr);
+        char stamp[32];
+        std::strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", std::localtime(&now));
+        int ww = 0, wh = 0;
+        SDL_GetWindowSize(window, &ww, &wh);
+        const int sdl = SDL_GetVersion();
+        Engine& e = lab.sw->live();
+        const Looper& lp = *lab.looper;
+        static constexpr const char* LOOPER_STATES[] = {"empty", "recording", "playing", "overdubbing", "stopped"};
+        std::ostringstream r;
+        r << "Spidola Lab bug report\n"
+          << "version: " << LAB_VERSION << " (commit " << LAB_COMMIT << ")\n"
+          << "time: " << stamp << "\n"
+          << "system: " << SDL_GetPlatform() << ", SDL " << SDL_VERSIONNUM_MAJOR(sdl) << "." << SDL_VERSIONNUM_MINOR(sdl) << "." << SDL_VERSIONNUM_MICRO(sdl)
+          << ", video " << (SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?") << ", display scale " << scale << ", window " << ww << " x " << wh << "\n"
+          << "\n--- What happened (their words) ---\n" << words << "\n"
+          << "\n--- Audio ---\n";
+        if (audio)
+            r << "running: " << sound.sample_rate() << " Hz, " << sound.buffer_size() << " frames per cycle, round trip " << sound.latency() << " frames, input "
+              << (sound.input().empty() ? "none" : sound.input()) << ", whole blocks per cycle: " << (lab.direct ? "yes" : "no") << "\n";
+        else r << "off: " << sound.error() << "\n";
+        r << "input: " << (lab.use_file ? "file " + std::filesystem::path(file_arg).filename().string() : std::string("live")) << "\n"
+          << "CPU: " << lab.cpu_avg.load() << " % average, " << shown_cpu_max << " % peak\n"
+          << "preset switch: " << (lab.sw->spare_free() ? "idle" : "a tail is ringing") << "\n"
+          << "\n--- Chain (preset words; save as a .txt in the presets folder to load it) ---\n" << sim::chain_words(e)
+          << "selected pedal: " << (sel >= 0 ? std::to_string(sel + 1) + " " + cards[std::size_t(sel)].entry->info->name : std::string("none")) << "\n"
+          << "\n--- Presets ---\n"
+          << "loaded now: " << (loaded_now.empty() ? "-" : loaded_now) << ", before: " << (loaded_before.empty() ? "-" : loaded_before) << "\n"
+          << "preset loop:";
+        for (const std::string& n : loop) r << " [" << n << "]";
+        r << "\n";
+        for (const std::string& n : preset_names()) r << "[" << n << "]\n" << read_file(presets / (n + ".txt"));
+        r << "\n--- Tuner ---\nA4 = " << tuner_view.a4 << " Hz, last note " << (tuner_view.midi >= 0 ? note_name(tuner_view.midi) : "-") << " at " << tuner_view.hz << " Hz\n"
+          << "\n--- Looper ---\n" << LOOPER_STATES[lp.state()] << ", length " << lp.length_s() << " s, at " << lp.position_s() << " s, level "
+          << lab.looper->level().get() << " dB, " << (LOOPER_AFTER_CHAIN ? "after" : "before") << " the chain\n"
+          << "\n--- Settings ---\nconfig folder: " << tidy(config_dir().string()) << "\nPIPEWIRE_QUANTUM: "
+          << (std::getenv("PIPEWIRE_QUANTUM") ? std::getenv("PIPEWIRE_QUANTUM") : "-") << "\nblock " << BLOCK << " samples at " << SAMPLE_RATE
+          << " Hz, " << MAX_SLOTS << " blocks per chain, spillover " << (SPILLOVER ? "on" : "off") << "\n"
+          << "\n--- Recent messages ---\n";
+        for (const auto& [t, m] : history) r << "[" << int(t) << " s] " << m << "\n";
+        const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+        const std::filesystem::path file = (docs != nullptr ? utf8(docs) : config_dir()) / REPORT_DIR / (std::string(LAB_VERSION) + "_" + stamp + ".txt");
+        return write_file(file, tidy(r.str())) ? file : std::filesystem::path();
     };
     /// Writes the loop to its file.
     auto save_loop = [&] {
@@ -789,8 +1006,12 @@ int main(int argc, char** argv) {
         bool rebuild = false;
 
         // Keys, unless a text box has them: Space = the other of the last two presets, 1–9 = the preset loop,
-        // L = looper record/play/overdub, K = looper stop/start, Delete = remove the selected pedal.
-        if (!io.WantTextInput) {
+        // L = looper record/play/overdub, K = looper stop/start, T = tap tempo, Delete = remove the selected pedal.
+        if (!message.empty() && (history.empty() || history.back().second != message)) { // remember what the footer said
+            history.emplace_back(ImGui::GetTime(), message);
+            if (history.size() > REPORT_HISTORY) history.erase(history.begin());
+        }
+        if (!io.WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
             if (ImGui::IsKeyPressed(ImGuiKey_Space, false) && !loaded_before.empty()) load_preset(loaded_before);
             for (int k = 0; k < 9; ++k)
                 if ((ImGui::IsKeyPressed(ImGuiKey(ImGuiKey_1 + k), false) || ImGui::IsKeyPressed(ImGuiKey(ImGuiKey_Keypad1 + k), false)) &&
@@ -798,6 +1019,7 @@ int main(int argc, char** argv) {
                     load_preset(loop[std::size_t(k)]);
             if (ImGui::IsKeyPressed(ImGuiKey_L, false)) lab.looper->press();
             if (ImGui::IsKeyPressed(ImGuiKey_K, false)) lab.looper->stop();
+            if (ImGui::IsKeyPressed(ImGuiKey_T, false)) tap();
             if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && sel >= 0) {
                 cards.erase(cards.begin() + sel);
                 sel = std::min(sel, int(cards.size()) - 1);
@@ -817,24 +1039,24 @@ int main(int argc, char** argv) {
         ImGui::PushStyleColor(ImGuiCol_ChildBg, vec(BG));
         ImGui::BeginChild("head", {left_w, head_h}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
         title("SPĪDOLA LAB", lettering, s);
-        if (audio) {
-            const std::uint32_t rate = jack.sample_rate(), buf = jack.buffer_size();
+        if (sound.ok()) { // not `audio`: PipeWire may stop answering later
+            const std::uint32_t rate = sound.sample_rate(), buf = sound.buffer_size();
             ImGui::TextColored(rate == std::uint32_t(SAMPLE_RATE) ? vec(GOOD) : vec(BAD), "%u Hz", rate);
             ImGui::SameLine();
             ImGui::TextColored(vec(INK2), "· %u frames (%.2f ms) · round trip %.1f ms · lab adds %s", buf, 1000.0 * buf / std::max(rate, 1u),
-                               1000.0 * jack.latency() / std::max(rate, 1u), lab.direct.load() ? "nothing" : "32 samples");
+                               1000.0 * sound.latency() / std::max(rate, 1u), lab.direct.load() ? "nothing" : "32 samples");
             if (rate != std::uint32_t(SAMPLE_RATE)) ImGui::TextColored(vec(BAD), "Set 48 kHz:  pw-metadata -n settings 0 clock.force-rate 48000");
             if (buf > MAX_FRAMES) ImGui::TextColored(vec(ACCENT), "Shorter cycle:  pw-metadata -n settings 0 clock.force-quantum 64");
         } else {
-            ImGui::TextColored(vec(BAD), "No audio: %s", jack.error().c_str());
+            ImGui::TextColored(vec(BAD), "No audio: %s", sound.error().c_str());
         }
         ImGui::SetNextItemWidth(250.0f * s);
         const std::string current = lab.use_file ? "File: " + std::filesystem::path(file_arg).filename().string()
-                                                 : jack.input().empty() ? std::string("No input") : "Live: " + jack.input();
+                                                 : sound.input().empty() ? std::string("No input") : "Live: " + sound.input();
         if (ImGui::BeginCombo("##input", current.c_str())) {
-            for (const std::string& port : jack.inputs())
-                if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == jack.input())) {
-                    jack.use_input(port);
+            for (const std::string& port : sound.inputs())
+                if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == sound.input())) {
+                    sound.use_input(port);
                     edited(lab, audio, [&] { lab.use_file = false; });
                 }
             if (!lab.file.samples.empty() && ImGui::Selectable(("File: " + std::filesystem::path(file_arg).filename().string()).c_str(), lab.use_file))
@@ -843,9 +1065,9 @@ int main(int argc, char** argv) {
             ImGui::EndCombo();
         }
         ImGui::SameLine(0.0f, 18.0f * s);
-        float vol = lab.engine->volume().get();
+        float vol = lab.sw->live().volume().get();
         ImGui::PushID("volume");
-        if (param_row(Engine::VOLUME, vol, 230.0f * s, s)) lab.engine->volume().set(vol);
+        if (param_row(Engine::VOLUME, vol, 230.0f * s, s)) lab.sw->live().volume().set(vol);
         ImGui::PopID();
         ImGui::SameLine();
         ImGui::TextColored(vec(DIM), "Volume");
@@ -868,7 +1090,7 @@ int main(int argc, char** argv) {
         if ((ImGui::Button("Save") || enter) && *preset) {
             const std::string name = clean_name(preset);
             std::snprintf(preset, sizeof preset, "%s", name.c_str());
-            say(write_file(presets / (name + ".txt"), sim::chain_words(*lab.engine)) ? "Saved preset \"" + name + "\" in " + presets.string()
+            say(write_file(presets / (name + ".txt"), sim::chain_words(lab.sw->live())) ? "Saved preset \"" + name + "\" in " + presets.string()
                                                                                      : "Could not write the preset to " + presets.string());
         }
         ImGui::SameLine();
@@ -882,7 +1104,7 @@ int main(int argc, char** argv) {
         }
         ImGui::SameLine();
         if (ImGui::Button("Clear")) {
-            edited(lab, audio, [&] { sim::load_words(*lab.engine, ""); });
+            edited(lab, audio, [&] { sim::load_words(lab.sw->live(), ""); });
             cards.clear();
             sel = -1;
         }
@@ -976,7 +1198,19 @@ int main(int argc, char** argv) {
         ImGui::PopStyleColor(3);
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::TextColored(vec(DIM, 0.8f), "  Click a pedal to edit it · drag it to move it · click its light to switch it on or off · right-click for more");
+        ImGui::TextColored(vec(DIM, 0.8f), "  Click a pedal to edit it · drag it to move it · click its light · right-click for more");
+        { // the preset's tempo, typed, dragged or tapped (key T)
+            const float tap_w = ImGui::CalcTextSize("Tap").x + 2.0f * ImGui::GetStyle().FramePadding.x, bpm_w = 110.0f * s;
+            ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - tap_w - bpm_w - ImGui::CalcTextSize("TEMPO").x - 2.0f * ImGui::GetStyle().ItemSpacing.x);
+            heading("TEMPO");
+            ImGui::SameLine();
+            float bpm = lab.sw->live().tempo().get();
+            ImGui::SetNextItemWidth(bpm_w);
+            if (ImGui::DragFloat("##bpm", &bpm, 0.25f, TEMPO.min, TEMPO.max, "%.1f BPM", ImGuiSliderFlags_AlwaysClamp)) lab.sw->live().tempo().set(bpm);
+            ImGui::SetItemTooltip("Saved with the preset. Drag, double-click to type, or tap (key T)");
+            ImGui::SameLine();
+            if (ImGui::Button("Tap")) tap();
+        }
         if (ImGui::BeginPopup("add")) {
             const char* shown[REGISTRY_SIZE] = {};
             std::size_t cats = 0;
@@ -1057,7 +1291,7 @@ int main(int argc, char** argv) {
                 const ImVec2 d = io.MousePos - led;
                 if (d.x * d.x + d.y * d.y < 196.0f * s * s) { // within 14 px of the light
                     c.bypass = !c.bypass;
-                    lab.engine->set_bypass(i, c.bypass);
+                    lab.sw->live().set_bypass(i, c.bypass);
                 } else {
                     sel = int(i);
                 }
@@ -1078,7 +1312,7 @@ int main(int argc, char** argv) {
             if (ImGui::BeginPopupContextItem("menu")) {
                 if (ImGui::MenuItem(c.bypass ? "Switch on" : "Switch off")) {
                     c.bypass = !c.bypass;
-                    lab.engine->set_bypass(i, c.bypass);
+                    lab.sw->live().set_bypass(i, c.bypass);
                 }
                 if (ImGui::MenuItem("Remove")) remove = int(i);
                 ImGui::EndPopup();
@@ -1122,7 +1356,7 @@ int main(int argc, char** argv) {
             ImGui::SameLine(0.0f, 20.0f * s);
             if (toggle("on", !c.bypass, col)) {
                 c.bypass = !c.bypass;
-                lab.engine->set_bypass(std::size_t(sel), c.bypass);
+                lab.sw->live().set_bypass(std::size_t(sel), c.bypass);
             }
             ImGui::SameLine();
             const bool removing = ImGui::Button("Remove");
@@ -1135,12 +1369,9 @@ int main(int argc, char** argv) {
             ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, vec(CREAM));
             for (std::size_t p = 0; p < info.num_params; ++p) {
                 if (p % std::size_t(ncol) != 0) ImGui::SameLine(float(p % std::size_t(ncol)) * col_w + ImGui::GetStyle().WindowPadding.x);
-                const ParamSpec& sp = info.params[p];
                 ImGui::PushID(int(p));
                 ImGui::BeginGroup();
-                ImGui::AlignTextToFramePadding(); // the same height in every column
-                ImGui::TextColored(vec(INK2), "%s", sp.name);
-                if (param_row(sp, c.values[p], col_w - 24.0f * s, s)) lab.engine->effect(std::size_t(sel))->param(p).set(c.values[p]);
+                knob_row(lab.sw->live(), std::size_t(sel), p, c, col_w - 24.0f * s, s, col);
                 ImGui::EndGroup();
                 ImGui::PopID();
             }
@@ -1202,17 +1433,46 @@ int main(int argc, char** argv) {
         ImGui::EndChild();
         if (rebuild) {
             write_chain(lab, audio, cards);
-            cards = read_chain(*lab.engine);
+            cards = read_chain(lab.sw->live());
             sel = std::min(sel, int(cards.size()) - 1);
         }
 
-        // Footer: messages and hints.
+        // Footer: messages and hints, the version, and the bug report.
         if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(vec(ACCENT), "%s", message.c_str());
         else ImGui::TextColored(vec(DIM), "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it");
+        {
+            const float bug_w = ImGui::CalcTextSize("Report a bug").x + 2.0f * ImGui::GetStyle().FramePadding.x;
+            ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - bug_w - ImGui::CalcTextSize(LAB_VERSION).x - ImGui::GetStyle().ItemSpacing.x);
+            ImGui::TextColored(vec(DIM, 0.8f), LAB_VERSION);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear();
+        }
+        ImGui::SetNextWindowSize({620.0f * s, 0.0f});
+        if (ImGui::BeginPopupModal("Report a bug", nullptr, ImGuiWindowFlags_NoResize)) {
+            ImGui::TextWrapped("What happened, and what did you expect? What did you do just before? The report also saves the whole "
+                               "lab as it is now (chain, settings, presets, audio setup, version), so leave everything as it is.");
+            ImGui::InputTextMultiline("##words", report_words, sizeof report_words, {-FLT_MIN, 200.0f * s});
+            if (report_saved.empty()) {
+                if (ImGui::Button("Save report")) {
+                    report_saved = write_report(report_words);
+                    if (report_saved.empty()) say("Could not save the report");
+                    else report_words[0] = 0, say("Bug report saved: " + report_saved.filename().string());
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+            } else {
+                ImGui::TextColored(vec(GOOD), "Saved. Send this file to the developer:");
+                ImGui::TextWrapped("%s", report_saved.string().c_str());
+                if (ImGui::Button("Open the folder")) SDL_OpenURL(("file://" + report_saved.parent_path().string()).c_str());
+                ImGui::SameLine();
+                if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
         ImGui::End();
 
         if (screenshot.empty() && ImGui::GetTime() > autosave_at) { // a cheap check; writes only when something changed
-            const std::string words = sim::chain_words(*lab.engine);
+            const std::string words = sim::chain_words(lab.sw->live());
             if (words != autosaved && write_file(autosave, words)) autosaved = words;
             autosave_at = ImGui::GetTime() + AUTOSAVE_S;
         }
@@ -1230,7 +1490,7 @@ int main(int argc, char** argv) {
         SDL_RenderPresent(renderer);
     }
 
-    if (screenshot.empty()) write_file(autosave, sim::chain_words(*lab.engine));
+    if (screenshot.empty()) write_file(autosave, sim::chain_words(lab.sw->live()));
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();

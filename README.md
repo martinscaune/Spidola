@@ -46,6 +46,8 @@ Pedalboard/
   - Configuring downloads DPF, Dear ImGui and the SDL3 headers, all at pinned versions. `-DSPIDOLA_PLUGIN=OFF` and `-DSPIDOLA_LAB=OFF` leave them out.
   - The lab's fonts are in the repo; to remake them: `python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt && .venv/bin/python tools/lab_fonts.py`.
   - At run time the lab needs SDL3 and PipeWire's JACK library. Fedora installs both by default, and no development packages are needed.
+  - Windows and macOS: the lab's audio goes through miniaudio (fetched at a pinned version). Build with `-DSPIDOLA_FETCH_SDL=ON` to compile SDL3 into the program; on Windows use MSYS2 UCRT64 (GCC, CMake, Ninja). `-DSPIDOLA_LAB_MINIAUDIO=ON` uses miniaudio on Linux too.
+  - **CI:** `.github/workflows/build.yml` builds and tests Linux, Windows and macOS on every push and packages the lab for each (the run's "Artifacts"). The tester guide inside each package is [docs/lab-quickstart.md](docs/lab-quickstart.md).
   - How to add an effect and how to play through it: [docs/firmware.md](docs/firmware.md).
 - The pedal and dev-board firmware build comes with the dev board.
 - Tool versions: KiCad 10.0 (project `hardware/Spidola_V1/`); GCC 16.2 and CMake 4.3 (host build, tested on Fedora); ARM compiler (arm-none-eabi-gcc, version set with the first firmware build); Python 3.14 (`.venv/`, packages in `tools/requirements.txt`).
@@ -92,6 +94,13 @@ Pedalboard/
 | 2026-12-03 | **12 blocks per chain**, 2 MB of SDRAM each (24 MB of 32 MB). Replaces 8. | owner |
 | 2026-12-03 | **Test-bench fonts:** Roboto for text, Climate Crisis (YEAR 2015, as in the concept art) for the name. | owner |
 | 2026-12-03 | **Tuner (C6):** always on, on the dry input, outside the chain; detection runs in the main loop below audio priority, so it adds no latency. Reference A4 = 440 Hz by default, adjustable 415–466 Hz. In the test bench beside the spectrum. | owner |
+| 2026-12-04 | **Tempo per preset**, with tap tempo; time and rate knobs can sync to note values, and any knob can have an LFO (rate in Hz or note values). | owner |
+| 2026-12-04 | **Gap-free preset switch with spillover** (C3, C4): presets load into a spare chain and crossfade in 8 ms; delay and reverb tails ring on. | proposal accepted by the owner |
+| 2026-12-04 | **Output safety limiter** at −1 dBFS after the looper, so nothing clips by accident. | proposal accepted by the owner |
+| 2026-12-04 | **Bug reports in the lab:** one text file with the user's description, the whole app state and the version; no audio or screenshot. | owner |
+| 2026-12-04 | **Lab versions:** `SL-<platform><major>.<features>.<fixes>`, platform L Linux, W Windows, M macOS; fixes raise the last number, new features the middle one, the first follows the pedal. Starts at 1.0.0. | owner |
+| 2026-12-04 | **SDRAM 64 MB in v1** (IS42S16320F-7TL, same footprint as the 32 MB W9825G6KH-6I), so the pedal keeps a spare chain for the gap-free preset switch: 2 × 24 MB slots + 5.5 MB looper = 53.5 MB. Answers Q19; replaces "32 MB for v1, 64 MB for v2" (2026-11-29). +$12 per unit. | owner |
+| 2026-12-04 | **The lab runs on Windows, macOS and Linux:** miniaudio on Windows and macOS, JACK on Linux; GitHub Actions builds all three. | owner |
 | 2026-12-03 | **Level pedal:** `gain` is shown in the menus as "Level" (±24 dB) and stays the template for new effects. Replaces "`gain` stays as the hidden template" (same day). | owner |
 | 2026-12-03 | **Volume leveler:** an automatic level block for the end of the chain. Loudest peaks at 70 % of full scale (−3 dBFS), no unintended clipping (owner); loudness matched to −23 dBFS RMS so clean and driven sounds are equally loud (proposal), measured over 3 s while playing. | owner, with a proposal accepted |
 | 2026-12-03 | **Hiss reducer:** a utility effect against the hiss that compressors and drives raise: a dynamic low-pass opened by the treble of the playing plus a gentle expander (Hush-style), no added latency. A spectral (FFT) denoiser was not chosen: it would add 10–20 ms. | owner |
@@ -107,6 +116,7 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
   - The effect order is hard-coded in the audio callback. The new chain engine makes the order data instead (C1).
   - The settings are a `volatile` struct read by the callback. `volatile` does not make multi-field updates safe: the callback can see half-updated settings. The new rule is atomics or a lock-free queue.
   - If PortAudio delivers more than 256 frames, the callback processes only 256 and leaves the rest of the output buffer unwritten, which gives clicks or garbage.
+- PipeWire with Intel SOF laptop audio (`hw:sofsoundwire`, Fedora, 2026-12-04): with the lab's 64-frame cycles on the laptop's own speakers, the ALSA device falls into an endless "snd_pcm_avail after recover: Broken pipe" loop and stays there after the lab quits; new audio clients then wait forever. Only restarting PipeWire clears it. A USB interface (Focusrite) at 64 frames is fine.
 - LMR51430 datasheet (SLUSEF4A): page 1 and Figure 6-1 name the package DBV (SOT-23, 1.45 mm high), but every orderable part and the package drawing are DDC (SOT-23-THIN, 1.1 mm max). Use the DDC drawing (pages 30–32) for the footprint.
 
 ## 6. Open questions
@@ -126,7 +136,8 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
 - **Dear ImGui** (MIT): the test bench's interface, `firmware/sim/lab/`. Fetched at configure time, tag v1.92.9b; not stored in the repo.
 - **Roboto** (Google, SIL OFL 1.1) and **Climate Crisis** (The Climate Crisis Project Authors, SIL OFL 1.1): the test bench's fonts in `firmware/sim/lab/fonts/`, with their licence texts. Made from a pinned Google Fonts commit by `tools/lab_fonts.py` (Climate Crisis fixed at YEAR 2015, both cut to Latin).
 - **fontTools** (MIT): used by `tools/lab_fonts.py`.
-- **SDL3** (zlib): window and drawing for the test bench. The installed library is used; if its development package is missing, the 3.4.20 release headers are fetched at configure time. Not stored in the repo.
+- **SDL3** (zlib): window and drawing for the test bench. The installed library is used; if its development package is missing, the 3.4.20 release headers are fetched at configure time (or the whole library, built in, with `SPIDOLA_FETCH_SDL`). Not stored in the repo.
+- **miniaudio** 0.11.26 (public domain or MIT-0, our choice): the test bench's audio on Windows and macOS. Fetched at configure time; not stored in the repo.
 - Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT), RTNeural (BSD-3) and NeuralAmpModelerCore (MIT) for neural models. All are compatible with our licenses.
 
 ## 8. Changelog
@@ -224,3 +235,14 @@ Errors in the old files, datasheets and libraries. They are lessons for the new 
   - Owner request: an always-on tuner beside the spectrum (`core/tuner.h`, YIN with a full-rate refinement; firmware.md §4). It reads the dry input outside the audio callback, so the audio path is unchanged. Tested from 41 Hz to 988 Hz within 1 cent; 0.77 ms per estimate on the development PC. Reference pitch window (A4 = 440 Hz by default, 415–466 Hz), saved in `~/.config/spidola/tuner.txt`. Lab window now 1500 px wide.
   - Owner question: soft notes through a compressor bring up a lot of hiss. Measured: −70 dBFS hiss leaves Dyno Comp → Screamer Drive at −45.3 dBFS. New effect `hiss` (Hiss Reducer, Utility): treble-driven dynamic low-pass plus a 1:2 expander. With Smooth Comp → Screamer before it: hiss alone −9.6 dB, hiss above 6 kHz under a soft note −21.3 dB, the note unchanged (firmware.md §5). 0.70 µs per block on the development PC. Answered also: the Graphic EQ is in the Add menu under Filter.
   - Owner request: Level and volume-equalizer pedals, because one preset was loud and another could not be brought up with the volume. `gain` is now visible as "Level" (±24 dB). New `leveler` (Volume Leveler, Utility): RMS towards −23 dBFS over 3 s while playing, peaks capped at −3 dBFS with a soft knee. Measured: four different chains at input levels from −18 to 0 dB all end at −23.0 to −24.0 dBFS RMS, highest peak −4.0 dBFS (firmware.md §5). 0.22 µs per block on the development PC.
+- **2026-12-04**
+  - Owner request: do all the software that does not need the hardware, plus a bug-report button for testers, tempo and ms on one knob, and time-driven modulation (the wah was unusable without a foot).
+  - Tempo per preset (`tempo=` in presets), tap tempo (key T). SYNC on every knob in ms or Hz: note values 1/1 to 1/32, dotted and triplet. LFO on every knob: sine, triangle, ramp, square, 0.05–20 Hz or one cycle per note value, between two values (`core/automation.h`, firmware.md §4). Tested in `core_test`.
+  - Gap-free preset switch with spillover (`core/chain_switch.h`): no sample changes when switching between identical chains; a delay's echo rings on after a switch. CPU while a tail rings: 7.1 µs per block for a five-block chain (4.0 alone) on the development PC; no added latency. New Q19: the spare chain's memory on the pedal.
+  - Output safety limiter at −1 dBFS after the looper: 0.07 µs per block, transparent below the ceiling. The leveler's soft knee is now the shared `soft_ceiling()`.
+  - Lab: Report a bug (one text file in `Documents/Spidola reports/`), version `SL-L1.0.0` with the git commit, tempo and Tap above the chain, SYNC and LFO beside each knob.
+  - Lab on Windows and macOS: the audio layer split into `audio.h` with JACK (Linux) and miniaudio (Windows WASAPI, exclusive first; macOS Core Audio) behind it; settings folders per system; UTF-8 paths. Checked on Linux with both layers (miniaudio through PulseAudio at 48 kHz); Windows and macOS are built only by CI so far.
+  - GitHub Actions: build, test and package for Linux, Windows and macOS. Tester guide: `docs/lab-quickstart.md`.
+  - Owner decision: platform letter M for macOS (was I): versions read `SL-M1.0.0`.
+  - Owner decision: 64 MB SDRAM in v1; Q19 closed. Parts list: S4 (IS42S16320F-7TL) qty 1, S3 (W9825G6KH-6I) qty 0 as the fallback; signal-sheet total $90.68.
+  - Fixed (owner report): the lab froze after switching to the laptop's own input and then would not open. Cause: the laptop's sound chip fails at 64-frame cycles and stalls PipeWire, and the lab waited for it forever (seen in a backtrace: `jack_client_open`). Every JACK call that waits for PipeWire now has a 3 s limit; if PipeWire does not answer, the window opens anyway and shows the restart command.

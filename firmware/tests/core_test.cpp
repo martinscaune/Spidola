@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter.
+#include "core/chain_switch.h"
 #include "core/engine.h"
 #include "core/looper.h"
 #include "core/tuner.h"
@@ -197,6 +198,110 @@ void test_tuner() {
     CHECK(e.midi == 40 && std::strcmp(note_name(e.midi), "E") == 0, "82.41 Hz must be E2");
 }
 
+/// Synced knobs follow the tempo; LFOs sweep their range at their rate, free or locked to the beat; clearing a slot stops them.
+void test_automation(Engine& e) {
+    float buf[BLOCK] = {};
+    e.set_slot(0, *find_effect("analog_delay"));
+    e.tempo().set(120.0f);
+    Automation& a = e.automation(0, 0);
+    a.division = 8; // 1/8
+    a.mode = Automation::SYNC;
+    e.process(buf, buf, nullptr, nullptr);
+    CHECK(std::fabs(e.effect(0)->param(0).get() - 250.0f) < 0.01f, "1/8 at 120 BPM must be 250 ms, got %g", double(e.effect(0)->param(0).get()));
+    e.tempo().set(100.0f);
+    e.process(buf, buf, nullptr, nullptr);
+    CHECK(std::fabs(e.effect(0)->param(0).get() - 300.0f) < 0.01f, "1/8 at 100 BPM must be 300 ms");
+    CHECK(DIVISIONS[nearest_division(e.effect(0)->info().params[0], 375.0f, 120.0f)].beats == 0.75f, "375 ms at 120 BPM is a dotted 1/8");
+    CHECK(std::fabs(synced_value({"r", "Rate", "Hz", 0.1f, 20.0f, 1.0f, true}, QUARTER, 120.0f) - 2.0f) < 1e-4f, "1/4 at 120 BPM is 2 Hz");
+
+    e.set_slot(0, *find_effect("wah"));
+    CHECK(e.automation(0, 0).mode == Automation::OFF, "loading a block must clear its automation");
+    for (bool locked : {false, true}) {
+        Automation& w = e.automation(0, 0);
+        w.lo = 20.0f, w.hi = 80.0f, w.hz = 10.0f, w.division = QUARTER, w.lfo_sync = locked; // free 10 Hz, or 1/4 at 120 = 2 Hz
+        w.mode = Automation::LFO;
+        e.tempo().set(120.0f);
+        float lo = 1e9f, hi = -1e9f, last = 50.0f;
+        int rises = 0;
+        for (std::size_t b = 0; b < std::size_t(SAMPLE_RATE) / BLOCK; ++b) { // 1 s
+            e.process(buf, buf, nullptr, nullptr);
+            const float v = e.effect(0)->param(0).get();
+            lo = std::fmin(lo, v), hi = std::fmax(hi, v);
+            rises += last < 50.0f && v >= 50.0f;
+            last = v;
+        }
+        CHECK(lo < 20.5f && hi > 79.5f && lo >= 20.0f && hi <= 80.0f, "the LFO must sweep 20..80, got %g..%g", double(lo), double(hi));
+        CHECK(rises == (locked ? 2 : 10), "%s LFO: %d cycles in 1 s", locked ? "1/4 at 120 BPM" : "10 Hz", rises);
+    }
+    e.clear_slot(0);
+    e.tempo().set(TEMPO.def);
+}
+
+/// The preset switch: identical chains crossfade to exactly the input (no gap, no dip); a delay's echoes ring on
+/// after switching to an empty chain (spillover); cut() ends a tail within a few ms.
+void test_switch() {
+    const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
+    std::unique_ptr<std::byte[]> ma(new std::byte[bytes]), mb(new std::byte[bytes]);
+    auto a = std::make_unique<Engine>(ma.get(), bytes), b = std::make_unique<Engine>(mb.get(), bytes);
+    ChainSwitch sw(*a, *b);
+    a->set_slot(0, *find_effect("gain"));
+    b->set_slot(0, *find_effect("gain"));
+    float in[BLOCK], out[BLOCK], err = 0.0f;
+    std::size_t n = 0;
+    for (std::size_t blk = 0; blk < 100 + std::size_t(2.2f * SAMPLE_RATE) / BLOCK; ++blk) { // free once quiet for SPILL_QUIET_MS
+        if (blk == 100) sw.swap();
+        for (float& x : in) x = sine(n++);
+        sw.process(in, out, nullptr, nullptr);
+        for (std::size_t k = 0; k < BLOCK; ++k) err = std::fmax(err, std::fabs(out[k] - in[k]));
+    }
+    CHECK(err < 1e-5f, "switching between identical chains must not change the signal, error %g", double(err));
+    CHECK(&sw.live() == b.get() && sw.spare_free(), "after the switch the spare must be free once quiet");
+
+    sw.spare().clear_slot(0);
+    sw.spare().set_slot(0, *find_effect("analog_delay")); // the spare is `a`: load a delay, play into it, then leave it
+    sw.swap();
+    sw.live().effect(0)->param(1).set(0.0f);              // regen 0: one echo
+    sw.live().effect(0)->snap();
+    for (std::size_t blk = 0; blk < 20; ++blk) {
+        for (float& x : in) x = sine(n++);
+        sw.process(in, out, nullptr, nullptr);
+    }
+    sw.spare().clear_slot(0);                             // the next preset: an empty chain
+    sw.swap();
+    float echo = 0.0f;
+    for (std::size_t blk = 0; blk < std::size_t(0.5f * SAMPLE_RATE) / BLOCK; ++blk) {
+        for (float& x : in) x = 0.0f;
+        sw.process(in, out, nullptr, nullptr);
+        for (float y : out) echo = std::fmax(echo, std::fabs(y));
+    }
+    CHECK(echo > 0.05f, "the delay's echo must ring on after the switch, peak %g", double(echo));
+    CHECK(!sw.spare_free(), "the spare is busy while its tail rings");
+    sw.cut();
+    for (std::size_t blk = 0; blk < 10 && !sw.spare_free(); ++blk) sw.process(in, out, nullptr, nullptr);
+    CHECK(sw.spare_free(), "cut() must free the spare within %g ms", double(CUT_MS));
+}
+
+/// The output limiter keeps a signal 12 dB too hot under 0 dBFS and leaves a quiet one untouched.
+void test_limiter() {
+    Limiter lim;
+    float buf[BLOCK], peak = 0.0f, err = 0.0f;
+    std::size_t n = 0;
+    for (std::size_t blk = 0; blk < 500; ++blk) {
+        for (float& x : buf) x = 4.0f * sine(n++);
+        lim.process(buf);
+        for (float y : buf) peak = std::fmax(peak, std::fabs(y));
+    }
+    CHECK(peak < 1.0f, "limited output must stay under 0 dBFS, got %g", double(peak));
+    Limiter quiet;
+    for (std::size_t blk = 0; blk < 100; ++blk) {
+        float x[BLOCK];
+        for (std::size_t k = 0; k < BLOCK; ++k) x[k] = buf[k] = 0.5f * sine(n++);
+        quiet.process(buf);
+        for (std::size_t k = 0; k < BLOCK; ++k) err = std::fmax(err, std::fabs(buf[k] - x[k]));
+    }
+    CHECK(err == 0.0f, "below the ceiling the limiter must not change the signal");
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -210,6 +315,9 @@ int main() {
     test_registry(*e);
     test_looper();
     test_tuner();
+    test_automation(*e);
+    test_switch();
+    test_limiter();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

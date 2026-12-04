@@ -3,6 +3,7 @@
 #include "sim/wav.h"
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -23,7 +24,7 @@ void put(std::string& s, std::uint32_t v, int n) {
 
 /// Reads PCM 16/24/32 or float 32 WAV, any channel count, into mono floats.
 std::string read_wav(const std::string& path, Audio& out) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(std::filesystem::u8path(path), std::ios::binary); // UTF-8 names work on Windows too
     if (!f) return "cannot open " + path;
     const std::vector<unsigned char> d{std::istreambuf_iterator<char>(f), {}};
     if (d.size() < 12 || std::memcmp(d.data(), "RIFF", 4) != 0 || std::memcmp(&d[8], "WAVE", 4) != 0)
@@ -90,7 +91,7 @@ std::string write_wav(const std::string& path, const Audio& in) {
     put(h, std::uint32_t(in.samples.size()), 4);
     h += "data";
     put(h, data_len, 4);
-    std::ofstream f(path, std::ios::binary);
+    std::ofstream f(std::filesystem::u8path(path), std::ios::binary);
     if (!f) return "cannot write " + path;
     f.write(h.data(), std::streamsize(h.size()));
     f.write(reinterpret_cast<const char*>(in.samples.data()), std::streamsize(data_len));

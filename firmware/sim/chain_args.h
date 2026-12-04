@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Builds a chain from words, e.g. "volume=-3 screamer drive=70 analog_delay delay=300 bypass=1"; presets use the same words.
+// Builds a chain from words, e.g. "volume=-3 tempo=96 screamer drive=70 analog_delay delay=1/8d wah pedal=lfo:sine:1/4:20:80";
+// presets use the same words. A knob takes a number, a note value (synced to the tempo) or lfo:shape:rate:low:high,
+// where rate is a note value or Hz (e.g. 2Hz).
 #pragma once
 #include "core/engine.h"
 #include <string>

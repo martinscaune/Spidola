@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ██████████████▋░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  49 % of v1 (51/105 tasks)
-Software     ███████████████░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  50 % of v1 (17/34 tasks)
+Overall      ███████████████▎░░░░░░░░░░░░░░┃░░░░░░░░░░┃  51 % of v1 (58/114 tasks)
+Software     ████████████████▊░░░░░░░░░░░░░┃░░░░░░░░░░┃  56 % of v1 (24/43 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (6/15 tasks)
@@ -27,7 +27,7 @@ Open source  ████████████░░░░░░░░░░�
 ## Now: the next five actions
 1. `[owner]` TAC5242: draw its symbol and footprint in `hardware/lib/` and place it on the Audio page.
 2. `[owner]` Finish the schematic: wire all 7 pages from [parts-list.xlsx](../hardware/parts-list.xlsx) and [pinmap.csv](../hardware/Spidola_V1/pinmap.csv). Wire the display for both SPI and 8-bit parallel (Q14).
-3. `[owner]` Set every symbol's value to the exact part number (LMR51430YFDDCR, W9825G6KH-6I, AO3407A, …).
+3. `[owner]` Set every symbol's value to the exact part number (LMR51430YFDDCR, IS42S16320F-7TL, AO3407A, …).
 4. `[owner]` Footprint check and allocation, after the schematic and before layout (Phase 3).
 5. Review the schematic against the datasheets.
 6. `[owner]` Decide on a dev board for early firmware: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (same MCU, no codec).
@@ -90,7 +90,7 @@ Open source  ████████████░░░░░░░░░░�
 - [x] `hw` KiCad 10.0 project created: `hardware/Spidola_V1/` (owner, 2026-11-28)
 - [x] `hw` Project libraries `hardware/lib/` (symbols, footprints, 3D models), linked with relative paths (2026-11-29)
 - [x] `hw` KiCad stock-library check: 27 of 38 parts complete; missing footprints FC68148, TAC5242, FH28-50S, PEC11R (2026-11-29)
-- [x] `hw` SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29)
+- [x] `hw` SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29); replaced: 64 MB for v1 (owner, 2026-12-04)
 - [ ] `mech` `[owner]` Choose the enclosure (Q15: Hammond 1590XX recommended); this sets the PCB outline (with `mechanical/`). Get its drawing and STEP model from hammfg.com (the site blocks scripts)
 - [ ] `mech` `[owner]` Top-panel artwork, drawn on `mechanical/design/top-panel-template.svg`; final hole sizes and print area come with the enclosure and the front-panel drawing (Q15, Q7)
 - [ ] `mech` `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (9.1 mm above the board, Neutrik drawing)
@@ -142,7 +142,16 @@ Open source  ████████████░░░░░░░░░░�
 - [ ] `open` `[owner]` Decide on display names before going public (Q17)
 - [ ] `fw` Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
 - [x] `fw` Chain engine: ordered blocks, per-block bypass with crossfade, the FX loop block, master volume (2026-12-02)
-- [ ] `fw` Presets and the gap-free preset switch (load blocks while playing)
+- [x] `fw` Gap-free preset switch with spillover (C3, C4): a spare chain and an 8 ms crossfade; tested (2026-12-04)
+- [x] `fw` `[owner]` Decide the spare chain's memory on the pedal (Q19): 64 MB SDRAM (owner, 2026-12-04)
+- [x] `fw` Tempo per preset with tap tempo; SYNC (note values) and LFO on every knob (2026-12-04)
+- [x] `fw` Output safety limiter at −1 dBFS (2026-12-04)
+- [x] `fw` Lab: Report a bug (text file with the whole state and version), version names `SL-…` (2026-12-04)
+- [x] `fw` Lab on Windows and macOS (miniaudio) beside Linux (JACK) (2026-12-04)
+- [ ] `fw` `[owner]` Check the lab's live audio on Linux after the audio-layer change, before the band practice
+- [ ] `fw` `[owner]` Push, then check the first CI run on all three systems; fix what fails
+- [ ] `fw` `[owner]` Send the packaged lab (`SL-…1.0.0`) to friends with the quick-start guide
+- [ ] `fw` Expression pedal (U6) and MIDI preset changes (U7) in the engine and the lab
 - [ ] `fw` Python measurement tools: latency, frequency response, THD+N, noise; CPU-load logging
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI
@@ -153,7 +162,7 @@ Open source  ████████████░░░░░░░░░░�
 - [ ] `fw` Control protocol over USB, plus the computer editor (U4)
 - [ ] `fw` Firmware update over USB from the browser (P2)
 - [ ] `open` Tutorial: "write your first effect" (P4)
-- [ ] `fw` CI: GitHub Actions builds and tests every push
+- [x] `fw` CI: GitHub Actions builds and tests every push on Linux, Windows and macOS, and packages the lab (2026-12-04; first run pending)
 
 ## Phase 5: assemble, test, improve
 - [ ] `hw` `[owner]` Assemble rev A

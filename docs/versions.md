@@ -8,7 +8,7 @@
 | Block | v1 |
 |---|---|
 | Processor | STM32H743ZIT6: Arm Cortex-M7 at 480 MHz (promised for silicon revision V, [hardware.md §3.1](hardware.md#31-mcu-and-memory)), 2 MB flash, 1 MB RAM, single- and double-precision FPU, no vector (SIMD) unit |
-| External memory | 32 MB SDRAM (W9825G6KH, 16-bit bus) for delay lines, reverb and looper; 16 MB QSPI NOR flash for presets and data |
+| External memory | 64 MB SDRAM (IS42S16320F, 16-bit bus) for delay lines, reverb and looper; 16 MB QSPI NOR flash for presets and data |
 | Audio converter | TI TAC5242: 2 in, 2 out, 24-bit at 48 kHz; its low-latency filters add 0.29 ms (ADC + DAC) |
 | Analogue I/O | IN and FX RETURN (1 MΩ inputs), OUT and FX SEND; clipping at +8.2 dBu; op-amps on a 9 V rail; relay bypass when the pedal is off |
 | Display | 3.5″ IPS, 480 × 320, 800 cd/m² (ST7796S); full redraw ≈ 160 ms over SPI or ≈ 20 ms in 8-bit parallel mode (both wired) |
@@ -27,7 +27,7 @@ These are budgets. The real cost of each effect is measured on the dev board and
 | Audio share (requirements §4: ≤ 70 % load) | ≈ 7,000 cycles per sample for the whole chain |
 | Latency, analogue in → out | target < 2 ms; expected ≈ 1.6 ms (0.29 ms converter filters + 2 × 32 samples of buffering, 1.33 ms) |
 | Latency with the FX loop block | target < 4 ms (one more round trip) |
-| Delay memory | 32 MB SDRAM ≈ 2.9 min of mono 32-bit float audio; a 2 s delay line uses ≈ 0.4 MB |
+| Delay memory | 64 MB SDRAM ≈ 5.8 min of mono 32-bit float audio, enough for two loaded chains (gap-free preset switch) and the looper; a 2 s delay line uses ≈ 0.4 MB |
 
 ## 3. Neural amp models
 A neural amp model learns an amp or pedal from recordings, and the trained network then runs as the effect. That is far more arithmetic per sample than a classic effect.
@@ -70,7 +70,7 @@ The effects and the UI are platform-independent C++ (`firmware/core/`, `firmware
 | Mono in, mono out | yes | yes | owner, 2026-11-28 |
 | Stereo output | no | candidate | owner, 2026-11-28 (A6) |
 | Wireless phone control (BLE or WiFi) | no | candidate | owner, 2026-11-28 (U5) |
-| 64 MB SDRAM | no, 32 MB | yes | owner, 2026-11-29 |
+| 64 MB SDRAM | yes (was 32 MB until 2026-12-04) | yes | owner, 2026-12-04 |
 | Neural amp models | small (GRU size 8–10, NAM nano-class), Could | full-size; needs a faster processor (Q16) | owner, 2026-12-02 |
 | Effects as a VST3/CLAP plugin | yes, development tool | yes | owner, 2026-12-02 (P7) |
 | Cabinet impulse responses | Could; cost depends on IR length, to be measured | | requirement C8 |

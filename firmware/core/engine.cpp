@@ -17,6 +17,7 @@ Engine::Engine(void* mem, std::size_t bytes) noexcept {
     for (std::size_t i = 0; i < MAX_SLOTS; ++i)
         slots_[i].mem = Arena(static_cast<std::byte*>(mem) + i * per, per);
     volume_.init(VOLUME);
+    tempo_.init(TEMPO);
 }
 
 /// Destroys every loaded block.
@@ -45,6 +46,7 @@ bool Engine::set_slot(std::size_t slot, const Entry& e) noexcept {
 /// Destroys the block in the slot and frees its memory.
 void Engine::clear_slot(std::size_t slot) noexcept {
     Slot& s = slots_[slot];
+    for (Automation& a : auto_[slot]) a.off();
     if (s.fx != nullptr) s.fx->~Effect();
     s.fx = nullptr;
     s.loop = false;
@@ -61,13 +63,23 @@ void Engine::snap() noexcept {
     }
 }
 
-/// Runs every engaged block in order, crossfades bypass changes, then applies the master volume.
+/// Advances the beat clock and applies automation, runs every engaged block in order, crossfades bypass changes, then applies the master volume.
 void Engine::process(const float* in, float* out, const float* loop_ret, float* loop_send) noexcept {
     float* buf = out;
     if (in != out)
         for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = in[i];
     if (loop_send != nullptr)
         for (std::size_t i = 0; i < BLOCK; ++i) loop_send[i] = 0.0f;
+
+    const float bpm = tempo_.get();
+    beats_ += double(bpm) / 60.0 * double(BLOCK) / double(SAMPLE_RATE);
+    for (std::size_t k = 0; k < MAX_SLOTS; ++k) { // automation sets the knobs' targets, before the blocks latch them
+        Effect* fx = slots_[k].fx;
+        if (fx == nullptr) continue;
+        for (std::size_t p = 0; p < fx->info().num_params; ++p)
+            if (auto_[k][p].mode.load(std::memory_order_acquire) != Automation::OFF)
+                fx->param(p).set(automate(auto_[k][p], fx->info().params[p], beats_, bpm));
+    }
 
     for (Slot& s : slots_) {
         if (s.fx == nullptr) continue;

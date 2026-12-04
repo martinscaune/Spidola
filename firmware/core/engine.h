@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The chain engine: effect blocks in order, click-free bypass, the FX loop and the master volume.
+// The chain engine: effect blocks in order, click-free bypass, the FX loop, the master volume, tempo and automation.
 #pragma once
+#include "core/automation.h"
 #include "core/config.h"
 #include "core/effect.h"
 #include "core/param.h"
@@ -37,6 +38,10 @@ public:
     }
     /// Master volume in dB; the bottom of the range mutes (set it from any thread).
     Param& volume() noexcept { return volume_; }
+    /// The tempo in BPM, for synced knobs and LFOs (set it from any thread).
+    Param& tempo() noexcept { return tempo_; }
+    /// How knob `p` of `slot` is automated (set its fields from any thread; cleared when the slot changes).
+    Automation& automation(std::size_t slot, std::size_t p) noexcept { return auto_[slot][p]; }
     /// Jumps the volume and every block's parameters to their targets, e.g. after loading a preset.
     void snap() noexcept;
     /// Processes one block (audio thread). `in` may equal `out`. The loop buffers are this block
@@ -53,8 +58,10 @@ private:
         Arena mem;
     };
     Slot slots_[MAX_SLOTS];
-    Param volume_;
-    float gain_ = 1.0f; // master gain at the end of the last block
+    Param volume_, tempo_;
+    Automation auto_[MAX_SLOTS][MAX_PARAMS];
+    double beats_ = 0.0; // the beat clock: beats since start, for synced LFOs
+    float gain_ = 1.0f;  // master gain at the end of the last block
     float dry_[BLOCK];
 };
 

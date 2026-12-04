@@ -43,10 +43,7 @@ public:
         to = std::min(to, most); // Max boost turned down takes effect at once
         gain_ramp(buf, BLOCK, gain_, to);
         gain_ = to;
-        for (std::size_t i = 0; i < BLOCK; ++i) { // above CEILING, bend smoothly towards LIMIT: never a hard clip
-            const float v = std::fabs(buf[i]);
-            if (v > CEILING) buf[i] = std::copysign(CEILING + (LIMIT - CEILING) * std::tanh((v - CEILING) / (LIMIT - CEILING)), buf[i]);
-        }
+        for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = soft_ceiling(buf[i], CEILING, LIMIT); // never a hard clip
     }
     /// Forgets the measurements and starts at 0 dB.
     void reset() noexcept override {

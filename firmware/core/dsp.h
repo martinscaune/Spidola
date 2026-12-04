@@ -190,6 +190,28 @@ inline float hard_clip(float v, float vt) noexcept {
     return vt * x / std::sqrt(std::sqrt(1.0f + x * x * x * x));
 }
 
+/// Above `knee`, bends the signal smoothly towards `limit` without ever reaching it: a ceiling that never hard-clips.
+inline float soft_ceiling(float v, float knee, float limit) noexcept {
+    const float a = std::fabs(v);
+    return a <= knee ? v : std::copysign(knee + (limit - knee) * std::tanh((a - knee) / (limit - knee)), v);
+}
+
+/// The output's safety limiter: turns down at once when a peak passes the ceiling, recovers over
+/// OUT_RELEASE_MS, and a soft knee catches the very first sample. Nothing reaches 0 dBFS.
+struct Limiter {
+    float gain = 1.0f;
+    const float ceiling = db_to_gain(OUT_CEILING_DB), rel = time_coef(OUT_RELEASE_MS);
+    /// Limits one block in place.
+    void process(float* buf) noexcept {
+        for (std::size_t i = 0; i < BLOCK; ++i) {
+            const float a = std::fabs(buf[i]) * gain;
+            if (a > ceiling) gain *= ceiling / a;
+            buf[i] = soft_ceiling(buf[i] * gain, ceiling, 1.0f);
+            gain += rel * (1.0f - gain);
+        }
+    }
+};
+
 /// Codec full scale in volts peak (2 Vrms): the drive models work in circuit volts.
 constexpr float VOLTS_FS = 2.83f;
 

@@ -16,7 +16,7 @@ jobs:
       - name: Packages SDL needs to build
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+          sudo apt-get install -y ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libdrm-dev libgbm-dev
       - run: cmake -S firmware -B build -G Ninja -DSPIDOLA_FETCH_SDL=ON
       - run: cmake --build build

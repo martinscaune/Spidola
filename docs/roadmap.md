@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████▏░░░░░░░░░░░░░┃░░░░░░░░░░┃  54 % of v1 (64/119 tasks)
-Software     ██████████████████▏░░░░░░░░░░░┃░░░░░░░░░░┃  60 % of v1 (29/48 tasks)
+Overall      ████████████████░░░░░░░░░░░░░░┃░░░░░░░░░░┃  53 % of v1 (64/120 tasks)
+Software     █████████████████▊░░░░░░░░░░░░┃░░░░░░░░░░┃  59 % of v1 (29/49 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (7/15 tasks)
@@ -150,6 +150,7 @@ Open source  ██████████████░░░░░░░░�
 - [x] `fw` Lab on Windows and macOS (miniaudio) beside Linux (JACK) (2026-12-04)
 - [ ] `fw` `[owner]` Check the lab's live audio on Linux after the audio-layer change, before the band practice
 - [ ] `fw` `[owner]` Push, then check the first CI run on all three systems; fix what fails
+- [ ] `fw` `[owner]` Try the Windows package (lab and plugin) on the owner's Windows PC before sending it
 - [ ] `fw` `[owner]` Send the pre-alpha packages (`spidola-prealpha-<system>`: the lab, plus the plugin on Windows and Linux) to friends with the quick-start guide
 - [ ] `fw` Spidola plugin on macOS (CI builds only the lab there)
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size

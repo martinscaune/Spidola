@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████▏░░░░░░░░░░░░░┃░░░░░░░░░░┃  54 % of v1 (62/115 tasks)
-Software     ██████████████████▍░░░░░░░░░░░┃░░░░░░░░░░┃  61 % of v1 (27/44 tasks)
+Overall      ████████████████▏░░░░░░░░░░░░░┃░░░░░░░░░░┃  54 % of v1 (64/119 tasks)
+Software     ██████████████████▏░░░░░░░░░░░┃░░░░░░░░░░┃  60 % of v1 (29/48 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (7/15 tasks)
@@ -150,13 +150,17 @@ Open source  ██████████████░░░░░░░░�
 - [x] `fw` Lab on Windows and macOS (miniaudio) beside Linux (JACK) (2026-12-04)
 - [ ] `fw` `[owner]` Check the lab's live audio on Linux after the audio-layer change, before the band practice
 - [ ] `fw` `[owner]` Push, then check the first CI run on all three systems; fix what fails
-- [ ] `fw` `[owner]` Send the packaged lab (`SL-…1.0.0`) to friends with the quick-start guide
+- [ ] `fw` `[owner]` Send the pre-alpha packages (`spidola-prealpha-<system>`: the lab, plus the plugin on Windows and Linux) to friends with the quick-start guide
+- [ ] `fw` Spidola plugin on macOS (CI builds only the lab there)
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)
 - [x] `fw` Plugin build (P7): every effect as VST3/CLAP/LV2 through DPF, processing at 48 kHz in 32-sample blocks like the pedal (2026-12-02)
+- [x] `fw` One Spidola plugin (VST3, CLAP): the lab's screen, chain and presets in a DAW; the chain saved in the project (2026-12-04)
+- [ ] `fw` `[owner]` Try the Spidola plugin in Reaper (own download, project at 48 kHz): window, mouse, typing in the preset box, keys
 - [x] `fw` Neural amp block (C8) in the lab: NAM WaveNet models, own inference code, checked against an independent implementation
-- [ ] `fw` Neural Amp on the pedal: CPU on the dev board, model size that fits, models from flash
+- [x] `fw` Amp after the chain, outside the presets (Q21); NAM A2 and multi-size files
+- [ ] `fw` Amp on the pedal: CPU on the dev board, model size that fits, models from flash
 - [x] `fw` Preset storage: one interface, littlefs for the pedal's flash (tested on the PC, power cuts included), a folder for the lab
 - [ ] `fw` Preset storage on the dev board: the QSPI flash driver under littlefs
 - [x] `fw` Control protocol over USB and the lab's Send to pedal button (U4), tested against a simulated pedal

@@ -73,7 +73,7 @@ The effects and the UI are platform-independent C++ (`firmware/core/`, `firmware
 | MIDI preset changes | no | candidate, after testing the real pedal | owner, 2026-12-04 (U7) |
 | 64 MB SDRAM | yes (was 32 MB until 2026-12-04) | yes | owner, 2026-12-04 |
 | Neural amp models | small (GRU size 8–10, NAM nano-class), Could | full-size; needs a faster processor (Q16) | owner, 2026-12-02 |
-| Effects as a VST3/CLAP plugin | yes, development tool | yes | owner, 2026-12-02 (P7) |
+| Effects as a VST3/CLAP plugin: one Spidola plugin with the lab's screen | yes, development tool | yes | owner, 2026-12-02 (P7); one plugin, 2026-12-04 |
 | Cabinet impulse responses | Could; cost depends on IR length, to be measured | | requirement C8 |
 | MIDI in | Could; a pin is reserved | | requirement U7 |
 | microSD card | Could; pins are reserved | | hardware.md §3.5 |

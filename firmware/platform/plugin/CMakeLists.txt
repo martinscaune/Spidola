@@ -1,12 +1,46 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# One VST3, CLAP and LV2 plugin per registered effect, built with DPF (ISC license, fetched at configure time).
+# The Spidola plugin (VST3, CLAP): the whole chain with the lab's screen and presets. Optionally also one plugin per
+# effect. Built with DPF (ISC license, fetched at configure time).
 include(FetchContent)
 FetchContent_Declare(dpf
     GIT_REPOSITORY https://github.com/DISTRHO/DPF.git
     GIT_TAG 4238e1c7f0351bbe488d79f0899c540543ac7583 # main as of 2026-12-02
-    GIT_SUBMODULES "")
+    GIT_SUBMODULES dgl/src/pugl-upstream) # pugl: the window system layer (ISC)
 FetchContent_MakeAvailable(dpf)
 
+option(SPIDOLA_EFFECT_PLUGINS "Also build one VST3/CLAP/LV2 plugin per effect, to test an effect alone" OFF)
+
+# The window needs the OpenGL (and on Linux the X11) development files.
+find_package(OpenGL QUIET)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(X11 QUIET)
+endif()
+if(OPENGL_FOUND AND (X11_FOUND OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    FetchContent_GetProperties(imgui)
+    set(fonts ${CMAKE_CURRENT_BINARY_DIR}/fonts.cpp)
+    set(font_dir ${CMAKE_SOURCE_DIR}/sim/lab/fonts)
+    add_custom_command(OUTPUT ${fonts}
+        COMMAND ${CMAKE_COMMAND} -DDIR=${font_dir} -DOUT=${fonts} -P ${CMAKE_CURRENT_SOURCE_DIR}/embed_fonts.cmake
+        DEPENDS embed_fonts.cmake ${font_dir}/Roboto-Regular.ttf ${font_dir}/ClimateCrisis-2015.ttf)
+    dpf_add_plugin(spidola TARGETS vst3 clap UI_TYPE opengl
+        FILES_DSP spidola/spidola_plugin.cpp
+        FILES_UI spidola/spidola_ui.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl2.cpp ${fonts})
+    set_target_properties(dgl-opengl PROPERTIES CXX_EXTENSIONS ON) # DPF's window code uses GNU's typeof
+    target_include_directories(spidola PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/spidola)
+    target_link_libraries(spidola PUBLIC spidola_labui OpenGL::GL)
+    set_source_files_properties(spidola/spidola_plugin.cpp spidola/spidola_ui.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+    if(WIN32) # one file per format, without MinGW's runtime DLLs, as the lab
+        target_link_options(spidola-vst3 PRIVATE -static)
+        target_link_options(spidola-clap PRIVATE -static)
+    endif()
+else()
+    message(WARNING "The Spidola plugin is skipped: its window needs the OpenGL and X11 development files "
+                    "(Fedora: sudo dnf install mesa-libGL-devel libX11-devel). Then configure again.")
+endif()
+
+if(NOT SPIDOLA_EFFECT_PLUGINS)
+    return()
+endif()
 set(ids "")
 foreach(fx IN LISTS SPIDOLA_EFFECTS)
     string(MD5 hash "${fx}")

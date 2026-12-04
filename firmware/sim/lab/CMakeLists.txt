@@ -1,11 +1,38 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# spidola-lab: Dear ImGui (MIT) on SDL3 (zlib); audio through JACK on Linux, miniaudio on Windows and macOS.
+# The lab's screen (Dear ImGui, MIT), shared with the Spidola plugin; spidola-lab: the screen on SDL3 (zlib) with audio
+# through JACK on Linux, miniaudio on Windows and macOS.
 include(FetchContent)
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG v1.92.9b
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(imgui) # no CMakeLists in ImGui: this only downloads it
+
+# The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
+# number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or M.
+set(LAB_VERSION 1.0.0)
+if(WIN32)
+    set(LAB_PLATFORM W)
+elseif(APPLE)
+    set(LAB_PLATFORM M)
+else()
+    set(LAB_PLATFORM L)
+endif()
+execute_process(COMMAND git rev-parse --short=7 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE LAB_GIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(EXISTS ${CMAKE_SOURCE_DIR}/../.git/logs/HEAD) # configure again after each commit, so the commit in reports is right
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/../.git/logs/HEAD)
+endif()
+
+add_library(spidola_labui STATIC lab_ui.cpp pedal_link.cpp
+    ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp)
+target_include_directories(spidola_labui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_link_libraries(spidola_labui PUBLIC spidola_simlib)
+target_compile_definitions(spidola_labui PUBLIC LAB_VERSION="SL-${LAB_PLATFORM}${LAB_VERSION}" LAB_COMMIT="${LAB_GIT}")
+set_source_files_properties(lab_ui.cpp pedal_link.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+if(NOT SPIDOLA_LAB)
+    return()
+endif()
 
 option(SPIDOLA_FETCH_SDL "Build SDL3 from source and link it into the lab (for downloads that run anywhere)" OFF)
 option(SPIDOLA_LAB_MINIAUDIO "Use miniaudio for the lab's audio on Linux too (Windows and macOS always do)" OFF)
@@ -47,16 +74,14 @@ else()
         "MA_NO_DECODING;MA_NO_ENCODING;MA_NO_GENERATION;MA_NO_RESOURCE_MANAGER;MA_NO_NODE_GRAPH;MA_NO_ENGINE")
 endif()
 
-add_executable(spidola-lab main.cpp pedal_link.cpp ${LAB_AUDIO}
-    ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp
-    ${imgui_SOURCE_DIR}/imgui_widgets.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
-target_include_directories(spidola-lab PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends $<$<BOOL:${miniaudio_SOURCE_DIR}>:${miniaudio_SOURCE_DIR}>)
+add_executable(spidola-lab main.cpp ${LAB_AUDIO}
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
+target_include_directories(spidola-lab PRIVATE $<$<BOOL:${miniaudio_SOURCE_DIR}>:${miniaudio_SOURCE_DIR}>)
 find_package(Threads REQUIRED)
 if(TARGET SDL3::SDL3-static AND NOT TARGET SDL3::SDL3)
     add_library(SDL3::SDL3 ALIAS SDL3-static)
 endif()
-target_link_libraries(spidola-lab PRIVATE spidola_simlib SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
+target_link_libraries(spidola-lab PRIVATE spidola_labui SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 if(APPLE)
     target_link_libraries(spidola-lab PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
 endif()
@@ -67,21 +92,5 @@ endif()
 # The fonts (made by tools/lab_fonts.py) go beside the program, where it looks for them.
 add_custom_command(TARGET spidola-lab POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts $<TARGET_FILE_DIR:spidola-lab>/fonts)
-set_source_files_properties(main.cpp jack.cpp audio_miniaudio.cpp pedal_link.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+set_source_files_properties(main.cpp jack.cpp audio_miniaudio.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
 
-# The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
-# number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or I.
-set(LAB_VERSION 1.0.0)
-if(WIN32)
-    set(LAB_PLATFORM W)
-elseif(APPLE)
-    set(LAB_PLATFORM M)
-else()
-    set(LAB_PLATFORM L)
-endif()
-execute_process(COMMAND git rev-parse --short=7 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    OUTPUT_VARIABLE LAB_GIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(EXISTS ${CMAKE_SOURCE_DIR}/../.git/logs/HEAD) # configure again after each commit, so the commit in reports is right
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/../.git/logs/HEAD)
-endif()
-target_compile_definitions(spidola-lab PRIVATE LAB_VERSION="SL-${LAB_PLATFORM}${LAB_VERSION}" LAB_COMMIT="${LAB_GIT}")

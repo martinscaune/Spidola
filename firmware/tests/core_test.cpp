@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol, the amp.
+#include "core/amp.h"
 #include "core/chain_switch.h"
 #include "core/control.h"
 #include "core/engine.h"
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <cstring>
 #include <chrono>
+#include <random>
 #include <memory>
 #include <string>
 #include <vector>
@@ -431,6 +433,129 @@ void test_control() {
     CHECK(played == text, "load must play the saved text");
 }
 
+/// A plain WaveNet over the whole signal (no rings, no blocks), taking weights from `w` in the file's order; returns
+/// the output and sets `used` to the weights it took. The reference for the block version.
+std::vector<float> wavenet_reference(const nam::Model& m, const float* w, const std::vector<float>& in, std::size_t& used) {
+    using Rows = std::vector<std::vector<double>>;
+    const std::size_t T = in.size();
+    const float* w0 = w;
+    auto delayed = [&](const Rows& x, std::size_t c, std::size_t t, int back) { return t >= std::size_t(back) ? x[c][t - std::size_t(back)] : 0.0; };
+    Rows layer_in(1, std::vector<double>(in.begin(), in.end())), head_prev;
+    for (int i = 0; i < m.num_arrays; ++i) {
+        const nam::ArraySpec& a = m.arrays[i];
+        const std::size_t C = std::size_t(a.channels);
+        Rows x(C, std::vector<double>(T, 0.0));
+        for (std::size_t o = 0; o < C; ++o)
+            for (std::size_t r = 0; r < layer_in.size(); ++r, ++w)
+                for (std::size_t t = 0; t < T; ++t) x[o][t] += *w * layer_in[r][t];
+        Rows head = i == 0 ? Rows(C, std::vector<double>(T, 0.0)) : head_prev;
+        for (int l = 0; l < a.num_layers; ++l) {
+            const int K = a.kernels[l], d = a.dilations[l];
+            const float *cw = w, *cb = w + C * C * std::size_t(K), *mw = cb + C, *ow = mw + C, *ob = ow + C * C;
+            w = ob + C;
+            Rows z(C, std::vector<double>(T, 0.0));
+            for (std::size_t o = 0; o < C; ++o)
+                for (std::size_t t = 0; t < T; ++t) {
+                    double v = cb[o] + mw[o] * in[t];
+                    for (std::size_t c = 0; c < C; ++c)
+                        for (int k = 0; k < K; ++k) v += cw[(o * C + c) * std::size_t(K) + std::size_t(k)] * delayed(x, c, t, (K - 1 - k) * d);
+                    z[o][t] = a.activations[l] == nam::Activation::TANH ? std::tanh(v) : v > 0.0 ? v : a.slopes[l] * v;
+                }
+            for (std::size_t o = 0; o < C; ++o)
+                for (std::size_t t = 0; t < T; ++t) {
+                    head[o][t] += z[o][t];
+                    double v = ob[o];
+                    for (std::size_t c = 0; c < C; ++c) v += ow[o * C + c] * z[c][t];
+                    x[o][t] += v;
+                }
+        }
+        const std::size_t H = std::size_t(a.head_size), Kh = std::size_t(a.head_kernel);
+        const float* hb = w + H * C * Kh;
+        Rows out(H, std::vector<double>(T, 0.0));
+        for (std::size_t o = 0; o < H; ++o)
+            for (std::size_t t = 0; t < T; ++t) {
+                double v = a.head_bias ? hb[o] : 0.0;
+                for (std::size_t c = 0; c < C; ++c)
+                    for (std::size_t k = 0; k < Kh; ++k) v += w[(o * C + c) * Kh + k] * delayed(head, c, t, int(Kh - 1 - k));
+                out[o][t] = v;
+            }
+        w = hb + (a.head_bias ? H : 0);
+        head_prev = out;
+        layer_in = x;
+    }
+    const double scale = *w++;
+    used = std::size_t(w - w0);
+    std::vector<float> y(T);
+    for (std::size_t t = 0; t < T; ++t) y[t] = float(scale * head_prev[0][t]);
+    return y;
+}
+
+/// The block WaveNet against the plain one on a small random two-array model with both layouts' features (several
+/// kernel sizes, tanh and LeakyReLU, a 4-tap head with bias); then the amp stage: dry without a model, the model after
+/// its warm-up and fade-in, and back to exactly dry when switched off.
+void test_amp() {
+    nam::Model m;
+    m.num_arrays = 2;
+    nam::ArraySpec& a0 = m.arrays[0];
+    a0.channels = 4, a0.head_size = 3, a0.head_kernel = 4, a0.head_bias = true, a0.num_layers = 3;
+    const int k0[] = {3, 6, 2}, d0[] = {1, 5, 13};
+    for (int l = 0; l < 3; ++l) a0.kernels[l] = k0[l], a0.dilations[l] = d0[l], a0.activations[l] = l == 1 ? nam::Activation::TANH : nam::Activation::LEAKY_RELU, a0.slopes[l] = 0.05f;
+    nam::ArraySpec& a1 = m.arrays[1];
+    a1.input_size = 4, a1.channels = 3, a1.head_size = 1, a1.head_kernel = 2, a1.num_layers = 2;
+    for (int l = 0; l < 2; ++l) a1.kernels[l] = 3, a1.dilations[l] = 1 + 6 * l, a1.activations[l] = nam::Activation::TANH;
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<float> uni(-0.4f, 0.4f);
+    std::vector<float> weights(4096);
+    for (float& v : weights) v = uni(rng);
+    std::vector<float> in(BLOCK * 300);
+    for (std::size_t n = 0; n < in.size(); ++n) in[n] = sine(n) * 2.0f + 0.1f * uni(rng);
+    std::size_t used = 0;
+    const std::vector<float> ref = wavenet_reference(m, weights.data(), in, used);
+    weights.resize(used);
+    m.weights = weights.data();
+    m.num_weights = used;
+    CHECK(nam::check(m) == nullptr, "the test model must pass check(): %s", nam::check(m));
+    std::vector<float> mem(nam::memory_floats(m));
+    nam::WaveNet net;
+    CHECK(net.build(m, mem.data(), mem.size()), "the test model must build");
+    float err = 0.0f, peak = 0.0f;
+    for (std::size_t b = 0; b < in.size(); b += BLOCK) {
+        float y[BLOCK];
+        net.process(&in[b], y);
+        for (std::size_t i = 0; i < BLOCK; ++i) err = std::max(err, std::fabs(y[i] - ref[b + i])), peak = std::max(peak, std::fabs(ref[b + i]));
+    }
+    CHECK(peak > 0.01f && err < 1e-5f * std::max(peak, 1.0f), "block WaveNet differs from the plain one by %g (peak %g)", double(err), double(peak));
+
+    std::vector<float> amp_mem(AMP_MEM_FLOATS);
+    Amp amp(amp_mem.data(), amp_mem.size());
+    float buf[BLOCK];
+    std::size_t n = 0;
+    auto run = [&](std::size_t blocks, float& worst) { // worst difference from the model's own output
+        worst = 0.0f;
+        for (std::size_t k = 0; k < blocks; ++k, n += BLOCK) {
+            for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = in[n % in.size() + i];
+            amp.process(buf);
+            for (std::size_t i = 0; i < BLOCK; ++i) worst = std::max(worst, std::fabs(buf[i] - in[n % in.size() + i]));
+        }
+    };
+    float d = 0.0f;
+    run(10, d);
+    CHECK(d == 0.0f, "without a model the amp must pass the sound unchanged");
+    amp.use_model(&m);
+    n = 0;
+    for (std::size_t k = 0; k < 40; ++k, n += BLOCK) { // warm-up (dry) and fade-in, then exactly the model
+        std::copy(&in[n], &in[n] + BLOCK, buf);
+        amp.process(buf);
+        if (k >= 30)
+            for (std::size_t i = 0; i < BLOCK; ++i) d = std::max(d, std::fabs(buf[i] - ref[n + i]));
+    }
+    CHECK(amp.ready() && d < 1e-5f, "the amp must play the model once warm, off by %g", double(d));
+    amp.set_on(false);
+    run(30, d); // the fade-out ends within 10 ms; afterwards dry again
+    run(5, d);
+    CHECK(d == 0.0f, "switched off, the amp must pass the sound unchanged, off by %g", double(d));
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -449,6 +574,7 @@ int main() {
     test_limiter();
     test_presets();
     test_control();
+    test_amp();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

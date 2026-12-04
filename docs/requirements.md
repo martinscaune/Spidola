@@ -57,7 +57,7 @@ A digital multi-effect pedal that is also a playground:
 | P4 | Example effects with tests and a "write your first effect" tutorial | Must | The "learn on the way" part |
 | P5 | Visual or DSL authoring (plugdata/Pure Data, FAUST) | Could | Both can already generate code for STM32 boards |
 | P6 | Load new effects without reflashing (plugins) | Won't (v1) | In v1, rebuild + flash takes about a minute |
-| P7 | The effects also build as a VST3/CLAP plugin, from the same code | Should | Owner, 2026-12-02: write and test effects in a DAW before the hardware exists. Same sound; the PC's latency is set by its audio interface ([versions.md](versions.md) §4) |
+| P7 | The effects also build as a VST3/CLAP plugin, from the same code | Should | Owner, 2026-12-02: write and test effects in a DAW before the hardware exists. Owner, 2026-12-04: one Spidola plugin with the lab's screen and presets. Same sound; the PC's latency is set by its audio interface ([versions.md](versions.md) §4) |
 
 ### Controls and UI
 | ID | Feature | Priority | Notes |

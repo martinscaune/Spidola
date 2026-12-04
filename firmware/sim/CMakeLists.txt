@@ -13,6 +13,6 @@ target_link_libraries(spidola-sim PRIVATE spidola_simlib)
 target_compile_options(spidola-sim PRIVATE ${SPIDOLA_WARNINGS})
 
 option(SPIDOLA_LAB "Build the graphical test bench (downloads Dear ImGui and the SDL3 headers)" ON)
-if(SPIDOLA_LAB)
+if(SPIDOLA_LAB OR SPIDOLA_PLUGIN) # the plugin shows the lab's screen
     add_subdirectory(lab)
 endif()

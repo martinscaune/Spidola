@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The lab's screen and audio path, shared by the Spidola Lab program and the Spidola plugin.
+#pragma once
+#include "core/amp.h"
+#include "core/chain_switch.h"
+#include "core/dsp.h"
+#include "core/engine.h"
+#include "core/looper.h"
+#include "core/tuner.h"
+#include "sim/preset_folder.h"
+#include "sim/wav.h"
+#ifndef IMGUI_DEFINE_MATH_OPERATORS
+#define IMGUI_DEFINE_MATH_OPERATORS // ImVec2 arithmetic
+#endif
+#include "imgui.h"
+#include <atomic>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace spidola::lab {
+
+constexpr float WINDOW_W = 1500.0f, WINDOW_H = 860.0f; // px before display scaling
+constexpr float FONT_PX = 17.0f;                        // px: body text
+constexpr float TITLE_PX = 46.0f;                       // px: the name at the top
+constexpr float LOOPER_W = 400.0f;                      // px: the looper panel beside the settings
+constexpr float AMP_W = 360.0f;                         // px: the amp panel between the settings and the looper
+constexpr std::uint32_t AMP_COLOUR = 0xc0874f;          // the amp panel's accent: tolex brown
+constexpr bool LOOPER_AFTER_CHAIN = true; // true: the loop keeps the tone it was played with (like Kemper's "post"); false: before the chain
+constexpr std::size_t SCOPE_N = 4096;     // samples per spectrum: 85 ms, 11.7 Hz per bin
+
+// Colours of the concept art's screen (0xRRGGBB).
+constexpr std::uint32_t BG = 0x0d0e11, PANEL = 0x141519, TILE = 0x1a1b20, EDGE = 0x2c2e35, TRACK = 0x25272d,
+                        CORD = 0x3a3c44, INK = 0xf3ede2, INK2 = 0xcfc8bc, DIM = 0x9a958c, ACCENT = 0xff7b0f,
+                        ON_ACCENT = 0x140806, CREAM = 0xfff1d2, GOOD = 0x6fd46f, BAD = 0xec3a1e;
+constexpr std::uint32_t BEAM[4] = {0xa5141c, 0xec3a1e, 0xff7a14, 0xffc21f}; // the top-face beams: deep red → yellow core
+
+/// A 0xRRGGBB colour with alpha as ImGui's packed colour.
+constexpr ImU32 rgb(std::uint32_t c, float a = 1.0f) {
+    return IM_COL32((c >> 16) & 255u, (c >> 8) & 255u, c & 255u, unsigned(a * 255.0f));
+}
+/// The same as a float colour, for the style.
+inline ImVec4 vec(std::uint32_t c, float a = 1.0f) { return ImGui::ColorConvertU32ToFloat4(rgb(c, a)); }
+
+/// State shared by the audio thread and the window.
+struct Lab {
+    Lab();
+    std::unique_ptr<std::byte[]> mem[2];
+    std::unique_ptr<Engine> engines[2];  // the playing chain and the spare the next preset loads into
+    std::unique_ptr<ChainSwitch> sw;     // crossfades between them, with spillover
+    Limiter limiter;                     // the output's safety limiter, after the looper
+    std::atomic<unsigned> pause_gen{0}, ack_gen{0}; // odd pause_gen: the window is editing, audio is silent
+    std::atomic<bool> busy{false};                  // the audio thread is inside process()
+    std::atomic<unsigned> chain_gen{0};             // raised when the chain is replaced from outside the window
+    sim::Audio file;                                // looped input when use_file is set
+    std::size_t file_pos = 0;
+    bool use_file = false;
+    bool always_buffer = false;              // true: always one block of delay, so a plugin's latency stays constant
+    float fin[BLOCK] = {}, fout[BLOCK] = {}; // block buffers for cycles that are not a multiple of BLOCK
+    std::size_t fpos = 0;
+    std::atomic<bool> direct{true};          // true: cycles are whole blocks, so the lab adds no delay
+    std::atomic<float> peak_in{0.0f}, peak_out{0.0f}, cpu_avg{0.0f}, cpu_max{0.0f};
+    std::atomic<float> scope_in[SCOPE_N], scope_out[SCOPE_N]; // the last samples, for the spectrum
+    std::atomic<std::uint32_t> scope_pos{0};                   // next write index into the scope rings
+    std::unique_ptr<std::int16_t[]> loop_mem;                  // the looper's memory (SDRAM on the pedal)
+    std::unique_ptr<Looper> looper;                            // outside the chain: presets never touch it (lab only)
+    std::unique_ptr<float[]> amp_mem;                          // the amp model's history (SDRAM on the pedal)
+    std::unique_ptr<Amp> amp;                                  // after the chain, outside the presets (lab only)
+};
+
+/// The audio callback: input → chain, amp and looper in BLOCK pieces → limiter → output, plus meters and the
+/// spectrum rings. No heap, locks or I/O.
+void process(const float* in, float* out, std::uint32_t frames, void* user);
+
+/// Runs `edit` while the audio thread stays out of the chain, so blocks can be loaded and moved safely: it waits
+/// until the audio thread has seen the pause or is not running.
+template <class F> void edited(Lab& lab, F edit) {
+    const unsigned gen = lab.pause_gen.load() + 1; // odd: pause
+    lab.pause_gen.store(gen);
+    while (lab.busy.load() && lab.ack_gen.load() != gen) std::this_thread::yield();
+    edit();
+    lab.pause_gen.store(gen + 1);
+}
+
+/// Replaces the playing chain with preset words (from outside the window, e.g. a DAW project); returns an error or "".
+std::string load_chain(Lab& lab, const std::string& words);
+
+/// Where the lab keeps its files: %APPDATA%\Spidola, ~/Library/Application Support/Spidola or ~/.config/spidola.
+std::filesystem::path config_dir();
+/// The whole file as text; empty if it cannot be read.
+std::string read_file(const std::filesystem::path& p);
+/// Writes text to a file, creating its folder; true on success.
+bool write_file(const std::filesystem::path& p, const std::string& text);
+/// A path from UTF-8 text, so names with letters such as ā work on Windows too.
+inline std::filesystem::path utf8(const std::string& s) { return std::filesystem::u8path(s); }
+
+/// The window's colours and shapes at a display scale.
+void style(float scale);
+/// A small dim heading in capitals.
+void heading(const char* text);
+/// A toggle that shows ON in `colour` and OFF dimmed; true when clicked.
+bool toggle(const char* id, bool on, std::uint32_t colour);
+/// A slider plus a box to type an exact value; right-click resets. True if `v` changed.
+bool param_row(const ParamSpec& s, float& v, float width, float scale);
+
+/// What the program around the screen adds: the lab its audio, amp and looper; the plugin its DAW status.
+struct Hooks {
+    const char* title;                              // the name at the top
+    std::function<void(float s)> status;            // lines under the title: audio and input
+    float side_w = 0.0f;                            // px before scaling: the panels beside the pedal's settings
+    std::function<void(float s, float h)> side;     // draws them
+    std::function<void()> keys;                     // the program's own keys
+    std::function<std::string()> report;            // the program's part of a bug report: system, audio, amp, looper
+    std::filesystem::path report_dir;               // where bug reports go
+    std::function<void(const std::filesystem::path&)> open_folder; // shows a folder; empty: the path is only shown
+    const char* hint;                               // the footer's hint
+};
+
+/// One pedal as the window shows it; the engine is rebuilt from these on every structural change.
+struct Card {
+    const Entry* entry;
+    float values[MAX_PARAMS]; // the knobs as set by hand
+    bool bypass;
+    AutoSettings autos[MAX_PARAMS] = {}; // tempo sync or LFO per knob
+};
+
+/// The tuner panel's state between frames.
+struct TunerView {
+    Tuner tuner;
+    std::vector<float> frame = std::vector<float>(Tuner::FRAME);
+    float a4 = TUNER_A4_HZ, hz = 0.0f, cents = 0.0f; // the reference, the last pitch, the needle
+    int midi = -1;                                   // the last note; -1 until a string is heard
+    double heard = -1e9;                             // s: when a pitch was last found
+};
+
+/// The lab's screen: header, spectrum, tuner, preset loop, chain, the selected pedal's knobs and the footer. Presets,
+/// the preset loop and the tuner's pitch are files in config_dir(), shared by every program that shows it.
+class Screen {
+public:
+    Screen(Lab& lab, Hooks hooks);
+    /// Draws one frame into the current ImGui context, filling the whole display.
+    void draw(ImFont* lettering, float s);
+    /// Shows a message in the footer for a few seconds.
+    void say(const std::string& m);
+
+private:
+    void load_preset(std::string name);
+    void tap();
+    std::filesystem::path write_report(const std::string& words);
+    void save_loop();
+
+    Lab& lab;
+    Hooks hooks;
+    sim::FolderPresets presets;
+    std::filesystem::path loop_file, tuner_file;
+    std::vector<Card> cards;
+    int sel = -1;                    // the selected pedal, whose parameters are shown
+    unsigned chain_seen = 0;         // the lab's chain_gen when the cards were read
+    std::vector<std::string> loop;   // the preset loop: key k loads loop[k - 1]
+    std::string loaded_now, loaded_before; // the last two presets loaded: Space switches between them
+    std::vector<double> taps;        // s: the last tap-tempo times
+    std::vector<std::pair<double, std::string>> history; // the footer's recent messages, for bug reports
+    char report_words[8192] = "";    // the bug report being typed
+    std::filesystem::path report_saved; // where the last bug report went
+    TunerView tuner_view;
+    std::string message;
+    double message_until = 0.0;
+    float shown_in = 0.0f, shown_out = 0.0f, shown_cpu_max = 0.0f;
+    std::vector<float> spec_in, spec_out;
+    double cpu_max_reset = 0.0;
+    char preset[64] = "";
+};
+
+} // namespace spidola::lab

@@ -50,7 +50,7 @@ What this means for us:
   - It is the same die as the Daisy's H750, so libDaisy drivers (MIT) port with little change.
   - The firmware fits in the internal flash, with no bootloader tricks.
   - No BGA anywhere: a 16-bit SDRAM in TSOP-II-54 next to an LQFP-144 is a proven pairing.
-- **SDRAM:** 64 MB IS42S16320F-7TL for v1 (owner, 2026-12-04; replaces the 32 MB W9825G6KH-6I chosen on 2026-11-29). It holds the spare chain of the gap-free preset switch: 2 × 24 MB of slot memory + 5.5 MB looper = 53.5 MB.
+- **SDRAM:** 64 MB IS42S16320F-7TL for v1 (owner, 2026-12-04; replaces the 32 MB W9825G6KH-6I chosen on 2026-11-29). It holds the spare chain of the gap-free preset switch: 2 × 24 MB of slot memory + 5.5 MB looper + 1.5 MB amp = 55 MB.
   - Same TSOP-II-54 footprint and pinout as the W9825G6KH (JEDEC x16), so the 32 MB part stays a fallback if stock runs out. Both use A0–A12 for rows; the 64 MB part has 10 column bits instead of 9 (one FMC setting) and runs at 143 MHz, above the FMC's ~100–120 MHz SDRAM clock.
   - 64 MB holds about 5.8 min of mono float audio at 48 kHz.
   - LCSC stock of the 64 MB part is low (parts list S4): check before ordering.

@@ -1,6 +1,6 @@
 # Write your first effect
 
-In this tutorial you write a **Bit Crusher**: a lo-fi effect that rounds the sound to fewer bits and holds each sample for a while. It takes about 40 lines of C++. You build it, test it, hear it, and it shows up in the lab and as a plugin, with no other code to touch. The same code runs on the pedal.
+In this tutorial you write a **Bit Crusher**: a lo-fi effect that rounds the sound to fewer bits and holds each sample for a while. It takes about 40 lines of C++. You build it, test it, hear it, and it shows up in the lab and in the Spidola plugin, with no other code to touch. The same code runs on the pedal.
 
 You need:
 - a C++17 compiler, CMake and Ninja (on Windows: MSYS2 UCRT64);
@@ -24,7 +24,7 @@ cp -r firmware/effects/gain firmware/effects/crusher
 mv firmware/effects/crusher/gain.h firmware/effects/crusher/crusher.h
 ```
 
-The folder name (`crusher`) is the effect's id. It is used in presets (`crusher bits=4`), on the command line and as the plugin's name. Use lower case and underscores.
+The folder name (`crusher`) is the effect's id. It is used in presets (`crusher bits=4`), and on the command line. Use lower case and underscores.
 
 ## 3. Write the effect
 Replace the contents of `firmware/effects/crusher/crusher.h` with:
@@ -79,7 +79,7 @@ private:
 
 What each part does:
 - **`PARAMS`:** one line per knob. The fields are id (used in presets), name (shown on screen), unit, minimum, maximum, default, and whether the knob is logarithmic. At most 10 knobs.
-- **`INFO`:** the id, which must equal the folder name (the build checks it), and the name shown on the pedal. The name should say what kind of effect it is. Then the parameters and the category, which sets the menu group and the colour: Utility, Dynamics, Overdrive, Distortion, Fuzz, Octave, Filter, Chorus, Flanger, Phaser, Tremolo, Delay, Reverb or Amp.
+- **`INFO`:** the id, which must equal the folder name (the build checks it), and the name shown on the pedal. The name should say what kind of effect it is. Then the parameters and the category, which sets the menu group and the colour: Utility, Dynamics, Overdrive, Distortion, Fuzz, Octave, Filter, Chorus, Flanger, Phaser, Tremolo, Delay or Reverb.
 - **`process`:** runs for every block, on the audio thread. `param(i).next()` gives the knob's smoothed value for this sample.
   - For costly maths, `param(i).next_block()` gives one value per block instead; `gain.h` shows how.
 - **`reset`:** clears what the effect remembers. It runs when the effect is loaded, and when a preset jumps the knobs.
@@ -92,12 +92,11 @@ set(SPIDOLA_EFFECTS
     gain
     ...
     reverb spring plate
-    neural_amp
     crusher
 )
 ```
 
-That list is the only one there is. It generates the effect registry for the engine, the lab's menus and one plugin per effect.
+That list is the only one there is. It generates the effect registry for the engine and the menus of the lab and the plugin.
 
 ## 5. Build and test
 From the repository root:
@@ -127,7 +126,7 @@ crusher      finite, bounded, bypass ok   0.168 µs/block avg (0.025 % of 667 µ
   ```
   With a sine of peak 0.5, `bits=3` gives exactly five levels (−0.5, −0.25, 0, 0.25, 0.5), and every new value lasts 8 samples.
 - **Live:** start `build/sim/spidola-lab`. **+ Add effect → Distortion → Bit Crusher**, then play.
-- **In a DAW:** load the `spidola-crusher` plugin from `build/bin/` (VST3, CLAP or LV2).
+- **In a DAW:** load the Spidola plugin from `build/bin/` (VST3 or CLAP), then **+ Add effect → Distortion → Bit Crusher**.
 
 ## 7. The rules of the audio thread
 `process()` must finish in time for every block, or the sound drops out. So inside it:

@@ -1,6 +1,8 @@
-# Spīdola Lab: quick start
+# Spīdola Lab: quick start (pre-alpha)
 
-Spīdola Lab is the test bench of Spīdola, an open-source multi-effect guitar pedal that is still being built. It runs the pedal's effects on your computer, live through your audio interface. Please try it, play with it, and **report everything that is odd, broken or hard to use** (see the end).
+Spīdola Lab is the test bench of Spīdola, an open-source multi-effect guitar pedal that is still being built. It runs the pedal's effects on your computer, live through your audio interface. The same screen also comes as a **plugin** for a recording program (Windows and Linux; see "In a DAW").
+
+This is a **pre-alpha**: things will break. Please try it, play with it, and **report everything that is odd, broken or hard to use** (see "Report a bug").
 
 The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, the letter is the system (W Windows, M macOS, L Linux), then major version, features, fixes.
 
@@ -27,14 +29,32 @@ The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, 
 - **Presets:** type a name and **Save**; **Load** brings one back. Add presets to the **preset loop** (top right): keys **1–9** load them, **Space** switches between the last two. Switching never cuts the sound, and delay and reverb tails ring on.
 - **Looper** (bottom right): **L** records, plays and overdubs; **K** stops and starts. It keeps playing when you change presets, so you can play a backing part and solo over it.
 - **Tuner** (top): always on. **A4 440 Hz** changes the reference pitch.
-- **Neural Amp** (Add effect → Amp): plays a Neural Amp Modeler capture of a real amp. Drop a `.nam` file on the window (free captures are shared on sites such as ToneHunt). The lab keeps the last one.
+- **Amp** (bottom, beside the looper): plays a Neural Amp Modeler capture of a real amp after your pedals. Drop a `.nam` file on the window (free captures are shared on sites such as ToneHunt); it stays when you switch presets. The lab keeps the last one.
 - **Volume Leveler** (Add effect → Utility) at the end of the chain makes every preset equally loud.
+
+## In a DAW (the plugin)
+The `plugin` folder holds the same screen and chain as a plugin, for recording guitar in a DAW (Reaper is a good choice; its trial works fully). Use **either** the lab **or** the DAW at one time: both want the audio interface.
+
+1. **Install it.** Copy the `spidola.vst3` folder from `plugin` to:
+   - Windows: `C:\Program Files\Common Files\VST3\`
+   - Linux: `~/.vst3/` (make the folder if it is missing). Use the DAW's own download, not a Flatpak: a Flatpak DAW cannot load the plugin.
+2. **Audio settings in the DAW** (Reaper: **Options → Preferences → Audio → Device**):
+   - Windows: choose **ASIO** and your interface's ASIO driver (Focusrite's comes with Focusrite Control; for others try FlexASIO or ASIO4ALL). Set the buffer to **64 or 128 samples**. Other drivers or bigger buffers give a big delay.
+   - Linux: choose **JACK**, and start Reaper with short cycles: `PIPEWIRE_QUANTUM=64/48000 reaper` (use 128 if it crackles). Without it the delay is about 50 ms.
+   - Set the project to **48 kHz** (Reaper: **File → Project settings**). At another rate the plugin shows a red warning and the effects sound wrong.
+3. **Add it to a track:** click the track's **FX** button and search for **Spidola**.
+4. **Hear yourself:** arm the track (round red button), switch monitoring on (the speaker icon beside it), and set the track's input to the guitar's input (Focusrite Solo: **Input 2**, mono).
+5. **What is different from the lab:**
+   - The chain is saved in the DAW project. Presets and the preset loop are shared with the lab.
+   - No amp and no looper: for an amp, put the free Neural Amp Modeler plugin after Spidola; the DAW records and loops.
+   - Keys 1–9, Space and T work when the plugin's window has the focus.
+   - **Report a bug** saves to the `reports` folder inside the Spidola settings folder (see the end).
 
 ## Report a bug
 1. Leave everything as it is when the problem happens.
 2. Click **Report a bug** (bottom right), write what happened, what you expected, and what you did just before.
 3. Click **Save report**. The report goes to **Documents → Spidola reports** as one small text file (**Open the folder** shows it).
-4. Send that file to the developer.
+4. Send that file to the developer. From the plugin it goes to the `reports` folder in the settings folder below.
 
 The report holds the lab's version, your chain and settings, your presets, the audio setup and the last messages. It holds no recordings and no personal files; your home folder's name is replaced by `~`.
 

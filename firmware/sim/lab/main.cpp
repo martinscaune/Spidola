@@ -25,7 +25,9 @@ using namespace spidola;
 using namespace spidola::lab;
 
 constexpr const char* REPORT_DIR = "Spidola reports"; // in the user's Documents folder
+#ifdef __linux__
 constexpr const char* QUANTUM = "64/48000"; // frames/Hz asked of PipeWire while the lab runs: 1.3 ms cycles
+#endif
 constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the window suggests a shorter one
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
 constexpr const char* DEMO = "screamer analog_delay plate"; // chain on the very first start, before any autosave

@@ -716,8 +716,10 @@ Screen::Screen(Lab& lab_, Hooks hooks_)
     sel = cards.empty() ? -1 : 0;
     chain_seen = lab.chain_gen.load();
     std::istringstream in(read_file(loop_file));
-    for (std::string line; std::getline(in, line) && loop.size() < LOOP_MAX;)
+    for (std::string line; std::getline(in, line) && loop.size() < LOOP_MAX;) {
+        if (!line.empty() && line.back() == '\r') line.pop_back(); // a file saved with Windows line endings
         if (!line.empty()) loop.push_back(line);
+    }
     if (const float a4 = std::strtof(read_file(tuner_file).c_str(), nullptr); a4 >= TUNER_A4_MIN && a4 <= TUNER_A4_MAX) tuner_view.a4 = a4;
 }
 

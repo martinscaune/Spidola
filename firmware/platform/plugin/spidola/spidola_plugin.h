@@ -20,7 +20,7 @@ protected:
     const char* getMaker() const override { return "Spidola"; }
     const char* getHomePage() const override { return "https://github.com/martinscaune/Spidola"; }
     const char* getLicense() const override { return "GPL-3.0-or-later"; }
-    uint32_t getVersion() const override { return d_version(0, 1, 0); }
+    uint32_t getVersion() const override { return d_version(LAB_MAJOR, LAB_MINOR, LAB_PATCH); } // the lab's version
     void initState(uint32_t index, State& state) override;
     String getState(const char* key) const override;
     void setState(const char* key, const char* value) override;

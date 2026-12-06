@@ -24,7 +24,7 @@ public:
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Takes 0.65 s of delay line.
-    bool prepare(Arena& mem) noexcept override { return line_.init(mem, 31200); }
+    bool prepare(Arena& mem) noexcept override { return line_.init(mem, 31200) && wide_.init(mem); }
     /// Reads the echo, darkens and saturates the loop, mixes.
     void process(float* buf) noexcept override {
         const float ms_end = knob(0, false);
@@ -38,12 +38,14 @@ public:
             const float a = a_lp_.next();
             const float loop = lp2_.lp(lp1_.lp(wet, a), a);
             line_.push(rail(buf[i] + regen_.next() * loop, 1.5f));
-            buf[i] += mix_.next() * 1.4f * wet;
+            const float w = mix_.next() * 1.4f * wet;
+            buf[i] += w;
+            if (side_ != nullptr) side_[i] += wide_.side(w);
         }
     }
     /// Empties the line and jumps the knobs.
     void reset() noexcept override {
-        line_.clear();
+        line_.clear(), wide_.line.clear();
         lp1_ = lp2_ = OnePole{};
         regen_.jump(knob(1, true) * 0.01f);
         mix_.jump(knob(2, true) * 0.01f);
@@ -53,6 +55,7 @@ public:
 
 private:
     DelayLine line_;
+    Widener wide_; // stereo repeats where the platform has stereo
     OnePole lp1_, lp2_;
     Phase lfo_;
     Ramp regen_, mix_, mod_, a_lp_;

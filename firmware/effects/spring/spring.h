@@ -24,7 +24,9 @@ public:
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Takes room for both springs.
-    bool prepare(Arena& mem) noexcept override { return tank_[0].line.init(mem, LEN[0]) && tank_[1].line.init(mem, LEN[1]); }
+    bool prepare(Arena& mem) noexcept override {
+        return tank_[0].line.init(mem, LEN[0]) && tank_[1].line.init(mem, LEN[1]) && wide_.init(mem);
+    }
     /// Driver, two dispersive loops, tone, mix.
     void process(float* buf) noexcept override {
         update(false);
@@ -40,11 +42,14 @@ public:
                 k.line.push(x);
                 wet += x;
             }
-            buf[i] += mix_.next() * 0.9f * out_lp_.lp(out_hp_.hp(wet, A_OUT_HP), tone_.next());
+            const float w = mix_.next() * 0.9f * out_lp_.lp(out_hp_.hp(wet, A_OUT_HP), tone_.next());
+            buf[i] += w;
+            if (side_ != nullptr) side_[i] += wide_.side(w);
         }
     }
     /// Empties the springs and jumps the knobs.
     void reset() noexcept override {
+        wide_.line.clear();
         for (Tank& k : tank_) {
             k.line.clear();
             k.damp = OnePole{};
@@ -71,6 +76,7 @@ private:
         ramp(mix_, knob(3, jump) * 0.01f, jump);
     }
     Tank tank_[2];
+    Widener wide_; // stereo where the platform has stereo
     OnePole in_hp_, in_lp_, out_hp_, out_lp_;
     Ramp dwell_, decay_, tone_, mix_;
 };

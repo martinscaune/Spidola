@@ -14,6 +14,7 @@ set(SPIDOLA_EFFECTS
     jet_flanger mistress
     phase90 vibe
     opto_trem harmonic_trem
+    rotary
     analog_delay tape_echo
     reverb spring plate
 )

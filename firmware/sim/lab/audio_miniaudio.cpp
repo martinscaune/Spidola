@@ -24,7 +24,7 @@ namespace spidola::lab {
 namespace {
 constexpr std::uint32_t RATE = 48000;       // Hz: the pedal's rate; the system converts if the device runs at another
 constexpr std::uint32_t PERIOD = 128;       // frames asked per cycle: 2.7 ms; the system may give more
-constexpr std::uint32_t OUT_CHANNELS = 2;   // the mono output goes to both
+constexpr std::uint32_t OUT_CHANNELS = 2;   // left and right
 constexpr std::uint32_t MAX_FRAMES = 4096;  // frames per callback handled in one piece; longer callbacks are split
 
 /// The part of a device name that names the hardware: the text in the last brackets ("Analogue 1 + 2 (Focusrite USB
@@ -114,15 +114,15 @@ std::vector<std::string> asio_drivers() {
 /// One ASIO driver running at 48 kHz with the buffer set in its control panel; the mono output goes to its first two outputs.
 struct Asio {
     std::string driver, why;                  // the running driver; why none runs
-    std::vector<std::string> names;           // its inputs, "driver · channel"
+    std::vector<std::string> names, out_names; // its inputs, "driver · channel", and output pairs
     long inputs = 0, outputs = 0, buffer = 0, in_latency = 0, out_latency = 0;
-    ASIOBufferInfo bufs[MAX_CHANNELS + OUT_CHANNELS] = {};
-    ASIOSampleType types[MAX_CHANNELS + OUT_CHANNELS] = {};
+    ASIOBufferInfo bufs[2 * MAX_CHANNELS] = {};
+    ASIOSampleType types[2 * MAX_CHANNELS] = {};
     ASIOCallbacks callbacks{};
     int stage = 0;                            // 1 loaded, 2 initialised, 3 buffers made, 4 running
     bool output_ready = false;
-    std::atomic<long> channel{0};             // the input in use
-    float in[MAX_FRAMES] = {}, out[MAX_FRAMES] = {};
+    std::atomic<long> channel{0}, pair{0};    // the input in use, and the first output of the pair in use
+    float in[MAX_FRAMES] = {}, out[2][MAX_FRAMES] = {}, silence[MAX_FRAMES] = {};
     Audio::Process process = nullptr;
     void* user = nullptr;
     inline static Asio* active = nullptr;     // the SDK's callbacks carry no pointer of ours
@@ -156,22 +156,26 @@ struct Asio {
         if (ASIOGetBufferSize(&min, &max, &buffer, &gran) != ASE_OK || buffer < 1 || buffer > long(MAX_FRAMES)) return fail(name, "gives no usable buffer size");
         if (ASIOGetSampleRate(&rate) != ASE_OK || rate != double(RATE))
             if (ASIOCanSampleRate(RATE) != ASE_OK || ASIOSetSampleRate(RATE) != ASE_OK) return fail(name, "cannot run at 48 kHz");
-        inputs = std::min(inputs, MAX_CHANNELS), outputs = std::min(outputs, long(OUT_CHANNELS));
+        inputs = std::min(inputs, MAX_CHANNELS), outputs = std::min(outputs, MAX_CHANNELS);
         for (long i = 0; i < inputs + outputs; ++i) bufs[i] = {i < inputs ? ASIOTrue : ASIOFalse, i < inputs ? i : i - inputs, {nullptr, nullptr}};
         callbacks = {on_switch, on_rate, on_message, on_switch_time};
         if (ASIOCreateBuffers(bufs, inputs + outputs, buffer, &callbacks) != ASE_OK) return fail(name, "cannot make its buffers");
         stage = 3;
-        names.clear();
+        names.clear(), out_names.clear();
+        std::string left;
         for (long i = 0; i < inputs + outputs; ++i) {
             ASIOChannelInfo ci{};
             ci.channel = bufs[i].channelNum, ci.isInput = bufs[i].isInput;
             if (ASIOGetChannelInfo(&ci) != ASE_OK || !readable(ci.type)) return fail(name, "uses a sample format the lab does not read");
             types[i] = ci.type;
             if (i < inputs) names.push_back(name + " · " + ci.name);
+            else if ((i - inputs) % 2 == 0) left = ci.name;
+            if (i >= inputs && ((i - inputs) % 2 == 1 || i + 1 == inputs + outputs))
+                out_names.push_back(name + " · " + left + ((i - inputs) % 2 == 1 ? OUT_PAIR + std::string(ci.name) : ""));
         }
         if (ASIOGetLatencies(&in_latency, &out_latency) != ASE_OK) in_latency = out_latency = buffer;
         output_ready = ASIOOutputReady() == ASE_OK;
-        channel.store(0);
+        channel.store(0), pair.store(0);
         active = this;
         if (ASIOStart() != ASE_OK) return fail(name, "does not start");
         stage = 4, driver = name;
@@ -194,19 +198,22 @@ struct Asio {
         stage = 0;
     }
 
-    ~Asio() {
+    /// Stops the driver and ends ASIO's use of COM.
+    void shutdown() {
         close();
         delete asioDrivers;
         asioDrivers = nullptr;
     }
+    ~Asio() { shutdown(); }
 
-    /// The audio callback: one buffer half in, through the lab, out to both outputs.
+    /// The audio callback: one buffer half in, through the lab, left and right to the chosen pair; the other outputs get silence.
     static void on_switch(long half, ASIOBool) {
         Asio& a = *active;
-        const long ch = a.channel.load(std::memory_order_relaxed);
+        const long ch = a.channel.load(std::memory_order_relaxed), first = a.inputs + a.pair.load(std::memory_order_relaxed);
         read(a.bufs[ch].buffers[half], a.types[ch], a.in, a.buffer);
-        a.process(a.in, a.out, std::uint32_t(a.buffer), a.user);
-        for (long c = a.inputs; c < a.inputs + a.outputs; ++c) write(a.out, a.types[c], a.bufs[c].buffers[half], a.buffer);
+        a.process(a.in, a.out[0], a.out[1], std::uint32_t(a.buffer), a.user);
+        for (long c = a.inputs; c < a.inputs + a.outputs; ++c)
+            write(c == first ? a.out[0] : c == first + 1 ? a.out[1] : a.silence, a.types[c], a.bufs[c].buffers[half], a.buffer);
         if (a.output_ready) ASIOOutputReady();
     }
     static ASIOTime* on_switch_time(ASIOTime*, long half, ASIOBool direct) {
@@ -236,9 +243,10 @@ struct Audio::Impl {
     std::vector<ma_device_info> captures, playbacks;
     std::vector<Choice> choices;
     std::size_t open_device = SIZE_MAX;          // the capture device the open duplex device uses
+    std::size_t play_device = SIZE_MAX;          // the chosen output device; SIZE_MAX: the one on the same hardware
     std::atomic<std::uint32_t> channel{0};       // the input jack on it
     std::uint32_t in_channels = 1;
-    float in[MAX_FRAMES] = {}, out[MAX_FRAMES] = {};
+    float in[MAX_FRAMES] = {}, out[2][MAX_FRAMES] = {};
     Audio* owner = nullptr;
 #ifdef SPIDOLA_ASIO
     Asio asio;
@@ -252,7 +260,7 @@ struct Audio::Impl {
 #endif
     }
 
-    /// The audio callback: picks our input channel, runs the lab, copies the mono output to every output channel.
+    /// The audio callback: picks our input channel, runs the lab, interleaves left and right.
     static void on_data(ma_device* dev, void* output, const void* input, ma_uint32 frames) {
         Impl& d = *static_cast<Impl*>(dev->pUserData);
         const auto* src = static_cast<const float*>(input);
@@ -261,11 +269,38 @@ struct Audio::Impl {
         for (ma_uint32 done = 0; done < frames;) {
             const std::uint32_t n = std::min<std::uint32_t>(frames - done, MAX_FRAMES);
             for (std::uint32_t i = 0; i < n; ++i) d.in[i] = src != nullptr ? src[(done + i) * nin + ch] : 0.0f;
-            d.owner->process_(d.in, d.out, n, d.owner->user_);
+            d.owner->process_(d.in, d.out[0], d.out[1], n, d.owner->user_);
             for (std::uint32_t i = 0; i < n; ++i)
-                for (std::uint32_t c = 0; c < OUT_CHANNELS; ++c) dst[(done + i) * OUT_CHANNELS + c] = d.out[i];
+                for (std::uint32_t c = 0; c < OUT_CHANNELS; ++c) dst[(done + i) * OUT_CHANNELS + c] = d.out[c][i];
             done += n;
         }
+    }
+
+    /// Starts miniaudio's context and lists the interfaces' input jacks; empty, or why it failed.
+    std::string list() {
+        if (ma_context_init(nullptr, 0, nullptr, &ctx) != MA_SUCCESS) return "cannot start the system's audio";
+        ctx_ok = true;
+        ma_device_info *play = nullptr, *cap = nullptr;
+        ma_uint32 nplay = 0, ncap = 0;
+        if (ma_context_get_devices(&ctx, &play, &nplay, &cap, &ncap) != MA_SUCCESS || ncap == 0) return "no audio input found";
+        playbacks.assign(play, play + nplay);
+        captures.assign(cap, cap + ncap);
+        for (std::size_t k = 0; k < captures.size(); ++k) {
+            if (ONLY_INTERFACES && (builtin(captures[k].name) || paired(k) == nullptr)) continue; // an interface has both
+            ma_device_info info{};
+            ma_uint32 channels = 0;
+            if (ma_context_get_device_info(&ctx, ma_device_type_capture, &captures[k].id, &info) == MA_SUCCESS)
+                for (ma_uint32 f = 0; f < info.nativeDataFormatCount; ++f) channels = std::max(channels, info.nativeDataFormats[f].channels);
+            if (channels == 0) channels = 2; // the device takes any count: offer a stereo pair
+            for (ma_uint32 c = 0; c < channels; ++c)
+                choices.push_back({std::string(captures[k].name) + (channels > 1 ? " · input " + std::to_string(c + 1) : ""), k, c});
+        }
+        return choices.empty() ? NO_INTERFACE : "";
+    }
+    /// The input jack to start with: on the system's default input device, else the first.
+    const Choice& first_choice() const {
+        const auto it = std::find_if(choices.begin(), choices.end(), [&](const Choice& c) { return captures[c.device].isDefault; });
+        return it != choices.end() ? *it : choices.front();
     }
 
     /// The output on the same hardware as capture device `k`, or null.
@@ -279,7 +314,7 @@ struct Audio::Impl {
     bool open(std::size_t k) {
         if (dev_ok) ma_device_uninit(&dev);
         dev_ok = false;
-        const ma_device_info* play = paired(k);
+        const ma_device_info* play = play_device < playbacks.size() ? &playbacks[play_device] : paired(k);
         for (ma_share_mode mode : {ma_share_mode_exclusive, ma_share_mode_shared}) {
             ma_device_config cfg = ma_device_config_init(ma_device_type_duplex);
             cfg.sampleRate = RATE;
@@ -319,40 +354,19 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
 #ifdef SPIDOLA_ASIO
     if (USE_ASIO && d_->asio.start(process, user)) {
         input_ = d_->asio.names.front();
+        output_ = d_->asio.out_names.front();
+        d_->list(); // only to offer the computer's own outputs, which ASIO cannot reach
         return;
     }
 #endif
-    if (ma_context_init(nullptr, 0, nullptr, &d_->ctx) != MA_SUCCESS) {
-        error_ = "cannot start the system's audio";
+    if (const std::string err = d_->list(); !err.empty()) {
+        error_ = err;
         return;
     }
-    d_->ctx_ok = true;
-    ma_device_info *play = nullptr, *cap = nullptr;
-    ma_uint32 nplay = 0, ncap = 0;
-    if (ma_context_get_devices(&d_->ctx, &play, &nplay, &cap, &ncap) != MA_SUCCESS || ncap == 0) {
-        error_ = "no audio input found";
-        return;
-    }
-    d_->playbacks.assign(play, play + nplay);
-    d_->captures.assign(cap, cap + ncap);
-    for (std::size_t k = 0; k < d_->captures.size(); ++k) {
-        if (ONLY_INTERFACES && (builtin(d_->captures[k].name) || d_->paired(k) == nullptr)) continue; // an interface has both
-        ma_device_info info{};
-        ma_uint32 channels = 0;
-        if (ma_context_get_device_info(&d_->ctx, ma_device_type_capture, &d_->captures[k].id, &info) == MA_SUCCESS)
-            for (ma_uint32 f = 0; f < info.nativeDataFormatCount; ++f) channels = std::max(channels, info.nativeDataFormats[f].channels);
-        if (channels == 0) channels = 2; // the device takes any count: offer a stereo pair
-        for (ma_uint32 c = 0; c < channels; ++c)
-            d_->choices.push_back({std::string(d_->captures[k].name) + (channels > 1 ? " · input " + std::to_string(c + 1) : ""), k, c});
-    }
-    if (d_->choices.empty()) {
-        error_ = NO_INTERFACE;
-        return;
-    }
-    const auto first = std::find_if(d_->choices.begin(), d_->choices.end(), [&](const Impl::Choice& c) { return d_->captures[c.device].isDefault; });
-    const Impl::Choice& start = first != d_->choices.end() ? *first : d_->choices.front();
+    const Impl::Choice& start = d_->first_choice();
     use_input(start.name);
     if (!ok()) error_ = "cannot open " + start.name;
+    if (const ma_device_info* p = d_->paired(start.device); ok() && p != nullptr) output_ = p->name;
 }
 
 /// Stops the device and the context.
@@ -405,6 +419,59 @@ std::vector<std::string> Audio::inputs() const {
         for (const Impl::Choice& c : d_->choices) list.push_back(c.name);
     return list;
 }
+/// The output devices, the computer's own included, or an output pair of the ASIO driver.
+std::vector<std::string> Audio::outputs() const {
+    std::vector<std::string> list;
+#ifdef SPIDOLA_ASIO
+    if (d_ != nullptr && d_->on_asio()) { // the driver's pairs, then the computer's own outputs (choosing one leaves ASIO)
+        list = d_->asio.out_names;
+        for (const ma_device_info& p : d_->playbacks)
+            if (builtin(p.name)) list.push_back(p.name);
+        return list;
+    }
+#endif
+    if (d_ != nullptr) // the computer's own outputs too (owner): only inputs must be interfaces
+        for (const ma_device_info& p : d_->playbacks) list.push_back(p.name);
+    return list;
+}
+
+/// ASIO switches pairs at once; WASAPI and Core Audio reopen the device with the new output.
+void Audio::use_output(const std::string& name) {
+    if (d_ == nullptr) return;
+#ifdef SPIDOLA_ASIO
+    if (d_->on_asio()) {
+        const auto& n = d_->asio.out_names;
+        const auto it = std::find(n.begin(), n.end(), name);
+        if (it != n.end()) {
+            d_->asio.pair.store(2 * long(it - n.begin()), std::memory_order_relaxed), output_ = name;
+            return;
+        }
+        if (d_->choices.empty()) return;
+        d_->asio.shutdown(); // a computer output: the interface's input goes on through WASAPI
+        const Impl::Choice& start = d_->first_choice();
+        for (std::size_t k = 0; k < d_->playbacks.size(); ++k)
+            if (name == d_->playbacks[k].name) d_->play_device = k;
+        input_.clear();
+        use_input(start.name);
+        output_ = ok() ? name : std::string();
+        if (!ok()) error_ = "cannot open " + start.name + " with " + name;
+        return;
+    }
+#endif
+    for (std::size_t k = 0; k < d_->playbacks.size(); ++k) {
+        if (name != d_->playbacks[k].name) continue;
+        const std::size_t before = d_->play_device;
+        d_->play_device = k;
+        if (d_->open_device < d_->captures.size() && d_->open(d_->open_device)) {
+            output_ = name;
+        } else { // the pair did not open: back to the last output
+            d_->play_device = before;
+            if (d_->open_device < d_->captures.size()) d_->open(d_->open_device);
+        }
+        return;
+    }
+}
+
 /// Another jack on the open device switches at once; another device is opened.
 void Audio::use_input(const std::string& name) {
     if (d_ == nullptr) return;

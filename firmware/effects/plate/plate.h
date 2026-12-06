@@ -55,7 +55,16 @@ public:
             const float wet = 0.6f * (br_[1].d1.tap(n(266)) + br_[1].d1.tap(n(2974)) - br_[1].ap2.line.tap(n(1913)) +
                                       br_[1].d2.tap(n(1996)) - br_[0].d1.tap(n(1990)) - br_[0].ap2.line.tap(n(187)) -
                                       br_[0].d2.tap(n(1066)));
-            buf[i] += mix_.next() * wet;
+            const float m = mix_.next();
+            if (side_ == nullptr) {
+                buf[i] += m * wet;
+                continue;
+            }
+            const float right = 0.6f * (br_[0].d1.tap(n(353)) + br_[0].d1.tap(n(3627)) - br_[0].ap2.line.tap(n(1228)) +
+                                        br_[0].d2.tap(n(2673)) - br_[1].d1.tap(n(2111)) - br_[1].ap2.line.tap(n(335)) -
+                                        br_[1].d2.tap(n(121))); // the paper's right output
+            buf[i] += m * 0.5f * (wet + right);
+            side_[i] += m * 0.5f * (wet - right);
         }
     }
     /// Empties the network and jumps the knobs.

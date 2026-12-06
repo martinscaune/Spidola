@@ -57,7 +57,7 @@ inline float clip(float v, float vt) noexcept { return v / std::sqrt(1.0f + (v *
 /// A logarithmic ("A") pot: position 0..1 to the fraction of its resistance.
 inline float audio_taper(float pos) noexcept { return (std::pow(10.0f, 2.0f * pos) - 1.0f) / 99.0f; }
 
-/// A biquad filter (transposed direct form II) with the RBJ cookbook peak and high-shelf designs.
+/// A biquad filter (transposed direct form II) with the RBJ cookbook peak, high-shelf, low-pass and high-pass designs.
 struct Biquad {
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f, z1 = 0.0f, z2 = 0.0f;
     /// Filters one sample.
@@ -78,6 +78,16 @@ struct Biquad {
         const float al = std::sin(w) / 2.0f * std::sqrt(2.0f), sq = 2.0f * std::sqrt(A) * al;
         set(A * ((A + 1) + (A - 1) * c + sq), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sq),
             (A + 1) - (A - 1) * c + sq, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sq);
+    }
+    /// Low pass at `hz` with quality `q` (0.7071: Butterworth; two in a row: Linkwitz-Riley).
+    void lowpass(float hz, float q) noexcept {
+        const float w = TWO_PI * hz / SAMPLE_RATE, c = std::cos(w), al = std::sin(w) / (2.0f * q);
+        set((1.0f - c) / 2.0f, 1.0f - c, (1.0f - c) / 2.0f, 1.0f + al, -2.0f * c, 1.0f - al);
+    }
+    /// High pass at `hz` with quality `q`.
+    void highpass(float hz, float q) noexcept {
+        const float w = TWO_PI * hz / SAMPLE_RATE, c = std::cos(w), al = std::sin(w) / (2.0f * q);
+        set((1.0f + c) / 2.0f, -(1.0f + c), (1.0f + c) / 2.0f, 1.0f + al, -2.0f * c, 1.0f - al);
     }
     /// Empties the filter state.
     void clear() noexcept { z1 = z2 = 0.0f; }
@@ -139,6 +149,21 @@ struct DelayLine {
     /// Empties the line.
     void clear() noexcept {
         for (std::size_t i = 0; buf != nullptr && i <= mask; ++i) buf[i] = 0.0f;
+    }
+};
+
+/// Stereo width for a mono effect's wet signal: half the difference between it and a copy WIDEN_MS later, as the
+/// side signal, so left and right hear the repeats or the reverb a little apart (the Haas effect).
+struct Widener {
+    static constexpr std::size_t D = std::size_t(11.0f * 0.001f * SAMPLE_RATE); // samples: 11 ms, decorrelates without an echo
+    DelayLine line;
+    /// Takes its line from the effect's memory.
+    bool init(Arena& mem) noexcept { return line.init(mem, D); }
+    /// The side signal for this wet sample.
+    float side(float wet) noexcept {
+        const float late = line.tap(D);
+        line.push(wet);
+        return 0.5f * (wet - late);
     }
 };
 

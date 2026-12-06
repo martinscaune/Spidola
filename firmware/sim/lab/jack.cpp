@@ -84,7 +84,7 @@ struct Audio::Impl {
     void* lib = nullptr;
     void* client = nullptr;
     void* in = nullptr;
-    void* out = nullptr;
+    void* out[2] = {nullptr, nullptr}; // left, right
     Audio* owner = nullptr;
     std::vector<std::string> builtin; // name starts of the computer's own sound cards, hidden when ONLY_INTERFACES
     bool stuck = false; // PipeWire stopped answering: never call it again, and never free what a helper may still use
@@ -105,8 +105,9 @@ struct Audio::Impl {
     static int on_process(std::uint32_t frames, void* self) {
         Impl& d = *static_cast<Impl*>(self);
         const auto* in = static_cast<const float*>(d.a.port_get_buffer(d.in, frames));
-        auto* out = static_cast<float*>(d.a.port_get_buffer(d.out, frames));
-        d.owner->process_(in, out, frames, d.owner->user_);
+        auto* l = static_cast<float*>(d.a.port_get_buffer(d.out[0], frames));
+        auto* r = static_cast<float*>(d.a.port_get_buffer(d.out[1], frames));
+        d.owner->process_(in, l, r, frames, d.owner->user_);
         return 0;
     }
 };
@@ -148,18 +149,18 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
         void* client = a.client_open(n.c_str(), NO_START_SERVER, &status);
         if (client == nullptr) return Opened{nullptr, status};
         d->in = a.port_register(client, "in", AUDIO_TYPE, PORT_IS_INPUT, 0);
-        d->out = a.port_register(client, "out", AUDIO_TYPE, PORT_IS_OUTPUT, 0);
+        d->out[0] = a.port_register(client, "out_l", AUDIO_TYPE, PORT_IS_OUTPUT, 0);
+        d->out[1] = a.port_register(client, "out_r", AUDIO_TYPE, PORT_IS_OUTPUT, 0);
         // Not started until an interface with both an input and an output is found, so no other device runs at our cycle.
         const std::vector<std::string> outs = d->ports(client, PORT_IS_PHYSICAL | PORT_IS_INPUT);
         if (outs.empty() || d->ports(client, PORT_IS_PHYSICAL | PORT_IS_OUTPUT).empty()) {
             a.client_close(client);
             return Opened{nullptr, -2};
         }
-        if (d->in == nullptr || d->out == nullptr || a.set_process_callback(client, Impl::on_process, d) != 0 || a.activate(client) != 0) {
+        if (d->in == nullptr || d->out[0] == nullptr || d->out[1] == nullptr || a.set_process_callback(client, Impl::on_process, d) != 0 || a.activate(client) != 0) {
             a.client_close(client);
             return Opened{nullptr, -1};
         }
-        for (std::size_t i = 0; i < outs.size() && i < 2; ++i) a.connect(client, a.port_name(d->out), outs[i].c_str());
         return Opened{client, 0};
     });
     if (!opened) {
@@ -172,8 +173,9 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
         return;
     }
     d_->client = opened->client;
-    const std::vector<std::string> ins = inputs();
+    const std::vector<std::string> ins = inputs(), outs = outputs();
     if (!ins.empty()) use_input(ins[0]);
+    if (!outs.empty()) use_output(outs[0]);
 }
 
 /// Stops the client and unloads libjack.
@@ -198,12 +200,51 @@ std::uint32_t Audio::latency() const {
     if (!ok()) return 0;
     LatencyRange in{0, 0}, out{0, 0};
     d_->a.port_get_latency_range(d_->in, CAPTURE_LATENCY, &in);
-    d_->a.port_get_latency_range(d_->out, PLAYBACK_LATENCY, &out);
+    d_->a.port_get_latency_range(d_->out[0], PLAYBACK_LATENCY, &out);
     return in.max + out.max;
 }
 
 /// The physical capture ports of audio interfaces.
 std::vector<std::string> Audio::inputs() const { return ok() ? d_->ports(d_->client, PORT_IS_PHYSICAL | PORT_IS_OUTPUT) : std::vector<std::string>(); }
+
+/// The physical playback ports of audio interfaces in pairs, "left + right" (a lone last port on its own).
+std::vector<std::string> Audio::outputs() const {
+    const std::vector<std::string> ports = ok() ? d_->ports(d_->client, PORT_IS_PHYSICAL | PORT_IS_INPUT) : std::vector<std::string>();
+    const auto device = [](const std::string& p) { return p.substr(0, p.find(':')); };
+    std::vector<std::string> list;
+    for (std::size_t i = 0; i < ports.size(); ++i) {
+        const bool pair = i + 1 < ports.size() && device(ports[i]) == device(ports[i + 1]);
+        list.push_back(pair ? ports[i] + OUT_PAIR + ports[i + 1].substr(ports[i + 1].find(':') + 1) : ports[i]);
+        i += pair ? 1 : 0;
+    }
+    return list;
+}
+
+/// Reconnects our output to the ports of `name` (one of outputs()); gives up on audio if PipeWire does not answer.
+void Audio::use_output(const std::string& name) {
+    if (!ok()) return;
+    const auto split = [](const std::string& n) { // "dev:a + b" → {"dev:a", "dev:b"}
+        const std::size_t plus = n.find(OUT_PAIR);
+        if (plus == std::string::npos) return std::vector<std::string>{n};
+        return std::vector<std::string>{n.substr(0, plus), n.substr(0, n.find(':') + 1) + n.substr(plus + std::strlen(OUT_PAIR))};
+    };
+    const std::optional<bool> done = in_time<bool>([d = d_, from = split(output_), to = split(name), had = !output_.empty()] {
+        const char* me[2] = {d->a.port_name(d->out[0]), d->a.port_name(d->out[1])};
+        if (had)
+            for (std::size_t k = 0; k < from.size(); ++k) d->a.disconnect(d->client, me[k], from[k].c_str());
+        bool ok = true;
+        for (std::size_t k = 0; k < 2; ++k) // left to the pair's first port, right to its second; a lone port gets both
+            ok = d->a.connect(d->client, me[k], to[std::min(k, to.size() - 1)].c_str()) == 0 && ok;
+        return ok;
+    });
+    if (!done) {
+        d_->stuck = true;
+        error_ = STUCK;
+        output_.clear();
+        return;
+    }
+    output_ = *done ? name : std::string();
+}
 
 /// Reconnects our input to `port`; gives up on audio if PipeWire does not answer.
 void Audio::use_input(const std::string& port) {

@@ -20,7 +20,7 @@ public:
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Takes 20 ms of delay line.
-    bool prepare(Arena& mem) noexcept override { return line_.init(mem, 960); }
+    bool prepare(Arena& mem) noexcept override { return line_.init(mem, 960) && wide_.init(mem); }
     /// Sweeps the delay with a sine and mixes it in.
     void process(float* buf) noexcept override {
         const float hz = knob(0, false);
@@ -30,11 +30,12 @@ public:
             const float wet = bbd_.lp(line_.read(d), A_BBD);
             line_.push(buf[i]);
             buf[i] = 0.65f * buf[i] + 0.8f * wet;
+            if (side_ != nullptr) side_[i] += wide_.side(0.8f * wet);
         }
     }
     /// Empties the line and filter.
     void reset() noexcept override {
-        line_.clear();
+        line_.clear(), wide_.line.clear();
         bbd_ = OnePole{};
         depth_.jump(knob(1, true) * 0.01f);
     }
@@ -42,6 +43,7 @@ public:
 private:
     const float A_BBD = lp_coef(4500.0f);
     DelayLine line_;
+    Widener wide_; // stereo where the platform has stereo
     Phase lfo_;
     OnePole bbd_;
     Ramp depth_;

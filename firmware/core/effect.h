@@ -57,6 +57,9 @@ public:
     void latch() noexcept {
         for (std::size_t i = 0; i < info_.num_params; ++i) params_[i].latch();
     }
+    /// Where a stereo effect adds its side signal ((left − right) / 2) for the next block; null on a mono platform such
+    /// as the pedal, where stereo effects skip that work (the engine calls it).
+    void set_side(float* side) noexcept { side_ = side; }
     /// Jumps every parameter to its target and resets the state to match (no ramp from old values).
     void snap() noexcept {
         for (std::size_t i = 0; i < info_.num_params; ++i) params_[i].snap();
@@ -64,6 +67,7 @@ public:
     }
 
 protected:
+    float* side_ = nullptr; // BLOCK samples to add the side signal to, or null
     /// Parameter `i` for this block: the smoothed end-of-block value, or the target itself when `jump` (reset).
     float knob(std::size_t i, bool jump) noexcept { return jump ? params_[i].value() : params_[i].next_block(); }
     /// Binds the description and sets every parameter to its default.

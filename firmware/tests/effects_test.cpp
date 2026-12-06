@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Host test for every registered effect: finite and bounded output, bypass = identity, CPU per block.
+// Host test for every registered effect: finite and bounded output (and side signal, where stereo), bypass = identity, CPU per block.
 #include "core/engine.h"
 #include "core/registry.h"
 #include "platform/host/host.h"
@@ -48,26 +48,29 @@ void apply(Effect& fx, Setting set) {
 }
 
 /// Runs `blocks` blocks of `sig`. Returns the peak output, or -1 if any sample is not finite.
-/// With `identity`, also checks that the output equals the input sample for sample.
-float run(Engine& e, Sig sig, std::size_t blocks, bool* identity = nullptr) {
-    float in[BLOCK], out[BLOCK], peak = 0.0f;
+/// With `identity`, also checks that the output equals the input sample for sample (and the side signal is silent).
+/// With `side`, the stereo side signal goes there and counts towards the peak; `side_peak` gets its own peak.
+float run(Engine& e, Sig sig, std::size_t blocks, bool* identity = nullptr, float* side_peak = nullptr) {
+    float in[BLOCK], out[BLOCK], side[BLOCK] = {}, peak = 0.0f;
     std::size_t n = 0;
     std::uint32_t rng = 1;
     for (std::size_t b = 0; b < blocks; ++b) {
         make(sig, in, n, rng);
-        e.process(in, out, nullptr, nullptr);
+        e.process(in, out, nullptr, nullptr, side_peak != nullptr ? side : nullptr);
         if (identity != nullptr && std::memcmp(in, out, sizeof(in)) != 0) *identity = false;
-        for (float y : out) {
-            if (!std::isfinite(y)) return -1.0f;
-            peak = std::fabs(y) > peak ? std::fabs(y) : peak;
+        for (std::size_t i = 0; i < BLOCK; ++i) {
+            if (!std::isfinite(out[i]) || !std::isfinite(side[i])) return -1.0f;
+            if (identity != nullptr && side[i] != 0.0f) *identity = false;
+            peak = std::fmax(peak, std::fmax(std::fabs(out[i]), std::fabs(side[i])));
+            if (side_peak != nullptr) *side_peak = std::fmax(*side_peak, std::fabs(side[i]));
         }
     }
     return peak;
 }
 
 /// Average and worst time per block over `blocks` blocks of noise, in µs on this PC.
-void cpu(Engine& e, std::size_t blocks, double& avg_us, double& worst_us) {
-    float in[BLOCK], out[BLOCK];
+void cpu(Engine& e, std::size_t blocks, double& avg_us, double& worst_us, bool stereo = false) {
+    float in[BLOCK], out[BLOCK], side[BLOCK];
     std::size_t n = 0;
     std::uint32_t rng = 1;
     double total = 0.0;
@@ -75,7 +78,7 @@ void cpu(Engine& e, std::size_t blocks, double& avg_us, double& worst_us) {
     for (std::size_t b = 0; b < blocks; ++b) {
         make(NOISE, in, n, rng);
         const auto t0 = std::chrono::steady_clock::now();
-        e.process(in, out, nullptr, nullptr);
+        e.process(in, out, nullptr, nullptr, stereo ? side : nullptr);
         const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
         total += us;
         worst_us = us > worst_us ? us : worst_us;
@@ -108,21 +111,35 @@ int main() {
                       SIG_NAMES[sig], SETTING_NAMES[set]);
             }
 
+        float side_peak = 0.0f; // stereo: the side signal on a stereo platform (lab, plugin)
+        for (int set = 0; set < NUM_SETTINGS; ++set)
+            for (int sig = 0; sig < NUM_SIGS; ++sig) {
+                e->set_slot(0, entry);
+                apply(*e->effect(0), Setting(set));
+                const float peak = run(*e, Sig(sig), BLOCKS, nullptr, &side_peak);
+                CHECK(peak >= 0.0f && peak <= LIMIT, "%s in stereo: output or side signal not finite or above %g (%s, %s)", id,
+                      double(LIMIT), SIG_NAMES[sig], SETTING_NAMES[set]);
+            }
+        const bool stereo = side_peak > 1e-4f;
+
         e->set_bypass(0, true);
         e->set_slot(0, entry);
         apply(*e->effect(0), ALL_MAX);
         bool identity = true;
-        run(*e, NOISE, BLOCKS, &identity);
+        float bypass_side = 0.0f;
+        run(*e, NOISE, BLOCKS, &identity, &bypass_side);
         CHECK(identity, "%s: bypass must pass the signal unchanged", id);
         e->set_bypass(0, false);
 
         e->set_slot(0, entry);
-        double avg = 0.0, worst = 0.0;
+        double avg = 0.0, worst = 0.0, avg_st = 0.0, worst_st = 0.0;
         cpu(*e, BLOCKS, avg, worst);
+        if (stereo) cpu(*e, BLOCKS, avg_st, worst_st, true);
         e->clear_slot(0);
-        std::printf("%-12s %-28s %.3f µs/block avg (%.3f %% of %.0f µs), worst %.2f µs\n", id,
-                    check::failures == before ? "finite, bounded, bypass ok" : "FAILED", avg,
-                    100.0 * avg / BLOCK_US, BLOCK_US, worst);
+        std::printf("%-12s %-28s %.3f µs/block avg (%.3f %% of %.0f µs), worst %.2f µs", id,
+                    check::failures == before ? "finite, bounded, bypass ok" : "FAILED", avg, 100.0 * avg / BLOCK_US, BLOCK_US, worst);
+        if (stereo) std::printf("; stereo %.3f µs", avg_st);
+        std::printf("\n");
     }
     std::printf("effects: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;

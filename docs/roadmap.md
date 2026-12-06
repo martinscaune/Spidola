@@ -10,8 +10,8 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (68/123 tasks)
-Software     ███████████████████░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (33/52 tasks)
+Overall      ████████████████▌░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (69/125 tasks)
+Software     ██████████████████▉░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (34/54 tasks)
 Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
 Open source  ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (7/15 tasks)
@@ -156,6 +156,19 @@ Open source  ██████████████░░░░░░░░�
 - [x] `fw` `[owner]` Try the Windows package (lab and plugin) on the owner's Windows PC before sending it (2026-12-04: all works; the plugin in Ableton over ASIO)
 - [ ] `fw` `[owner]` Send the pre-alpha packages (`spidola-prealpha-<system>`: the lab, plus the plugin on Windows and Linux) to friends with the quick-start guide
 - [ ] `fw` Spidola plugin on macOS (CI builds only the lab there)
+- [x] `fw` Owner's wish list after band practice (2026-12-06):
+  - [x] Share presets: import a preset file from anywhere, open the presets folder from the lab and the plugin (2026-12-06)
+  - [x] Mute button (and key) in the lab and the plugin, for talking between songs (2026-12-06)
+  - [x] Load a `.nam` file with a file browser; find why dropping one did nothing on Windows (2026-12-06)
+  - [x] Leslie (rotary speaker) effect: horn and drum rotors, slow/fast with spin-up, Doppler and level modulation (2026-12-06)
+  - [x] Looper count-in (1 or 2 bars) and a built-in metronome (2026-12-06)
+  - [x] Output device choice in the lab (2026-12-06)
+  - [x] Reorder the preset loop by dragging (2026-12-06)
+  - [x] Drop a dragged pedal between two pedals, not only onto one (2026-12-06)
+  - [x] Stereo at the end of the chain in the lab and the plugin, one amp per side (2026-12-06)
+  - [ ] `[owner]` Try the new things by ear: Rotary Speaker (speeds, ramp, horn depth), stereo, click and count-in, output choice (also the computer's own on Windows), mute
+  - [x] Preset loop in two columns when it fills the height; long names shortened (2026-12-06)
+- [ ] `fw` `[owner]` The Linux build from source failed on the owner's PC (the CI package worked): send the error
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)

@@ -64,12 +64,14 @@ void Engine::snap() noexcept {
 }
 
 /// Advances the beat clock and applies automation, runs every engaged block in order, crossfades bypass changes, then applies the master volume.
-void Engine::process(const float* in, float* out, const float* loop_ret, float* loop_send) noexcept {
+void Engine::process(const float* in, float* out, const float* loop_ret, float* loop_send, float* side) noexcept {
     float* buf = out;
     if (in != out)
         for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = in[i];
     if (loop_send != nullptr)
         for (std::size_t i = 0; i < BLOCK; ++i) loop_send[i] = 0.0f;
+    if (side != nullptr)
+        for (std::size_t i = 0; i < BLOCK; ++i) side[i] = 0.0f;
 
     const float bpm = tempo_.get();
     beats_ += double(bpm) / 60.0 * double(BLOCK) / double(SAMPLE_RATE);
@@ -88,15 +90,18 @@ void Engine::process(const float* in, float* out, const float* loop_ret, float* 
         if (s.loop) static_cast<FxLoop*>(s.fx)->connect(loop_ret, loop_send);
         s.fx->latch();
         if (s.mix == 1.0f && target == 1.0f) {
+            s.fx->set_side(side);
             s.fx->process(buf);
             continue;
         }
-        for (std::size_t i = 0; i < BLOCK; ++i) dry_[i] = buf[i];
+        for (std::size_t i = 0; i < BLOCK; ++i) dry_[i] = buf[i], side_tmp_[i] = 0.0f;
+        s.fx->set_side(side != nullptr ? side_tmp_ : nullptr); // its side signal fades with it
         s.fx->process(buf);
         for (std::size_t i = 0; i < BLOCK; ++i) {
             s.mix = target > s.mix ? (s.mix + FADE_STEP < 1.0f ? s.mix + FADE_STEP : 1.0f)
                                    : (s.mix - FADE_STEP > 0.0f ? s.mix - FADE_STEP : 0.0f);
             buf[i] = dry_[i] + s.mix * (buf[i] - dry_[i]);
+            if (side != nullptr) side[i] += s.mix * side_tmp_[i];
         }
     }
 
@@ -104,6 +109,7 @@ void Engine::process(const float* in, float* out, const float* loop_ret, float* 
     const float db = volume_.next_block();
     const float to = db < VOLUME.min + MUTE_DB ? 0.0f : db_to_gain(db);
     gain_ramp(buf, BLOCK, gain_, to);
+    if (side != nullptr) gain_ramp(side, BLOCK, gain_, to);
     gain_ = to;
 }
 

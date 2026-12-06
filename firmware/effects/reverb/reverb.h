@@ -26,7 +26,7 @@ public:
             if ((comb_[k].buf = mem.floats(len(COMB_44K[k]))) == nullptr) return false;
         for (std::size_t k = 0; k < ALLPASSES; ++k)
             if ((ap_[k].buf = mem.floats(len(AP_44K[k]))) == nullptr) return false;
-        return (pre_ = mem.floats(PRE_MAX)) != nullptr;
+        return (pre_ = mem.floats(PRE_MAX)) != nullptr && wide_.init(mem);
     }
     /// Pre-delays the input, runs the room and blends it with the dry signal.
     void process(float* buf) noexcept override {
@@ -40,12 +40,15 @@ public:
             float wet = 0.0f;
             for (std::size_t k = 0; k < COMBS; ++k) wet += comb_[k].run(in, fb, damp, len(COMB_44K[k]));
             for (std::size_t k = 0; k < ALLPASSES; ++k) wet = ap_[k].run(wet, len(AP_44K[k]));
-            buf[i] += mix_.next() * WET_GAIN * wet;
+            const float w = mix_.next() * WET_GAIN * wet;
+            buf[i] += w;
+            if (side_ != nullptr) side_[i] += wide_.side(w);
         }
     }
     /// Empties the room and the pre-delay, and jumps to the parameter values.
     void reset() noexcept override {
         for (std::size_t k = 0; k < COMBS; ++k) comb_[k].clear(len(COMB_44K[k]));
+        wide_.line.clear();
         for (std::size_t k = 0; k < ALLPASSES; ++k) ap_[k].clear(len(AP_44K[k]));
         for (std::size_t i = 0; pre_ != nullptr && i < PRE_MAX; ++i) pre_[i] = 0.0f;
         set_targets(true);
@@ -110,6 +113,7 @@ private:
 
     Comb comb_[COMBS];
     AllPass ap_[ALLPASSES];
+    spidola::Widener wide_; // a stereo room where the platform has stereo
     float* pre_ = nullptr;
     std::size_t pw_ = 0;
     spidola::Ramp feedback_, damp_, mix_;

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -49,6 +50,15 @@ ImGuiKey key_of(uint k) {
     case kKeyEnd: return ImGuiKey_End;
     default: return ImGuiKey_None;
     }
+}
+
+/// Shows a folder in the system's file manager.
+void show_folder(const std::filesystem::path& p) {
+#ifdef _WIN32
+    ShellExecuteW(nullptr, L"open", p.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#else
+    std::system(("xdg-open \"" + p.string() + "\" &").c_str()); // the settings folder: no quotes in its path
+#endif
 }
 } // namespace
 
@@ -94,6 +104,12 @@ public:
                    std::to_string(getHeight()) + ", display scale " + std::to_string(scale_) + "\n";
         };
         hooks.report_dir = config_dir() / "reports";
+        hooks.open_folder = show_folder;
+        hooks.browse_preset = [this] {
+            FileBrowserOptions opts;
+            opts.title = "Import a Spidola preset (.txt)";
+            openFileBrowser(opts);
+        };
         screen_.reset(new Screen(static_cast<SpidolaPlugin*>(getPluginInstancePointer())->lab(), std::move(hooks)));
         last_ = std::chrono::steady_clock::now();
     }
@@ -125,6 +141,11 @@ protected:
         glClearColor(0.051f, 0.055f, 0.067f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+    }
+
+    /// The file chosen in the file browser, as a preset to import.
+    void uiFileBrowserSelected(const char* filename) override {
+        if (filename != nullptr) screen_->import_preset(utf8(filename));
     }
 
     /// Redraws at the host's idle rate, so meters, spectrum and tuner move.

@@ -23,7 +23,7 @@ if(OPENGL_FOUND AND (X11_FOUND OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
         COMMAND ${CMAKE_COMMAND} -DBASE=${font_dir} -DFILES=Roboto-Regular.ttf,ClimateCrisis-2015.ttf -DNAME=FONTS -DOUT=${fonts}
                 -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
         DEPENDS ${CMAKE_SOURCE_DIR}/sim/embed.cmake ${font_dir}/Roboto-Regular.ttf ${font_dir}/ClimateCrisis-2015.ttf VERBATIM)
-    dpf_add_plugin(spidola TARGETS vst3 clap UI_TYPE opengl
+    dpf_add_plugin(spidola TARGETS vst3 clap UI_TYPE opengl USE_FILE_BROWSER
         FILES_DSP spidola/spidola_plugin.cpp
         FILES_UI spidola/spidola_ui.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl2.cpp ${fonts})
     set_target_properties(dgl-opengl PROPERTIES CXX_EXTENSIONS ON) # DPF's window code uses GNU's typeof
@@ -33,6 +33,7 @@ if(OPENGL_FOUND AND (X11_FOUND OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     if(WIN32) # one file per format, without MinGW's runtime DLLs, as the lab
         target_link_options(spidola-vst3 PRIVATE -static)
         target_link_options(spidola-clap PRIVATE -static)
+        target_link_libraries(spidola PUBLIC shell32) # Open the presets folder
     endif()
 else()
     message(WARNING "The Spidola plugin is skipped: its window needs the OpenGL and X11 development files "

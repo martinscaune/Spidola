@@ -24,7 +24,7 @@ public:
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Takes 0.85 s of tape.
-    bool prepare(Arena& mem) noexcept override { return line_.init(mem, 40800); }
+    bool prepare(Arena& mem) noexcept override { return line_.init(mem, 40800) && wide_.init(mem); }
     /// Wobbling playback, filtered feedback, saturating record, mix.
     void process(float* buf) noexcept override {
         update(false);
@@ -37,12 +37,14 @@ public:
             const float loop = hp_.hp(lp_.lp(wet, tone_.next()), A_HP);
             const float rec = buf[i] + repeats_.next() * loop;
             line_.push(std::tanh(1.4f * rec + 0.08f) - BIAS_DC); // tape saturation, a little asymmetric
-            buf[i] += mix_.next() * 1.3f * wet;
+            const float w = mix_.next() * 1.3f * wet;
+            buf[i] += w;
+            if (side_ != nullptr) side_[i] += wide_.side(w);
         }
     }
     /// Empties the tape and jumps the knobs.
     void reset() noexcept override {
-        line_.clear();
+        line_.clear(), wide_.line.clear();
         lp_ = hp_ = OnePole{};
         update(true);
     }
@@ -57,6 +59,7 @@ private:
         ramp(tone_, lp_coef(1500.0f * std::exp2(2.0f * knob(4, jump) * 0.01f)), jump);
     }
     DelayLine line_;
+    Widener wide_; // stereo repeats where the platform has stereo
     OnePole lp_, hp_;
     Phase wow1_, wow2_, flut_;
     Ramp repeats_, mix_, wobble_, tone_;

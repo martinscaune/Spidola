@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -32,6 +33,18 @@ constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the 
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
 constexpr const char* UI_FONT = "fonts/Roboto-Regular.ttf";        // beside the program; made by tools/lab_fonts.py
 constexpr const char* TITLE_FONT = "fonts/ClimateCrisis-2015.ttf"; // the concept art's lettering
+constexpr SDL_DialogFileFilter NAM_FILTER = {"Neural Amp Modeler model", "nam"};
+constexpr SDL_DialogFileFilter PRESET_FILTER = {"Spidola preset", "txt"};
+
+std::mutex picked_mutex; // the file dialog answers on its own thread
+std::string picked;      // the chosen file, or "!" and the reason it failed
+
+/// The file dialog's answer: the chosen file, kept for the window's next frame.
+void on_picked(void*, const char* const* files, int) {
+    const std::lock_guard<std::mutex> lock(picked_mutex);
+    if (files == nullptr) picked = std::string("!") + SDL_GetError();
+    else if (files[0] != nullptr) picked = files[0]; // empty list: cancelled
+}
 
 } // namespace
 
@@ -54,8 +67,20 @@ int main(int argc, char** argv) {
     Lab lab;
     lab.loop_mem.reset(new std::int16_t[LOOP_SAMPLES]());
     lab.looper = std::make_unique<Looper>(lab.loop_mem.get(), LOOP_SAMPLES);
+    lab.loop_mem_r.reset(new std::int16_t[LOOP_SAMPLES]());
+    lab.looper_r = std::make_unique<Looper>(lab.loop_mem_r.get(), LOOP_SAMPLES);
+    lab.metronome = std::make_unique<Metronome>();
+    int count_bars = 1; // the looper's count-in in bars; 0: none
+    /// The looper's one button: a first recording waits for the count-in; pressed during it, the count-in is dropped.
+    auto loop_press = [&] {
+        if (lab.metronome->counting()) return lab.metronome->cancel();
+        if (lab.looper->state() == Looper::EMPTY && count_bars > 0) return lab.metronome->count_in(count_bars);
+        loopers(lab, &Looper::press);
+    };
     lab.amp_mem.reset(new float[AMP_MEM_FLOATS]());
     lab.amp = std::make_unique<Amp>(lab.amp_mem.get(), AMP_MEM_FLOATS);
+    lab.amp_mem_r.reset(new float[AMP_MEM_FLOATS]());
+    lab.amp_r = std::make_unique<Amp>(lab.amp_mem_r.get(), AMP_MEM_FLOATS); // the right side: the same model, a second time
     const std::filesystem::path autosave = config_dir() / "autosave.txt";
     if (first < argc) {
         const std::string err = sim::build_chain(lab.sw->live(), argc, argv, first);
@@ -110,8 +135,8 @@ int main(int argc, char** argv) {
                            sound.input().empty() ? "none" : sound.input().c_str());
     else std::printf("no audio: %s\n", sound.error().c_str());
     if (!audio && lab.use_file) { // e.g. a screenshot: run the file through the chain once so the spectrum shows it
-        std::vector<float> out(SCOPE_N);
-        process(nullptr, out.data(), std::uint32_t(SCOPE_N), &lab);
+        std::vector<float> l(SCOPE_N), r(SCOPE_N);
+        process(nullptr, l.data(), r.data(), std::uint32_t(SCOPE_N), &lab);
     }
     double autosave_at = 0.0;
     std::string autosaved = read_file(autosave);
@@ -138,7 +163,7 @@ int main(int argc, char** argv) {
 
     Hooks hooks;
     hooks.title = "SPĪDOLA LAB";
-    hooks.hint = "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it, or a .nam model for the amp";
+    hooks.hint = "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it, a .nam model for the amp, or a preset file";
     /// The audio system, its cycle and the input choice.
     hooks.status = [&](float s) {
         if (sound.ok()) { // not `audio`: PipeWire may stop answering later
@@ -155,7 +180,8 @@ int main(int argc, char** argv) {
         ImGui::SetNextItemWidth(250.0f * s);
         const std::string current = lab.use_file ? "File: " + std::filesystem::path(file_arg).filename().string()
                                                  : sound.input().empty() ? std::string("No input") : "Live: " + sound.input();
-        if (ImGui::BeginCombo("##input", current.c_str())) {
+        if (ImGui::BeginCombo("##input", current.c_str(), ImGuiComboFlags_HeightLarge)) {
+            heading("INPUT");
             for (const std::string& port : sound.inputs())
                 if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == sound.input())) {
                     sound.use_input(port);
@@ -164,6 +190,10 @@ int main(int argc, char** argv) {
             if (!lab.file.samples.empty() && ImGui::Selectable(("File: " + std::filesystem::path(file_arg).filename().string()).c_str(), lab.use_file))
                 edited(lab, [&] { lab.use_file = true; });
             ImGui::TextColored(vec(DIM), "Drop a 48 kHz WAV file on the window to add it");
+            ImGui::Separator();
+            heading("OUTPUT");
+            for (const std::string& out : sound.outputs())
+                if (ImGui::Selectable(("Out: " + out).c_str(), out == sound.output())) sound.use_output(out);
             ImGui::EndCombo();
         }
     };
@@ -183,7 +213,9 @@ int main(int argc, char** argv) {
             ImGui::AlignTextToFramePadding();
             if (models.empty()) ImGui::TextColored(vec(DIM), "No model");
             else ImGui::TextColored(vec(INK), "%s", models.back()->name.c_str());
-            ImGui::TextColored(vec(DIM, 0.8f), "%s", models.empty() ? "Drop a .nam file on the window" : models.back()->info.c_str());
+            ImGui::SameLine(w - ImGui::CalcTextSize("Load model...").x - 2.0f * ImGui::GetStyle().FramePadding.x);
+            if (ImGui::Button("Load model...")) SDL_ShowOpenFileDialog(on_picked, nullptr, window, &NAM_FILTER, 1, nullptr, false);
+            ImGui::TextColored(vec(DIM, 0.8f), "%s", models.empty() ? "Load a .nam file, or drop one on the window" : models.back()->info.c_str());
             float v = amp.input().get();
             ImGui::TextColored(vec(INK2), "Input");
             ImGui::PushID("ampin");
@@ -217,7 +249,8 @@ int main(int argc, char** argv) {
             ld->AddRectFilled(p, p + ImVec2(w, h), rgb(TRACK), 6.0f * s);
             if (frac > 0.0f) ld->AddRectFilled(p, p + ImVec2(w * std::min(frac, 1.0f), h), rgb(STATE_COL[st], 0.85f), 6.0f * s);
             char label[64];
-            if (st == Looper::RECORDING) std::snprintf(label, sizeof label, "Recording  %.1f s of %.0f s", double(pos), double(lp.capacity_s()));
+            if (lab.metronome->counting()) std::snprintf(label, sizeof label, "Count-in: %d", lab.metronome->beats_left());
+            else if (st == Looper::RECORDING) std::snprintf(label, sizeof label, "Recording  %.1f s of %.0f s", double(pos), double(lp.capacity_s()));
             else if (len > 0.0f) std::snprintf(label, sizeof label, "%s  %.1f / %.1f s", STATE[st], double(pos), double(len));
             else std::snprintf(label, sizeof label, "Empty: up to %.0f s", double(lp.capacity_s()));
             const ImVec2 t = ImGui::CalcTextSize(label);
@@ -226,27 +259,48 @@ int main(int argc, char** argv) {
             ImGui::PushStyleColor(ImGuiCol_Button, vec(NEXT_COL[st]));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, vec(NEXT_COL[st], 0.85f));
             ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
-            if (ImGui::Button(NEXT[st], {130.0f * s, 0})) lp.press();
+            if (ImGui::Button(lab.metronome->counting() ? "Cancel" : NEXT[st], {130.0f * s, 0})) loop_press();
             ImGui::PopStyleColor(3);
             ImGui::SameLine();
             ImGui::BeginDisabled(st == Looper::EMPTY);
-            if (ImGui::Button(st == Looper::STOPPED ? "Start" : "Stop", {90.0f * s, 0})) lp.stop();
+            if (ImGui::Button(st == Looper::STOPPED ? "Start" : "Stop", {90.0f * s, 0})) loopers(lab, &Looper::stop);
             ImGui::SameLine();
-            if (ImGui::Button("Clear", {-FLT_MIN, 0})) lp.clear();
+            if (ImGui::Button("Clear", {-FLT_MIN, 0})) loopers(lab, &Looper::clear);
             ImGui::EndDisabled();
             ImGui::TextColored(vec(INK2), "Loop level");
             float lv = lp.level().get();
             ImGui::PushID("looplevel");
             if (param_row(Looper::LEVEL, lv, w, s)) lp.level().set(lv);
             ImGui::PopID();
-            ImGui::TextColored(vec(DIM, 0.8f), "Keys: L record / play / overdub · K stop / start");
+            Metronome& mt = *lab.metronome;
+            if (toggle("click_on", mt.on(), ACCENT)) mt.set_on(!mt.on());
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(vec(INK2), "Click");
+            ImGui::SetItemTooltip("A metronome at the preset's tempo (C). Not recorded into the loop");
+            ImGui::SameLine();
+            constexpr const char* COUNTS[] = {"No count-in", "Count-in 1 bar", "Count-in 2 bars"};
+            ImGui::SetNextItemWidth(150.0f * s);
+            if (ImGui::BeginCombo("##count", COUNTS[count_bars])) {
+                for (int k = 0; k < 3; ++k)
+                    if (ImGui::Selectable(COUNTS[k], k == count_bars)) count_bars = k;
+                ImGui::EndCombo();
+            }
+            ImGui::SetItemTooltip("Clicks before the first recording starts, at the preset's tempo");
+            ImGui::SameLine();
+            float cl = mt.level().get();
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            if (ImGui::SliderFloat("##clicklevel", &cl, Metronome::LEVEL.min, Metronome::LEVEL.max, "%.0f dB")) mt.level().set(cl);
+            ImGui::SetItemTooltip("Click level");
+            ImGui::TextColored(vec(DIM, 0.8f), "Keys: L record / play / overdub · K stop / start · C click");
         }
         ImGui::EndChild();
     };
-    /// L = looper record/play/overdub, K = looper stop/start.
+    /// L = looper record/play/overdub, K = looper stop/start, C = click.
     hooks.keys = [&] {
-        if (ImGui::IsKeyPressed(ImGuiKey_L, false)) lab.looper->press();
-        if (ImGui::IsKeyPressed(ImGuiKey_K, false)) lab.looper->stop();
+        if (ImGui::IsKeyPressed(ImGuiKey_L, false)) loop_press();
+        if (ImGui::IsKeyPressed(ImGuiKey_C, false)) lab.metronome->set_on(!lab.metronome->on());
+        if (ImGui::IsKeyPressed(ImGuiKey_K, false)) loopers(lab, &Looper::stop);
     };
     /// The system, the audio, the amp and the looper, for a bug report.
     hooks.report = [&] {
@@ -261,7 +315,7 @@ int main(int argc, char** argv) {
           << "\n--- Audio ---\n";
         if (audio)
             r << "running: " << sound.sample_rate() << " Hz, " << sound.buffer_size() << " frames per cycle, round trip " << sound.latency() << " frames, input "
-              << (sound.input().empty() ? "none" : sound.input()) << ", whole blocks per cycle: " << (lab.direct ? "yes" : "no") << "\n";
+              << (sound.input().empty() ? "none" : sound.input()) << ", output " << (sound.output().empty() ? "none" : sound.output()) << ", whole blocks per cycle: " << (lab.direct ? "yes" : "no") << "\n";
         else r << "off: " << sound.error() << "\n";
         r << "input: " << (lab.use_file ? "file " + std::filesystem::path(file_arg).filename().string() : std::string("live")) << "\n"
           << "PIPEWIRE_QUANTUM: " << (std::getenv("PIPEWIRE_QUANTUM") ? std::getenv("PIPEWIRE_QUANTUM") : "-") << "\n"
@@ -273,6 +327,7 @@ int main(int argc, char** argv) {
     const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
     hooks.report_dir = (docs != nullptr ? utf8(docs) : config_dir()) / REPORT_DIR;
     hooks.open_folder = [](const std::filesystem::path& p) { SDL_OpenURL(("file://" + p.string()).c_str()); };
+    hooks.browse_preset = [&] { SDL_ShowOpenFileDialog(on_picked, nullptr, window, &PRESET_FILTER, 1, nullptr, false); };
     Screen screen(lab, std::move(hooks));
     if (!message.empty()) screen.say(message);
 
@@ -282,6 +337,7 @@ int main(int argc, char** argv) {
         const std::string err = sim::read_nam(utf8(path), *m);
         if (!err.empty()) return screen.say("Model " + utf8(path).filename().string() + ": " + err);
         lab.amp->use_model(&m->model);
+        lab.amp_r->use_model(&m->model);
         models.push_back(std::move(m));
         model_path = path;
         write_file(model_file, path);
@@ -289,28 +345,38 @@ int main(int argc, char** argv) {
     };
     if (const std::string p = read_file(model_file); !p.empty() && screenshot.empty()) load_model(p);
 
+    /// A dropped or chosen file: a .nam model for the amp, a .txt preset, or a WAV to loop as the input.
+    auto open_file = [&](const std::string& path) {
+        const std::string ext = utf8(path).extension().string();
+        if (ext == ".nam" || ext == ".NAM") return load_model(path);
+        if (ext == ".txt" || ext == ".TXT") return screen.import_preset(utf8(path));
+        sim::Audio a;
+        std::string err = sim::read_wav(path, a);
+        if (err.empty() && a.rate != int(SAMPLE_RATE)) err = path + " is " + std::to_string(a.rate) + " Hz; convert it to 48 kHz first";
+        if (err.empty()) {
+            edited(lab, [&] {
+                lab.file = std::move(a);
+                lab.file_pos = 0;
+                lab.use_file = true;
+            });
+            file_arg = path;
+            err = "Playing " + utf8(path).filename().u8string() + " in a loop";
+        }
+        screen.say(err);
+    };
+
     for (int frame = 0, done = 0; !done; ++frame) {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             ImGui_ImplSDL3_ProcessEvent(&ev);
             if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) done = 1;
-            if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && utf8(ev.drop.data).extension() == ".nam") {
-                load_model(ev.drop.data);
-            } else if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr) {
-                sim::Audio a;
-                std::string err = sim::read_wav(ev.drop.data, a);
-                if (err.empty() && a.rate != int(SAMPLE_RATE)) err = std::string(ev.drop.data) + " is " + std::to_string(a.rate) + " Hz; convert it to 48 kHz first";
-                if (err.empty()) {
-                    edited(lab, [&] {
-                        lab.file = std::move(a);
-                        lab.file_pos = 0;
-                        lab.use_file = true;
-                    });
-                    file_arg = ev.drop.data;
-                    err = "Playing " + std::filesystem::path(file_arg).filename().string() + " in a loop";
-                }
-                screen.say(err);
-            }
+            if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr) open_file(ev.drop.data);
+        }
+        {
+            const std::lock_guard<std::mutex> lock(picked_mutex);
+            if (!picked.empty() && picked[0] == '!') screen.say("Cannot open the file browser: " + picked.substr(1));
+            else if (!picked.empty()) open_file(picked);
+            picked.clear();
         }
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();

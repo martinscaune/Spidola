@@ -45,8 +45,9 @@ public:
     /// Jumps the volume and every block's parameters to their targets, e.g. after loading a preset.
     void snap() noexcept;
     /// Processes one block (audio thread). `in` may equal `out`. The loop buffers are this block
-    /// period's SEND/RETURN converter buffers, or nullptr where there is no hardware loop.
-    void process(const float* in, float* out, const float* loop_ret, float* loop_send) noexcept;
+    /// period's SEND/RETURN converter buffers, or nullptr where there is no hardware loop. `side`, if given, receives
+    /// the stereo effects' side signal ((left − right) / 2), faded and scaled like the main output.
+    void process(const float* in, float* out, const float* loop_ret, float* loop_send, float* side = nullptr) noexcept;
 
 private:
     struct Slot {
@@ -62,7 +63,7 @@ private:
     Automation auto_[MAX_SLOTS][MAX_PARAMS];
     double beats_ = 0.0; // the beat clock: beats since start, for synced LFOs
     float gain_ = 1.0f;  // master gain at the end of the last block
-    float dry_[BLOCK];
+    float dry_[BLOCK], side_tmp_[BLOCK];
 };
 
 } // namespace spidola

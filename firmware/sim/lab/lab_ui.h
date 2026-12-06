@@ -6,6 +6,7 @@
 #include "core/dsp.h"
 #include "core/engine.h"
 #include "core/looper.h"
+#include "core/metronome.h"
 #include "core/tuner.h"
 #include "sim/preset_folder.h"
 #include "sim/wav.h"
@@ -33,6 +34,7 @@ constexpr float AMP_W = 360.0f;                         // px: the amp panel bet
 constexpr std::uint32_t AMP_COLOUR = 0xc0874f;          // the amp panel's accent: tolex brown
 constexpr bool LOOPER_AFTER_CHAIN = true; // true: the loop keeps the tone it was played with (like Kemper's "post"); false: before the chain
 constexpr std::size_t SCOPE_N = 4096;     // samples per spectrum: 85 ms, 11.7 Hz per bin
+constexpr float MUTE_FADE_MS = 5.0f;      // ms: mute fades in and out this fast, so it does not click
 
 // Colours of the concept art's screen (0xRRGGBB).
 constexpr std::uint32_t BG = 0x0d0e11, PANEL = 0x141519, TILE = 0x1a1b20, EDGE = 0x2c2e35, TRACK = 0x25272d,
@@ -53,7 +55,7 @@ struct Lab {
     std::unique_ptr<std::byte[]> mem[2];
     std::unique_ptr<Engine> engines[2];  // the playing chain and the spare the next preset loads into
     std::unique_ptr<ChainSwitch> sw;     // crossfades between them, with spillover
-    Limiter limiter;                     // the output's safety limiter, after the looper
+    Limiter limiter, limiter_r;          // the output's safety limiters (left, right), after the looper
     std::atomic<unsigned> pause_gen{0}, ack_gen{0}; // odd pause_gen: the window is editing, audio is silent
     std::atomic<bool> busy{false};                  // the audio thread is inside process()
     std::atomic<unsigned> chain_gen{0};             // raised when the chain is replaced from outside the window
@@ -61,21 +63,31 @@ struct Lab {
     std::size_t file_pos = 0;
     bool use_file = false;
     bool always_buffer = false;              // true: always one block of delay, so a plugin's latency stays constant
-    float fin[BLOCK] = {}, fout[BLOCK] = {}; // block buffers for cycles that are not a multiple of BLOCK
+    float fin[BLOCK] = {}, fout[2][BLOCK] = {}; // block buffers (input; left, right) for cycles that are not a multiple of BLOCK
     std::size_t fpos = 0;
     std::atomic<bool> direct{true};          // true: cycles are whole blocks, so the lab adds no delay
+    std::atomic<bool> mute{false};           // silences the output; the tuner still listens
+    float mute_gain = 1.0f;                  // audio thread only: the output's gain on its way to mute
     std::atomic<float> peak_in{0.0f}, peak_out{0.0f}, cpu_avg{0.0f}, cpu_max{0.0f};
     std::atomic<float> scope_in[SCOPE_N], scope_out[SCOPE_N]; // the last samples, for the spectrum
     std::atomic<std::uint32_t> scope_pos{0};                   // next write index into the scope rings
     std::unique_ptr<std::int16_t[]> loop_mem;                  // the looper's memory (SDRAM on the pedal)
-    std::unique_ptr<Looper> looper;                            // outside the chain: presets never touch it (lab only)
+    std::unique_ptr<std::int16_t[]> loop_mem_r;                // the right side's loop
+    std::unique_ptr<Looper> looper, looper_r;                  // outside the chain: presets never touch them (lab only); commands go to both
+    std::unique_ptr<Metronome> metronome;                      // clicks and the looper's count-in, never recorded (lab only)
     std::unique_ptr<float[]> amp_mem;                          // the amp model's history (SDRAM on the pedal)
-    std::unique_ptr<Amp> amp;                                  // after the chain, outside the presets (lab only)
+    std::unique_ptr<float[]> amp_mem_r;
+    std::unique_ptr<Amp> amp, amp_r; // after the chain, outside the presets (lab only); amp_r, the right side, follows amp's settings
 };
 
-/// The audio callback: input → chain, amp and looper in BLOCK pieces → limiter → output, plus meters and the
+/// The audio callback: input → chain (stereo at its end) → amp, looper, click, limiter and mute per side → left and right outputs, plus meters and the
 /// spectrum rings. No heap, locks or I/O.
-void process(const float* in, float* out, std::uint32_t frames, void* user);
+void process(const float* in, float* out_l, float* out_r, std::uint32_t frames, void* user);
+/// Sends a looper command (press, stop, clear) to both sides' loopers, so they stay in step.
+inline void loopers(Lab& lab, void (Looper::*cmd)() noexcept) {
+    if (lab.looper) (lab.looper.get()->*cmd)();
+    if (lab.looper_r) (lab.looper_r.get()->*cmd)();
+}
 
 /// Runs `edit` while the audio thread stays out of the chain, so blocks can be loaded and moved safely: it waits
 /// until the audio thread has seen the pause or is not running.
@@ -123,6 +135,7 @@ struct Hooks {
     std::function<std::string()> report;            // the program's part of a bug report: system, audio, amp, looper
     std::filesystem::path report_dir;               // where bug reports go
     std::function<void(const std::filesystem::path&)> open_folder; // shows a folder; empty: the path is only shown
+    std::function<void()> browse_preset;            // opens a file browser; the chosen file goes to Screen::import_preset
     const char* hint;                               // the footer's hint
 };
 
@@ -153,9 +166,12 @@ public:
     void draw(ImFont* lettering, float s);
     /// Shows a message in the footer for a few seconds.
     void say(const std::string& m);
+    /// Plays a preset file from anywhere and saves it among the presets, under a new name if one is taken.
+    void import_preset(const std::filesystem::path& file);
 
 private:
     void load_preset(std::string name);
+    bool play(const std::string& name, const std::string& text);
     void tap();
     std::filesystem::path write_report(const std::string& words);
     void save_loop();

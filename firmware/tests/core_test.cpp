@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol, the amp.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the metronome, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol, the amp.
 #include "core/amp.h"
 #include "core/chain_switch.h"
 #include "core/control.h"
 #include "core/engine.h"
 #include "core/looper.h"
+#include "core/metronome.h"
 #include "core/preset_store.h"
 #include "core/tuner.h"
 #include "core/registry.h"
@@ -179,6 +180,50 @@ void test_looper() {
         lp.process(buf);
     }
     CHECK(lp.state() == Looper::EMPTY && lp.length_s() == 0.0f && buf[BLOCK - 1] == 0.0f, "clear must fade out and empty the loop");
+}
+
+/// A one-bar count-in at 120 BPM clicks on samples 0, 24000, 48000 and 72000, ends at the next downbeat (96000) and then
+/// stays silent with the metronome off; a cancelled count-in never ends; switched on, it clicks every beat at the set level.
+void test_metronome() {
+    Metronome m;
+    float buf[BLOCK];
+    std::vector<std::size_t> onsets;
+    std::size_t ended_at = 0;
+    std::size_t quiet_run = 100; // silent samples so far: a click starts after at least 100
+    auto run = [&](std::size_t blocks, std::size_t from) {
+        float peak = 0.0f;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            for (float& v : buf) v = 0.0f;
+            if (m.process(buf, 120.0f)) ended_at = (from + b) * BLOCK;
+            for (std::size_t i = 0; i < BLOCK; ++i) {
+                if (buf[i] != 0.0f && quiet_run >= 100) onsets.push_back((from + b) * BLOCK + i);
+                quiet_run = buf[i] == 0.0f ? quiet_run + 1 : 0;
+                peak = std::fmax(peak, std::fabs(buf[i]));
+            }
+        }
+        return peak;
+    };
+    m.count_in(1);
+    CHECK(m.counting(), "a count-in must be running right after it is asked for");
+    const float peak = run(6000, 0); // 4 s
+    CHECK(onsets.size() >= 4 && onsets[0] <= 1 && onsets[1] / 100 == 240 && onsets[2] / 100 == 480 && onsets[3] / 100 == 720,
+          "count-in clicks at %zu, %zu, %zu, %zu", onsets.size() > 0 ? onsets[0] : 0, onsets.size() > 1 ? onsets[1] : 0,
+          onsets.size() > 2 ? onsets[2] : 0, onsets.size() > 3 ? onsets[3] : 0);
+    CHECK(onsets.size() == 4, "the metronome is off: no clicks after the count-in, got %zu clicks", onsets.size());
+    CHECK(ended_at / BLOCK == 96000 / BLOCK, "the count-in must end at the downbeat after it (block %zu), ended at block %zu", 96000 / BLOCK, ended_at / BLOCK);
+    CHECK(!m.counting(), "the count-in must be over");
+    CHECK(peak > 0.2f && peak <= 0.252f, "click peak %g at -12 dB", double(peak));
+    m.count_in(2);
+    run(100, 6000);
+    m.cancel();
+    ended_at = 0;
+    run(9000, 6100); // 6 s: longer than the two bars would have lasted
+    CHECK(!m.counting() && ended_at == 0, "a cancelled count-in must not end (start the looper), ended at %zu", ended_at);
+    onsets.clear();
+    m.set_on(true);
+    run(3000, 15100); // 2 s: four beats
+    CHECK(onsets.size() == 4 && onsets[1] - onsets[0] == 24000, "on at 120 BPM: %zu clicks, %zu samples apart", onsets.size(),
+          onsets.size() > 1 ? onsets[1] - onsets[0] : 0);
 }
 
 /// Guitar-like tones (rich in harmonics) from 41 Hz to 988 Hz are found within 1 cent; silence and noise give none.
@@ -568,6 +613,7 @@ int main() {
     test_loop(*e);
     test_registry(*e);
     test_looper();
+    test_metronome();
     test_tuner();
     test_automation(*e);
     test_switch();

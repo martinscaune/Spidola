@@ -31,7 +31,8 @@ public:
     /// With audio stopped: makes the switch state match live() at once.
     void settle() noexcept;
     /// One block (audio thread). The FX loop buffers go to the live engine only.
-    void process(const float* in, float* out, const float* loop_ret, float* loop_send) noexcept;
+    /// `side`, if given, receives the stereo side signal, crossfaded like the output.
+    void process(const float* in, float* out, const float* loop_ret, float* loop_send, float* side = nullptr) noexcept;
 
 private:
     Engine* e_[2];
@@ -41,7 +42,7 @@ private:
     float x_ = 1.0f;                     // audio thread: crossfade position, 0 (old) → 1 (new)
     float tail_ = 1.0f;                  // audio thread: the old engine's output level while it is cut
     int quiet_ = 0, spill_ = 0;          // audio thread: blocks the tail has been quiet, blocks it has rung
-    float in_[BLOCK], old_[BLOCK];
+    float in_[BLOCK], old_[BLOCK], old_side_[BLOCK];
 };
 
 } // namespace spidola

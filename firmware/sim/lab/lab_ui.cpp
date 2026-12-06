@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The lab's screen and audio path, shared by the Spidola Lab program and the Spidola plugin.
 #include "sim/lab/lab_ui.h"
+#include "imgui_internal.h" // ImRect and a drop target over the whole chain
 #include "core/registry.h"
 #include "platform/host/host.h"
 #include "sim/chain_args.h"
@@ -51,6 +52,7 @@ constexpr const char* HOME_VAR = "HOME";
 #endif
 constexpr const char* PEDAL_DEFAULT_NAME = "Lab"; // preset name on the pedal when the name box is empty
 constexpr double BLOCK_US = 1e6 * double(BLOCK) / double(SAMPLE_RATE); // µs of real time per block
+constexpr float MUTE_STEP = 1000.0f / (MUTE_FADE_MS * float(SAMPLE_RATE)); // gain change per sample while muting
 
 /// One colour per category: the stripe on a pedal, its light and its sliders. COMP, DRV, LOOP and DLY as in the concept.
 struct Category {
@@ -61,7 +63,7 @@ constexpr Category CATEGORIES[] = {
     {"Utility", 0x4fc1c6}, {"Dynamics", 0xffc81f}, {"Overdrive", 0xe8281e}, {"Distortion", 0xff4d8d},
     {"Fuzz", 0xa646ff},    {"Octave", 0xd68cff},   {"Filter", 0x8bd43a},    {"Chorus", 0x3fa9ff},
     {"Flanger", 0x6a6cff}, {"Phaser", 0x2ed39a},   {"Tremolo", 0xffa3c4},   {"Delay", 0xff7b0f},
-    {"Reverb", 0xfff1d2}};
+    {"Rotary", 0xd9a066},  {"Reverb", 0xfff1d2}};
 
 /// The colour of an effect's category (dim grey if the category has none).
 std::uint32_t colour_of(const EffectInfo& info) {
@@ -107,6 +109,17 @@ bool write_file(const std::filesystem::path& p, const std::string& text) {
     return bool(f);
 }
 
+/// `text` cut to `width` px with "..." at the end, or unchanged if it fits.
+std::string fit(const std::string& text, float width) {
+    if (ImGui::CalcTextSize(text.c_str()).x <= width) return text;
+    std::string t = text;
+    while (!t.empty() && ImGui::CalcTextSize((t + "...").c_str()).x > width) {
+        t.pop_back();
+        while (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xC0) == 0x80) t.pop_back(); // whole UTF-8 characters
+    }
+    return t + "...";
+}
+
 /// A name that is safe as a file name: letters, digits, space, '-' and '_' kept, the rest turned into '_'.
 std::string clean_name(const char* name) {
     std::string n;
@@ -138,21 +151,41 @@ Lab::Lab() {
     sw = std::make_unique<ChainSwitch>(*engines[0], *engines[1]);
 }
 
-/// The audio callback: input → chain, amp and looper in BLOCK pieces → limiter → output, plus meters and the spectrum rings. No heap, locks or I/O.
-void process(const float* in, float* out, std::uint32_t frames, void* user) {
+/// The audio callback: input → chain, amp, looper and clicks in BLOCK pieces → limiter → output, plus meters and the spectrum rings. No heap, locks or I/O.
+void process(const float* in, float* out_l, float* out_r, std::uint32_t frames, void* user) {
     Lab& lab = *static_cast<Lab*>(user);
     host::flush_denormals();
     lab.busy.store(true); // before reading the pause: edited() checks the two in the other order
     const unsigned gen = lab.pause_gen.load();
     const bool paused = gen & 1u; // the window is changing the chain: it stays silent, but the looper plays on
     if (paused) lab.ack_gen.store(gen, std::memory_order_release);
-    auto run = [&](float* blk_in, float* blk_out) { // one block through the looper and the chain, in their order
-        if (!LOOPER_AFTER_CHAIN && lab.looper) lab.looper->process(blk_in);
-        if (paused) std::fill(blk_out, blk_out + BLOCK, 0.0f);
-        else lab.sw->process(blk_in, blk_out, nullptr, nullptr);
-        if (lab.amp) lab.amp->process(blk_out);
-        if (LOOPER_AFTER_CHAIN && lab.looper) lab.looper->process(blk_out);
-        lab.limiter.process(blk_out);
+    const bool muted = lab.mute.load(std::memory_order_relaxed);
+    auto run = [&](float* blk_in, float* l, float* r) { // one block through the chain, then left and right each through amp, looper and limiter
+        if (!LOOPER_AFTER_CHAIN && lab.looper) lab.looper->process(blk_in); // before the chain: mono
+        float side[BLOCK], click[BLOCK] = {};
+        if (paused) std::fill(l, l + BLOCK, 0.0f), std::fill(side, side + BLOCK, 0.0f);
+        else lab.sw->process(blk_in, l, nullptr, nullptr, side);
+        for (std::size_t j = 0; j < BLOCK; ++j) r[j] = l[j] - side[j], l[j] += side[j]; // the stereo effects' width
+        if (lab.amp) {
+            if (lab.amp_r) { // the right side's amp follows the left one's settings
+                lab.amp_r->set_on(lab.amp->on());
+                lab.amp_r->input().set(lab.amp->input().get());
+                lab.amp_r->level().set(lab.amp->level().get());
+                lab.amp_r->process(r);
+            }
+            lab.amp->process(l);
+        }
+        if (LOOPER_AFTER_CHAIN && lab.looper) lab.looper->process(l);
+        if (LOOPER_AFTER_CHAIN && lab.looper_r) lab.looper_r->level().set(lab.looper->level().get()), lab.looper_r->process(r);
+        if (lab.metronome && lab.metronome->process(click, lab.sw->live().tempo().get())) loopers(lab, &Looper::press); // count-in over
+        lab.limiter.process(l);
+        lab.limiter_r.process(r);
+        const float target = muted ? 0.0f : 1.0f;
+        for (std::size_t j = 0; j < BLOCK; ++j) { // the click, then mute: a straight fade over MUTE_FADE_MS
+            lab.mute_gain += std::clamp(target - lab.mute_gain, -MUTE_STEP, MUTE_STEP);
+            l[j] = lab.mute_gain * (l[j] + click[j]);
+            r[j] = lab.mute_gain * (r[j] + click[j]);
+        }
     };
     const std::uint32_t pos = lab.scope_pos.load(std::memory_order_relaxed);
     float pin = 0.0f, pout = 0.0f;
@@ -168,7 +201,7 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
                 pin = std::max(pin, std::fabs(buf[j]));
             }
             const auto t0 = std::chrono::steady_clock::now();
-            run(buf, out + k);
+            run(buf, out_l + k, out_r + k);
             us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
             ++blocks;
             k += std::uint32_t(BLOCK);
@@ -177,10 +210,10 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
         lab.fin[lab.fpos] = paused ? 0.0f : source(lab, in, k);
         lab.scope_in[(pos + k) & (SCOPE_N - 1)].store(lab.fin[lab.fpos], std::memory_order_relaxed);
         pin = std::max(pin, std::fabs(lab.fin[lab.fpos]));
-        out[k] = lab.fout[lab.fpos];
+        out_l[k] = lab.fout[0][lab.fpos], out_r[k] = lab.fout[1][lab.fpos];
         if (++lab.fpos == BLOCK) {
             const auto t0 = std::chrono::steady_clock::now();
-            run(lab.fin, lab.fout);
+            run(lab.fin, lab.fout[0], lab.fout[1]);
             us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
             ++blocks;
             lab.fpos = 0;
@@ -188,8 +221,8 @@ void process(const float* in, float* out, std::uint32_t frames, void* user) {
         ++k;
     }
     for (std::uint32_t k = 0; k < frames; ++k) {
-        pout = std::max(pout, std::fabs(out[k]));
-        lab.scope_out[(pos + k) & (SCOPE_N - 1)].store(out[k], std::memory_order_relaxed);
+        pout = std::max({pout, std::fabs(out_l[k]), std::fabs(out_r[k])});
+        lab.scope_out[(pos + k) & (SCOPE_N - 1)].store(0.5f * (out_l[k] + out_r[k]), std::memory_order_relaxed);
     }
     lab.scope_pos.store(pos + frames, std::memory_order_release);
     lab.direct.store(direct, std::memory_order_relaxed);
@@ -733,6 +766,11 @@ void Screen::say(const std::string& m) {
 void Screen::load_preset(std::string name) { // a copy: Space passes loaded_before, which this changes
     std::string text;
     presets.read(name, text);
+    if (play(name, text)) say("Loaded \"" + name + "\"");
+}
+
+/// Loads preset text into the spare chain and switches to it; false (and a message) if it does not load.
+bool Screen::play(const std::string& name, const std::string& text) {
     std::string err = text.empty() ? "the file is missing or empty" : "";
     ChainSwitch& sw = *lab.sw;
     if (!sw.spare_free()) sw.cut(); // a tail from the last switch is still ringing: fade it out
@@ -743,10 +781,23 @@ void Screen::load_preset(std::string name) { // a copy: Space passes loaded_befo
     if (err.empty()) sw.swap();
     cards = read_chain(sw.live());
     sel = cards.empty() ? -1 : std::clamp(sel, 0, int(cards.size()) - 1);
-    if (!err.empty()) return say("Preset \"" + name + "\": " + err);
+    if (!err.empty()) {
+        say("Preset \"" + name + "\": " + err);
+        return false;
+    }
     std::snprintf(preset, sizeof preset, "%s", name.c_str());
     if (name != loaded_now) loaded_before = loaded_now, loaded_now = name;
-    say("Loaded \"" + name + "\"");
+    return true;
+}
+
+void Screen::import_preset(const std::filesystem::path& file) {
+    const std::string text = read_file(file);
+    std::string base = clean_name(file.stem().u8string().c_str()), old;
+    if (base.empty()) base = "Imported";
+    std::string name = base;
+    for (int k = 2; presets.read(name, old) && old != text; ++k) name = base + " " + std::to_string(k); // never overwrite a different preset
+    if (!play(name, text)) return;
+    say(presets.write(name, text) ? "Imported \"" + name + "\" into " + presets.dir().string() : "Could not write the preset to " + presets.dir().string());
 }
 
 /// One tap of tap tempo: the average of the last TAP_COUNT taps sets the live preset's tempo.
@@ -816,7 +867,7 @@ void Screen::draw(ImFont* lettering, float s) {
     }
 
     // Keys, unless a text box has them: Space = the other of the last two presets, 1–9 = the preset loop,
-    // L = looper record/play/overdub, K = looper stop/start, T = tap tempo, Delete = remove the selected pedal.
+    // L = looper record/play/overdub, K = looper stop/start, T = tap tempo, M = mute, Delete = remove the selected pedal.
     if (!message.empty() && (history.empty() || history.back().second != message)) { // remember what the footer said
         history.emplace_back(ImGui::GetTime(), message);
         if (history.size() > REPORT_HISTORY) history.erase(history.begin());
@@ -828,6 +879,7 @@ void Screen::draw(ImFont* lettering, float s) {
                 std::size_t(k) < loop.size())
                 load_preset(loop[std::size_t(k)]);
         if (ImGui::IsKeyPressed(ImGuiKey_T, false)) tap();
+        if (ImGui::IsKeyPressed(ImGuiKey_M, false)) lab.mute.store(!lab.mute.load());
         if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && sel >= 0) {
             cards.erase(cards.begin() + sel);
             sel = std::min(sel, int(cards.size()) - 1);
@@ -852,10 +904,17 @@ void Screen::draw(ImFont* lettering, float s) {
     ImGui::SameLine(0.0f, 18.0f * s);
     float vol = lab.sw->live().volume().get();
     ImGui::PushID("volume");
-    if (param_row(Engine::VOLUME, vol, 230.0f * s, s)) lab.sw->live().volume().set(vol);
+    if (param_row(Engine::VOLUME, vol, 150.0f * s, s)) lab.sw->live().volume().set(vol);
     ImGui::PopID();
     ImGui::SameLine();
     ImGui::TextColored(vec(DIM), "Volume");
+    ImGui::SameLine(0.0f, 12.0f * s);
+    const bool muted = lab.mute.load();
+    ImGui::PushStyleColor(ImGuiCol_Button, muted ? vec(BAD) : ImGui::GetStyleColorVec4(ImGuiCol_Button));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, muted ? vec(BAD, 0.85f) : ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
+    if (ImGui::Button(muted ? "MUTED" : "Mute")) lab.mute.store(!muted);
+    ImGui::PopStyleColor(2);
+    ImGui::SetItemTooltip("Silences the output, e.g. while talking (key M). The tuner still listens");
 
     shown_in = std::max(lab.peak_in.exchange(0.0f), shown_in * 0.93f);
     shown_out = std::max(lab.peak_out.exchange(0.0f), shown_out * 0.93f);
@@ -885,6 +944,13 @@ void Screen::draw(ImFont* lettering, float s) {
         for (const std::string& name : names)
             if (ImGui::Selectable(name.c_str(), name == loaded_now)) load_preset(name);
         if (names.empty()) ImGui::TextColored(vec(DIM), "No presets yet: type a name and press Save");
+        ImGui::Separator();
+        if (hooks.browse_preset && ImGui::Selectable("Import a preset file...")) hooks.browse_preset();
+        if (hooks.open_folder && ImGui::Selectable("Open the presets folder")) {
+            std::error_code ec;
+            std::filesystem::create_directories(presets.dir(), ec);
+            hooks.open_folder(presets.dir());
+        }
         ImGui::EndCombo();
     }
     ImGui::SameLine();
@@ -930,31 +996,56 @@ void Screen::draw(ImFont* lettering, float s) {
     heading("PRESET LOOP");
     ImGui::SameLine();
     ImGui::TextColored(vec(DIM, 0.7f), " keys 1-9, Space");
-    int move = -1, dir = 0, drop = -1;
-    for (std::size_t k = 0; k < loop.size(); ++k) {
-        const bool now = loop[k] == loaded_now, before = loop[k] == loaded_before;
-        ImGui::PushID(int(k));
-        if (now) {
-            ImGui::PushStyleColor(ImGuiCol_Header, vec(ACCENT));
-            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, vec(ACCENT, 0.85f));
-            ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
+    int move = -1, dir = 0, drop = -1, loop_from = -1, loop_to = -1;
+    { // one column, or two when the list would push the Add button out of the panel
+        const ImVec2 top = ImGui::GetCursorPos();
+        const float row_h = ImGui::GetTextLineHeightWithSpacing(), spacing = ImGui::GetStyle().ItemSpacing.x;
+        const float room = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing();
+        const std::size_t rows = loop.size() * row_h <= room ? std::max<std::size_t>(loop.size(), 1) : (loop.size() + 1) / 2;
+        const float col_w = loop.size() > rows ? (ImGui::GetContentRegionAvail().x - spacing) / 2.0f : ImGui::GetContentRegionAvail().x;
+        for (std::size_t k = 0; k < loop.size(); ++k) {
+            const bool now = loop[k] == loaded_now, before = loop[k] == loaded_before;
+            ImGui::PushID(int(k));
+            ImGui::SetCursorPos({top.x + float(k / rows) * (col_w + spacing), top.y + float(k % rows) * row_h});
+            if (now) {
+                ImGui::PushStyleColor(ImGuiCol_Header, vec(ACCENT));
+                ImGui::PushStyleColor(ImGuiCol_HeaderHovered, vec(ACCENT, 0.85f));
+                ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
+            }
+            const float space_w = before ? ImGui::CalcTextSize("Space").x + 8.0f * s : 0.0f;
+            const std::string label = std::to_string(k + 1) + "  " + loop[k], shown = fit(label, col_w - space_w - 4.0f * s);
+            if (ImGui::Selectable((shown + "##item").c_str(), now, ImGuiSelectableFlags_None, {col_w, 0.0f})) load_preset(loop[k]);
+            if (now) ImGui::PopStyleColor(3);
+            if (shown != label) ImGui::SetItemTooltip("%s", loop[k].c_str());
+            if (before) {
+                const ImVec2 r = ImGui::GetItemRectMax(), t = ImGui::CalcTextSize("Space");
+                ImGui::GetWindowDrawList()->AddText({r.x - t.x - 6.0f * s, r.y - t.y - 2.0f * s}, rgb(ACCENT), "Space");
+            }
+            if (ImGui::BeginDragDropSource()) { // drag onto another entry to take its place
+                const int from = int(k);
+                ImGui::SetDragDropPayload("SPIDOLA_LOOP", &from, sizeof from);
+                ImGui::TextUnformatted(loop[k].c_str());
+                ImGui::EndDragDropSource();
+            }
+            if (ImGui::BeginDragDropTarget()) {
+                if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("SPIDOLA_LOOP")) loop_from = *static_cast<const int*>(pl->Data), loop_to = int(k);
+                ImGui::EndDragDropTarget();
+            }
+            if (ImGui::BeginPopupContextItem("menu")) {
+                if (ImGui::MenuItem("Move up", nullptr, false, k > 0)) move = int(k), dir = -1;
+                if (ImGui::MenuItem("Move down", nullptr, false, k + 1 < loop.size())) move = int(k), dir = 1;
+                if (ImGui::MenuItem("Remove from the loop")) drop = int(k);
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
         }
-        if (ImGui::Selectable((std::to_string(k + 1) + "    " + loop[k]).c_str(), now)) load_preset(loop[k]);
-        if (now) ImGui::PopStyleColor(3);
-        if (before) {
-            const ImVec2 r = ImGui::GetItemRectMax(), t = ImGui::CalcTextSize("Space");
-            ImGui::GetWindowDrawList()->AddText({r.x - t.x - 6.0f * s, r.y - t.y - 2.0f * s}, rgb(ACCENT), "Space");
-        }
-        if (ImGui::BeginPopupContextItem("menu")) {
-            if (ImGui::MenuItem("Move up", nullptr, false, k > 0)) move = int(k), dir = -1;
-            if (ImGui::MenuItem("Move down", nullptr, false, k + 1 < loop.size())) move = int(k), dir = 1;
-            if (ImGui::MenuItem("Remove from the loop")) drop = int(k);
-            ImGui::EndPopup();
-        }
-        ImGui::PopID();
+        ImGui::SetCursorPos({top.x, top.y + float(loop.empty() ? 0 : rows) * row_h});
     }
-    if (move >= 0) {
-        std::swap(loop[std::size_t(move)], loop[std::size_t(move + dir)]);
+    if (move >= 0) loop_from = move, loop_to = move + dir;
+    if (loop_from >= 0 && loop_from != loop_to) {
+        const std::string moved = loop[std::size_t(loop_from)];
+        loop.erase(loop.begin() + loop_from);
+        loop.insert(loop.begin() + loop_to, moved);
         save_loop();
     }
     if (drop >= 0) {
@@ -1093,13 +1184,6 @@ void Screen::draw(ImFont* lettering, float s) {
             ImGui::TextColored(vec(colour_of(info)), "%s", info.name);
             ImGui::EndDragDropSource();
         }
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("SPIDOLA_PEDAL")) {
-                drag_from = *static_cast<const int*>(pl->Data);
-                drag_to = int(i);
-            }
-            ImGui::EndDragDropTarget();
-        }
         if (ImGui::BeginPopupContextItem("menu")) {
             if (ImGui::MenuItem(c.bypass ? "Switch on" : "Switch off")) {
                 c.bypass = !c.bypass;
@@ -1112,14 +1196,31 @@ void Screen::draw(ImFont* lettering, float s) {
         if (ImGui::IsItemHovered() && int(i) != sel) dl->AddRect(p, p + ImVec2(tw, th), rgb(INK2, 0.5f), 8.0f * s, ImDrawFlags_None, 1.5f * s);
         ImGui::PopID();
     }
+    if (const ImGuiPayload* dragged = ImGui::GetDragDropPayload(); dragged != nullptr && dragged->IsDataType("SPIDOLA_PEDAL") && n > 0) {
+        // A pedal is being dragged: it goes into the gap nearest the mouse in the row under it, shown by a bar.
+        const bool lower = two && io.MousePos.y > y0 + th + ROW_GAP * s / 2.0f;
+        const std::size_t first = lower ? top : 0, last = lower ? n : top;
+        std::size_t gap = first;
+        while (gap < last && tile_pos(gap).x + tw / 2.0f < io.MousePos.x) ++gap;
+        const float bx = gap < last ? tile_pos(gap).x - cg / 2.0f : tile_pos(last - 1).x + tw + cg / 2.0f, by = lower ? y1 : y0;
+        const int from = *static_cast<const int*>(dragged->Data);
+        if (ImRect(o, o + area).Contains(io.MousePos) && int(gap) != from && int(gap) != from + 1) // a move, not its own place
+            dl->AddRectFilled({bx - 3.0f * s, by - 6.0f * s}, {bx + 3.0f * s, by + th + 6.0f * s}, rgb(ACCENT), 3.0f * s);
+        if (ImGui::BeginDragDropTargetCustom(ImRect(o, o + area), ImGui::GetID("chain_drop"))) {
+            if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("SPIDOLA_PEDAL", ImGuiDragDropFlags_AcceptNoDrawDefaultRect))
+                drag_from = *static_cast<const int*>(pl->Data), drag_to = int(gap);
+            ImGui::EndDragDropTarget();
+        }
+    }
     ImGui::SetCursorScreenPos(o);
     ImGui::Dummy(area);
     ImGui::EndChild();
-    if (drag_from >= 0 && drag_from != drag_to) {
+    if (drag_from >= 0 && drag_to != drag_from && drag_to != drag_from + 1) { // drag_to: the gap before card drag_to
         const Card moved = cards[std::size_t(drag_from)];
         cards.erase(cards.begin() + drag_from);
-        cards.insert(cards.begin() + drag_to, moved);
-        sel = drag_to;
+        const int at = drag_to > drag_from ? drag_to - 1 : drag_to;
+        cards.insert(cards.begin() + at, moved);
+        sel = at;
         rebuild = true;
     }
     if (remove >= 0) {

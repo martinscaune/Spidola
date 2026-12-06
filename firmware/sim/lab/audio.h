@@ -7,13 +7,14 @@
 
 namespace spidola::lab {
 
-constexpr bool ONLY_INTERFACES = true; // list only external audio interfaces: a laptop's own sound chip may fail at the lab's short cycles
+constexpr bool ONLY_INTERFACES = true; // inputs (and on Linux outputs) only from external audio interfaces: a laptop's own sound chip may fail at the lab's short cycles
+constexpr const char* OUT_PAIR = " + ";  // joins the two outputs of a pair in its name
 constexpr const char* NO_INTERFACE = "no audio interface found. Plug in a USB audio interface (such as a Focusrite) and start the lab again";
 
-/// One mono input and one mono output (sent to the first two outputs); the system's audio thread calls `process`.
+/// One mono input and a stereo output (an output pair); the system's audio thread calls `process`.
 class Audio {
 public:
-    using Process = void (*)(const float* in, float* out, std::uint32_t frames, void* user);
+    using Process = void (*)(const float* in, float* out_l, float* out_r, std::uint32_t frames, void* user);
 
     /// Opens the audio system with the first input and the outputs; see ok() and error(). A null `name` keeps audio off.
     Audio(const char* name, Process process, void* user);
@@ -39,13 +40,19 @@ public:
     void use_input(const std::string& name);
     /// The input in use.
     const std::string& input() const { return input_; }
+    /// The outputs to choose from: an interface's output pairs, or output devices (left and right).
+    std::vector<std::string> outputs() const;
+    /// Sends the output to `name` (one of outputs()) instead of the current one.
+    void use_output(const std::string& name);
+    /// The output in use.
+    const std::string& output() const { return output_; }
 
 private:
     struct Impl;
     Impl* d_ = nullptr;
     Process process_;
     void* user_;
-    std::string input_, error_;
+    std::string input_, output_, error_;
 };
 
 } // namespace spidola::lab

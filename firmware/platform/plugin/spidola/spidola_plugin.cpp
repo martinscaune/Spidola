@@ -31,12 +31,12 @@ void SpidolaPlugin::setState(const char*, const char* value) { spidola::lab::loa
 void SpidolaPlugin::activate() {
     lab_->fpos = 0;
     std::fill(lab_->fin, lab_->fin + spidola::BLOCK, 0.0f);
-    std::fill(lab_->fout, lab_->fout + spidola::BLOCK, 0.0f);
+    for (float* f : lab_->fout) std::fill(f, f + spidola::BLOCK, 0.0f);
 }
 
 /// The host's samples through the lab's audio path.
 void SpidolaPlugin::run(const float** inputs, float** outputs, uint32_t frames) {
-    spidola::lab::process(inputs[0], outputs[0], frames, lab_.get());
+    spidola::lab::process(inputs[0], outputs[0], outputs[1], frames, lab_.get());
 }
 
 /// Called by DPF to create the plugin.

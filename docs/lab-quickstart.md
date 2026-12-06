@@ -15,7 +15,8 @@ The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, 
 ## Sound
 - Plug the guitar into your audio interface (a USB interface such as a Focusrite works best; a laptop's own input is noisy and slow).
 - The lab only works with an audio interface: the computer's own sound chip is not offered. Plug the interface in before starting the lab.
-- Pick the input in the **Input** menu at the top left. On a Focusrite Solo the guitar jack is **input 2**.
+- Pick the input in the **Input** menu at the top left. On a Focusrite Solo the guitar jack is **input 2**. The outputs are at the bottom of the same menu; on Windows and macOS your computer's own headphone jack is there too (a little more delay than the interface).
+- The sound is **stereo**: chorus, delays, reverbs and the Rotary Speaker spread left and right. Put them at the end of the chain.
 - Set the interface to **48 kHz** if its software lets you.
 - The top line shows the delay from input to output ("round trip"). Under about 10 ms feels instant.
 - **Windows:** the lab uses your interface's **ASIO** driver (Focusrite's comes with Focusrite Control). Set the buffer to **64 or 128 samples** in the interface's own control panel, then start the lab again. Close other music programs first: an ASIO driver often serves only one program at a time. If the top line says **WASAPI** instead of ASIO, the driver did not start (the reason is shown); it still works, but with more delay.
@@ -23,15 +24,17 @@ The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, 
 
 ## Use it
 - The first start opens with the maker's chain, presets and preset loop; change them as you like, they are yours.
-- **+ Add effect** adds a pedal; click a pedal to edit it, drag it to move it, click its light to switch it on or off.
+- **+ Add effect** adds a pedal; click a pedal to edit it, drag it into the gap where you want it, click its light to switch it on or off.
 - **Knobs:** type a value in the box and press Enter; right-click a slider to reset it.
 - **SYNC** (on time and speed knobs): the knob picks a note value (1/4, dotted 1/8, …) and follows the tempo.
 - **LFO** (on every knob): the knob moves by itself between two values, at a rate in Hz or in time with the tempo. Try it on the wah's Pedal.
 - **Tempo** (top right of the chain): drag, double-click to type, or tap it with **T**. Each preset keeps its own tempo.
-- **Presets:** type a name and **Save**; **Load** brings one back. Add presets to the **preset loop** (top right): keys **1–9** load them, **Space** switches between the last two. Switching never cuts the sound, and delay and reverb tails ring on.
-- **Looper** (bottom right): **L** records, plays and overdubs; **K** stops and starts. It keeps playing when you change presets, so you can play a backing part and solo over it.
+- **Presets:** type a name and **Save**; **Load** brings one back. Add presets to the **preset loop** (top right): keys **1–9** load them, **Space** switches between the last two; drag one onto another to reorder. Switching never cuts the sound, and delay and reverb tails ring on.
+- **Looper** (bottom right): **L** records, plays and overdubs; **K** stops and starts. It keeps playing when you change presets, so you can play a backing part and solo over it. With **Count-in** set, the first recording waits for one or two bars of clicks, so you have time to get your hands on the guitar. **Click** (key **C**) is a metronome at the preset's tempo; it is never recorded.
+- **Mute** (beside Volume, key **M**): silence while you talk; the tuner still works.
+- **Share a preset:** send the preset's `.txt` file (Load → Open the presets folder). The other person uses **Load → Import a preset file...** or drops it on the window, and it sounds the same.
 - **Tuner** (top): always on. **A4 440 Hz** changes the reference pitch.
-- **Amp** (bottom, beside the looper): plays a Neural Amp Modeler capture of a real amp after your pedals. Drop a `.nam` file on the window (free captures are shared on sites such as ToneHunt); it stays when you switch presets. The lab keeps the last one.
+- **Amp** (bottom, beside the looper): plays a Neural Amp Modeler capture of a real amp after your pedals. Press **Load model...** and pick a `.nam` file (unzip it first if it came in a zip), or drop one on the window. Free captures are shared on sites such as ToneHunt; it stays when you switch presets. The lab keeps the last one.
 - **Volume Leveler** (Add effect → Utility) at the end of the chain makes every preset equally loud.
 
 ## In a DAW (the plugin)

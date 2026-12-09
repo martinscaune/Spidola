@@ -17,7 +17,7 @@ public:
         {"tone", "Tone", "%", 0.0f, 100.0f, 50.0f, false},
         {"level", "Level", "dB", -40.0f, 12.0f, -10.0f, false},
     };
-    static constexpr EffectInfo INFO = {"screamer", "Screamer Drive", PARAMS, std::size(PARAMS), "Overdrive"};
+    static constexpr EffectInfo INFO = {"screamer", "Green Drive", PARAMS, std::size(PARAMS), "Overdrive"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Gain branch (720 Hz high-pass, ×gain, 51 pF roll-off) clipped by the feedback diodes, plus the dry signal.

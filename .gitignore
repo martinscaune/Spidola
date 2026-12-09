@@ -30,3 +30,9 @@ hardware/datasheets/
 # Python
 .venv/
 __pycache__/
+
+# Part files downloaded from SnapEDA: kept locally, not shared (docs/third-party.md); KiCad's own libraries replace them
+hardware/lib/3dmodels/
+hardware/lib/Spidola.pretty/AO3407A.kicad_mod
+hardware/lib/Spidola.pretty/LMR51430YFDDCR.kicad_mod
+hardware/lib/Spidola.pretty/SMAJ20A.kicad_mod

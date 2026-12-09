@@ -327,6 +327,7 @@ int main(int argc, char** argv) {
     const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
     hooks.report_dir = (docs != nullptr ? utf8(docs) : config_dir()) / REPORT_DIR;
     hooks.open_folder = [](const std::filesystem::path& p) { SDL_OpenURL(("file://" + p.string()).c_str()); };
+    hooks.open_url = [](const std::string& u) { SDL_OpenURL(u.c_str()); };
     hooks.browse_preset = [&] { SDL_ShowOpenFileDialog(on_picked, nullptr, window, &PRESET_FILTER, 1, nullptr, false); };
     Screen screen(lab, std::move(hooks));
     if (!message.empty()) screen.say(message);

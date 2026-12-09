@@ -18,7 +18,7 @@ public:
         {"speed", "Speed", "Hz", 0.1f, 10.0f, 0.8f, true},
         {"feedback", "Feedback", "%", 0.0f, 100.0f, 0.0f, false},
     };
-    static constexpr EffectInfo INFO = {"phase90", "Phase 90 Phaser", PARAMS, std::size(PARAMS), "Phaser"};
+    static constexpr EffectInfo INFO = {"phase90", "Script Phaser", PARAMS, std::size(PARAMS), "Phaser"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Sweeps the stages and mixes them with the dry signal.

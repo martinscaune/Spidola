@@ -19,7 +19,7 @@ public:
         {"color", "Color", "%", 0.0f, 85.0f, 45.0f, false},
         {"matrix", "Filter Matrix", "%", 0.0f, 100.0f, 0.0f, false},
     };
-    static constexpr EffectInfo INFO = {"mistress", "Mistress Flanger", PARAMS, std::size(PARAMS), "Flanger"};
+    static constexpr EffectInfo INFO = {"mistress", "Shimmer Flanger", PARAMS, std::size(PARAMS), "Flanger"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Takes 20 ms of delay line.

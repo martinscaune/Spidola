@@ -3,18 +3,18 @@
 The owner's six goals, as phases. Tick tasks when they are done.
 - `[owner]` marks tasks that need the owner: a decision, money or hands.
 - Phases 3 and 4 run in parallel. The firmware starts on the PC and a dev board, long before the PCB arrives.
-- Open questions (Qn) are listed in [README §6](../README.md#6-open-questions).
+- Open questions (Qn) are listed in [open-questions.md](open-questions.md).
 - Area tags: `fw` software, `hw` hardware, `mech` enclosure, `open` open-source sharing. Tasks without one count only in the overall bar.
 
 ## Progress
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████▌░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (69/125 tasks)
-Software     ██████████████████▉░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (34/54 tasks)
-Hardware     ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (21/38 tasks)
+Overall      ████████████████▋░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (72/130 tasks)
+Software     ███████████████████░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (36/57 tasks)
+Hardware     ████████████████▏░░░░░░░░░░░░░┃░░░░░░░░░░┃  54 % of v1 (21/39 tasks)
 Enclosure    ████████████░░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  40 % of v1 (4/10 tasks)
-Open source  ██████████████░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  47 % of v1 (7/15 tasks)
+Open source  ███████████████░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  50 % of v1 (8/16 tasks)
 ```
 *Counted from the ticked tasks below by `tools/roadmap_progress.py`; each task counts the same. The v2 stretch fills once its tasks are listed ([versions.md](versions.md)).*
 <!-- /progress -->
@@ -68,7 +68,7 @@ Open source  ██████████████░░░░░░░░�
 - [x] `mech` Front-panel layout: screen top left, three identical knobs (SELECT, VALUE, VOLUME) top right, footswitches bottom left and right (owner, 2026-11-28)
 - [x] `mech` Q5: BACK and SAVE buttons kept (owner, 2026-11-28)
 - [ ] `mech` Sketch the front panel (footswitches, knobs, buttons, screen, jacks); this fixes the enclosure size
-- [ ] Freeze the v1 scope and record it in README Decisions
+- [ ] Freeze the v1 scope and record it in [decisions.md](decisions.md)
 
 ## Phase 2: hardware architecture and parts
 - [ ] `hw` Block diagram: signal path (in, send, return, out, bypass relay), power, control
@@ -103,7 +103,8 @@ Open source  ██████████████░░░░░░░░�
 - [ ] `hw` `[owner]` TAC5242 symbol and footprint (RGE0024R: 24 pins, 2.1 mm exposed pad, 4 corner ground pads; datasheet p. 58–59)
 - [ ] `hw` `[owner]` Symbol values set to exact part numbers
 - [ ] `hw` `[owner]` Footprint check and allocation, after the schematic and before layout: every part checked against its datasheet; draw the missing ones (FC68148, FH28-50S, PEC11R) and fix wrong ones
-- [ ] `open` `[owner]` Confirm the source and license of the downloaded footprints and 3D models in `hardware/lib/` (README §7) before the repo goes public
+- [x] `open` `[owner]` Downloaded footprints and 3D models in `hardware/lib/`: from SnapEDA; taken out of git, KiCad's own libraries instead (2026-12-09)
+- [ ] `hw` `[owner]` Use KiCad's own footprints for the parts that had SnapEDA ones, and check each against its datasheet: AO3407A → `Package_TO_SOT_SMD:SOT-23`, SMAJ20A → `Diode_SMD:D_SMA`, LMR51430 (DDC) → `Package_TO_SOT_SMD:TSOT-23-6`
 - [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
 - [ ] `hw` Layout:
   - keep the analogue and digital sections apart,
@@ -125,8 +126,8 @@ Open source  ██████████████░░░░░░░░�
 - [x] `fw` First four simple effects with tests: drive, tremolo, delay, filter (2026-12-02)
 - [x] `fw` Graphical test bench `spidola-lab`: chain cards, sliders, bypass, reorder, meters, CPU, live audio or a looped WAV (2026-12-02)
 - [x] `fw` `[owner]` Try `spidola-lab` with the Focusrite: latency and UI good enough for testing (2026-12-03)
-- [x] `fw` GoldenDrive (owner's overdrive), Centaur (Klon-style) and a 7-band EQ (2026-12-03)
-- [ ] `fw` `[owner]` Listen to GoldenDrive and Centaur against the real pedals and give feedback (tone, clipping, levels)
+- [x] `fw` GoldenDrive (owner's overdrive), Transparent Drive (Klon-style) and a 7-band EQ (2026-12-03)
+- [ ] `fw` `[owner]` Listen to GoldenDrive and Transparent Drive against the real pedals and give feedback (tone, clipping, levels)
 - [x] `fw` Reverb and noise gate; EQ narrowed to ±6 dB; typed values in the test bench (2026-12-03)
 - [x] `fw` Effect library: two models of well-known pedals per kind (compressor, overdrive, distortion, fuzz, octave, filter, chorus, flanger, phaser, tremolo, delay, reverb), 27 effects in all; placeholders deleted, `gain` hidden as the template (2026-12-03)
 - [x] `fw` Test bench: presets (save, load, clear) and an autosave that restores the last session (2026-12-03)
@@ -168,7 +169,7 @@ Open source  ██████████████░░░░░░░░�
   - [x] Stereo at the end of the chain in the lab and the plugin, one amp per side (2026-12-06)
   - [ ] `[owner]` Try the new things by ear: Rotary Speaker (speeds, ramp, horn depth), stereo, click and count-in, output choice (also the computer's own on Windows), mute
   - [x] Preset loop in two columns when it fills the height; long names shortened (2026-12-06)
-- [ ] `fw` `[owner]` The Linux build from source failed on the owner's PC (the CI package worked): send the error
+- [x] `fw` `[owner]` The Linux build from source failed on the owner's PC (the CI package worked): it built on a second try (2026-12-06)
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)
@@ -185,12 +186,16 @@ Open source  ██████████████░░░░░░░░�
 - [ ] `fw` Firmware update over USB from the browser (P2)
 - [x] `open` Tutorial: "write your first effect" (P4), `docs/tutorial-first-effect.md`
 - [x] `fw` CI: GitHub Actions builds and tests every push on Linux, Windows and macOS, and packages the lab (2026-12-04; first run pending)
+- [ ] `fw` Release workflow: pushing a version tag builds the lab and the plugin on Linux, Windows and macOS and attaches them to a draft GitHub Release
+- [ ] `open` `[owner]` Make the repository public (GitHub → Settings → General → Danger Zone → Change visibility); README rewritten for visitors, docs split (2026-12-09)
+- [ ] `fw` `[owner]` First lab and plugin release (1.2.0): a walk-through of tags and releases first; the owner publishes
+- [x] `fw` Update notice: at most once a day the lab and the plugin ask GitHub for the latest release and show "x.y.z is available" with a link; an off switch; needs the repo to be public (2026-12-09)
 
 ## Phase 5: assemble, test, improve
 - [ ] `hw` `[owner]` Assemble rev A
 - [ ] `mech` `[owner]` Drill and finish the enclosure; fit the panel print, knobs and footswitches
 - [ ] `hw` Bring-up: power rails, clocks, codec, pass-through, then each input and output
-- [ ] `hw` Measure against the targets in requirements §4, and log the numbers in the README
+- [ ] `hw` Measure against the targets in requirements §4, and log the numbers in the changelog
 - [ ] `hw` Noise hunt: ground loops, switching converters, display/SPI noise
 - [ ] `[owner]` Play it at a rehearsal and a gig, and take notes
 - [ ] `hw` List the rev B changes, and go back to Phase 3 if needed

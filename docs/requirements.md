@@ -2,7 +2,7 @@
 
 - Drafted on 2026-11-28 from the owner's notes and the old needs study in `old/`.
 - **Next step:** the owner reviews the priorities and targets, then we freeze the v1 scope (roadmap, Phase 1).
-- Open questions are numbered Q1, Q2, … and listed in [README §6](../README.md#6-open-questions).
+- Open questions are numbered Q1, Q2, … and listed in [open-questions.md](open-questions.md).
 
 **Priorities:**
 - **Must:** v1 is not done without it.

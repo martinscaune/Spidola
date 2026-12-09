@@ -1,6 +1,6 @@
 # Firmware architecture
 
-How the code is organised, how to add an effect, and how to run effects on the PC before the pedal exists. Build commands are in the [README](../README.md#3-how-to-build).
+How the code is organised, how to add an effect, and how to run effects on the PC before the pedal exists. Build commands are in the [README](../README.md#build-from-source).
 
 ## 1. Layers and folders
 | Folder | What it holds | May use hardware? |
@@ -37,7 +37,7 @@ An effect is one class, `fx::<name>::Effect`, derived from `spidola::Effect`, in
 | Member | When it runs | Rules |
 |---|---|---|
 | `static constexpr ParamSpec PARAMS[]` | — | at most 10; id, name, unit, range, default, log scale |
-| `static constexpr EffectInfo INFO` | — | id (must equal the folder name, checked at compile time), display name with the kind of effect in it (e.g. "Screamer Drive"), parameters, category (e.g. "Delay": the menu group and the colour) |
+| `static constexpr EffectInfo INFO` | — | id (must equal the folder name, checked at compile time), display name with the kind of effect in it (e.g. "Green Drive"), parameters, category (e.g. "Delay": the menu group and the colour) |
 | `bool prepare(Arena& mem)` | once, before audio | take delay lines with `mem.floats(n)`; return false if they do not fit |
 | `void process(float* buf)` | every block, audio thread | 32 samples in place; no heap, locks, I/O or `printf` |
 | `void reset()` | on load and `snap()` | clear delay lines and filters; recompute values cached from parameters |
@@ -153,7 +153,7 @@ The chain is mono, as on the pedal. A stereo effect also writes a **side signal*
 - **Accuracy and cost:** `core_test` checks tones from 41 Hz to 988 Hz within 1 cent (all found within 0.01 Hz), and silence and noise give no note. One estimate takes 0.77 ms on the development PC, once per screen frame; pedal numbers come with the dev board.
 
 ## 5. The effects
-Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. `gain` (Level) is also the template for new effects.
+Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. Names too close to a product's name were changed on 2026-12-09 (Dyno Comp, Centaur, Screamer, Face Fuzz, Muff, Octavia, CE Chorus, Mistress, Phase 90); the ids stayed, so presets keep working. `gain` (Level) is also the template for new effects.
 
 | Kind | Effect (`id`) | Models | Parameters | How |
 |---|---|---|---|---|
@@ -161,25 +161,25 @@ Each one models a well-known pedal or studio unit: two per kind of effect, and i
 | | Level (`gain`) | volume pedal | Level ±24 dB | a clean gain, ramped per block |
 | | Volume Leveler (`leveler`) | automatic level matching | Window 1–10 s, Max boost 0–30 dB | slow RMS gain towards −23 dBFS, peaks capped at −3 dBFS (see below) |
 | | Hiss Reducer (`hiss`) | single-ended noise reduction (Rocktron Hush, Boss NS-2 family) | Threshold, Depth, Filter, Release | a 12 dB/octave low-pass opened by the treble above Filter, plus a 1:2 expander below Threshold; no added latency (see below) |
-| Compressor | Dyno Comp (`dyno_comp`) | MXR Dyna Comp | Sensitivity, Output | OTA gain 1/(1 + k·envelope): 4 ms attack lets the pick through, 300 ms release |
+| Compressor | Squash Comp (`dyno_comp`) | MXR Dyna Comp | Sensitivity, Output | OTA gain 1/(1 + k·envelope): 4 ms attack lets the pick through, 300 ms release |
 | | Smooth Comp (`smooth_comp`) | optical studio compressor (LA-2A family) | Compression, Gain, Blend | 4:1 with a 10 dB soft knee; release slows the longer it compresses, like an opto cell; parallel blend |
 | Overdrive | GoldenDrive (`golden_drive`) | the owner's two-op-amp MOSFET overdrive | Gain, Tone, Volume | each RC network a one-pole filter, op-amp rails and the clipper as smooth curves |
-| | Centaur Drive (`centaur`) | Klon Centaur (ElectroSmash) | Gain, Treble, Output | clean path blended with a germanium-clipped path, 18 V summing, treble shelf |
-| | Screamer Drive (`screamer`) | Ibanez TS808 | Drive, Tone, Level | 720 Hz high-pass into the clipping feedback loop (the mid hump), diodes added to the dry signal, tone filter |
+| | Transparent Drive (`centaur`) | Klon Centaur (ElectroSmash) | Gain, Treble, Output | clean path blended with a germanium-clipped path, 18 V summing, treble shelf |
+| | Green Drive (`screamer`) | Ibanez TS808 | Drive, Tone, Level | 720 Hz high-pass into the clipping feedback loop (the mid hump), diodes added to the dry signal, tone filter |
 | Distortion | Rodent Distortion (`rodent`) | ProCo RAT | Distortion, Filter, Volume | op-amp gain up to ×2000 limited by its gain-bandwidth, hard diodes to ground, RC filter |
 | | Dist One Distortion (`dist_one`) | Boss DS-1 | Dist, Tone, Level | transistor booster, op-amp gain, hard clip, tone blend of a 234 Hz low-pass and a 1.6 kHz high-pass |
-| Fuzz | Face Fuzz (`face_fuzz`) | Dallas Fuzz Face | Fuzz, Bias, Volume | two-transistor gain with an asymmetric, envelope-starved clip ("sputter" at low bias) |
-| | Muff Fuzz (`muff`) | Electro-Harmonix Big Muff Pi | Sustain, Tone, Volume | booster, two diode-clipped stages, the mid-scoop tone stack, recovery stage |
-| Octave | Octavia Octave Fuzz (`octavia`) | Roger Mayer Octavia | Fuzz, Volume | clip, then a full-wave rectifier: the octave up |
+| Fuzz | Round Fuzz (`face_fuzz`) | Dallas Fuzz Face | Fuzz, Bias, Volume | two-transistor gain with an asymmetric, envelope-starved clip ("sputter" at low bias) |
+| | Ram Fuzz (`muff`) | Electro-Harmonix Big Muff Pi | Sustain, Tone, Volume | booster, two diode-clipped stages, the mid-scoop tone stack, recovery stage |
+| Octave | Haze Octave Fuzz (`octavia`) | Roger Mayer Octavia | Fuzz, Volume | clip, then a full-wave rectifier: the octave up |
 | | Octave Down (`octave_down`) | Boss OC-2 | Direct, Oct 1, Oct 2 | tracking filter and flip-flops dividing by 2 and 4, shaped by the playing envelope |
 | Filter | Cry Wah (`wah`) | Dunlop Cry Baby | Pedal, Resonance, Volume | resonant band-pass 350 Hz–2.2 kHz; Pedal will follow the expression input |
 | | Envelope Filter (`env_filter`) | Musitronics Mu-Tron III | Sensitivity, Peak, LP/BP, Up/Down | envelope sweeps a state-variable filter 220 Hz–4 kHz |
 | EQ | Graphic EQ (`eq`) | graphic EQ | 7 bands ±6 dB, Level | octave-wide peak biquads |
-| Chorus | CE Chorus (`ce_chorus`) | Boss CE-2 | Rate, Depth | bucket-brigade delay 3.5–11.5 ms, triangle LFO, BBD filters, 50/50 mix |
+| Chorus | BBD Chorus (`ce_chorus`) | Boss CE-2 | Rate, Depth | bucket-brigade delay 3.5–11.5 ms, triangle LFO, BBD filters, 50/50 mix |
 | | Clone Chorus (`clone_chorus`) | Electro-Harmonix Small Clone | Rate, Depth | deeper sine sweep 2–14 ms, darker |
 | Flanger | Jet Flanger (`jet_flanger`) | A/DA Flanger | Manual, Width, Speed, Regen | exponential sweep, ±95 % feedback with soft saturation |
-| | Mistress Flanger (`mistress`) | Electro-Harmonix Electric Mistress | Rate, Range, Color, Filter Matrix | slow sweep; Filter Matrix stops the LFO and Range sets the notch by hand |
-| Phaser | Phase 90 Phaser (`phase90`) | MXR Phase 90 | Speed, Feedback | four all-pass stages sweeping 180 Hz–2.2 kHz, the "script" feedback |
+| | Shimmer Flanger (`mistress`) | Electro-Harmonix Electric Mistress | Rate, Range, Color, Filter Matrix | slow sweep; Filter Matrix stops the LFO and Range sets the notch by hand |
+| Phaser | Script Phaser (`phase90`) | MXR Phase 90 | Speed, Feedback | four all-pass stages sweeping 180 Hz–2.2 kHz, the "script" feedback |
 | | Vibe Phaser (`vibe`) | Shin-ei Uni-Vibe | Speed, Intensity, Chorus/Vibrato | four all-passes with unequal capacitors, a lamp lighting the photocells (slow, uneven sweep) |
 | Tremolo | Opto Tremolo (`opto_trem`) | Fender opto tremolo | Speed, Intensity | lamp and photocell lag: a soft, "choppy" pulse |
 | | Harmonic Tremolo (`harmonic_trem`) | Fender brownface harmonic vibrato | Speed, Intensity, Crossover | lows and highs pulse in opposite phase |
@@ -194,13 +194,13 @@ Each one models a well-known pedal or studio unit: two per kind of effect, and i
 - **Level:** every default gives the same RMS level as the input within ±0.5 dB for plucked notes at −26 dBFS RMS (−6 dBFS peaks), except the tremolos (−4 dB, inherent) and the effects that only add a wet signal (+0.4…+1.7 dB).
 - **THD of a 220 Hz tone at −23 dBFS RMS**, gain at 0 / default / 100 %:
 
-  | Screamer | Rodent | Dist One | Face Fuzz | Muff | GoldenDrive | Centaur |
+  | Green | Rodent | Dist One | Round Fuzz | Ram | GoldenDrive | Transparent |
   |---|---|---|---|---|---|---|
   | 10 / 18 / 31 % | 0.8 / 34 / 35 % | 14 / 25 / 30 % | 24 / 43 / 46 % | 5 / 26 / 27 % | 1.4 / 17 / 26 % | 4.8 / 16 / 42 % |
-- **Octaves:** Octavia's octave is 18 dB above the fundamental with Fuzz at 0 and 5 dB above at 60 % (more fuzz, less pure, as on the pedal); Octave Down turns 196 Hz into 98 Hz.
+- **Octaves:** Haze Octave Fuzz's octave is 18 dB above the fundamental with Fuzz at 0 and 5 dB above at 60 % (more fuzz, less pure, as on the pedal); Octave Down turns 196 Hz into 98 Hz.
 - **Delays:** echoes land at the set time; the first is −4.7 dBFS (analog) and −2.6 dBFS (tape) for a −6 dBFS impulse.
 - **Reverb tails (RT60):** Room 1.3 s, Spring 0.8 s, Plate 3.1 s (4.2 s at decay 100 %).
-- **Compressors:** a 20 dB step at the input comes out as 5.5 dB (Dyno Comp) and 7.4 dB (Smooth Comp).
+- **Compressors:** a 20 dB step at the input comes out as 5.5 dB (Squash Comp) and 7.4 dB (Smooth Comp).
 - **Wah:** peak at 346 Hz, 907 Hz and 2140 Hz with the pedal at 0, 50 and 100 %.
 - **CPU on the development PC:** 0.05–2.3 µs per 32-sample block, at most 0.35 % (Vibe). Pedal numbers come with the dev board.
 
@@ -212,7 +212,7 @@ Each one models a well-known pedal or studio unit: two per kind of effect, and i
 
 The models convert samples to volts (full scale = 2.83 V peak, the codec's 2 Vrms) so the clipping thresholds and rails keep their real values. They are approximations: no oversampling and no exact diode equations, to stay light. Measured on the PC with a 220 Hz tone at −20 dBFS:
 
-| Gain | GoldenDrive THD | Centaur THD |
+| Gain | GoldenDrive THD | Transparent Drive THD |
 |---|---|---|
 | 0 % | 1.4 % | 4.8 % |
 | 50 % | 16.5 % | 26.7 % |
@@ -234,14 +234,14 @@ Sounds differ in loudness by knob settings and by input level; the master volume
   | Chain | RMS without | RMS with the leveler | Highest peak with it |
   |---|---|---|---|
   | Noise Gate → Plate Reverb | −43.7 … −25.7 dBFS | −24.0 dBFS | −4.0 dBFS |
-  | Smooth Comp → Centaur → Screamer → Spring | −26.7 … −22.9 dBFS | −23.0 dBFS | −14.0 dBFS |
-  | Muff Fuzz | −28.1 … −26.8 dBFS | −23.0 dBFS | −16.7 dBFS |
-  | Octavia | −27.4 … −25.2 dBFS | −23.1 … −23.2 dBFS | −15.8 dBFS |
+  | Smooth Comp → Transparent Drive → Green Drive → Spring | −26.7 … −22.9 dBFS | −23.0 dBFS | −14.0 dBFS |
+  | Ram Fuzz | −28.1 … −26.8 dBFS | −23.0 dBFS | −16.7 dBFS |
+  | Haze Octave Fuzz | −27.4 … −25.2 dBFS | −23.1 … −23.2 dBFS | −15.8 dBFS |
 
   CPU on the development PC: 0.22 µs per block (0.03 %).
 
 ### The hiss reducer
-Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss comes out at −58.9 dBFS after Dyno Comp and at −45.3 dBFS after Dyno Comp → Screamer Drive (defaults). A gate cannot help while a soft note holds it open. The hiss reducer works on what the note does not cover:
+Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss comes out at −58.9 dBFS after Squash Comp and at −45.3 dBFS after Squash Comp → Green Drive (defaults). A gate cannot help while a soft note holds it open. The hiss reducer works on what the note does not cover:
 - **Filter:** a high-pass at Filter feeds a "treble" envelope. When the playing has treble above Threshold, the low-pass opens fully (20 kHz, reached 20 dB above Threshold); when only hiss is up there, it closes to Filter. A soft clean note has little above 2–3 kHz, so the hiss there goes and the note stays.
 - **Expander:** below Threshold the level falls 1:2 (−10 dB of input, −20 dB out), at most by Depth, so hiss between notes fades instead of being cut.
 - **Where:** after the compressor and the drives, before delay and reverb (their tails then fade naturally).
@@ -251,8 +251,8 @@ Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss 
   | Chain before it | Hiss alone | Hiss above 6 kHz under a −40 dBFS note | That note's level |
   |---|---|---|---|
   | Smooth Comp | −21.2 dB | −25.6 dB | −0.0 dB |
-  | Smooth Comp → Screamer Drive | −9.6 dB | −21.3 dB | −0.1 dB |
-  | Dyno Comp → Screamer Drive, Threshold −35 dB | −11.0 dB | −24.0 dB | −0.1 dB |
+  | Smooth Comp → Green Drive | −9.6 dB | −21.3 dB | −0.1 dB |
+  | Squash Comp → Green Drive, Threshold −35 dB | −11.0 dB | −24.0 dB | −0.1 dB |
 
   On a real guitar recording (no added hiss) the bands below 6 kHz change by at most 0.2 dB. CPU on the development PC: 0.70 µs per block (0.11 %).
 
@@ -298,7 +298,7 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 - The simulator prints the peak level and the CPU time per block on this PC.
 
 **In a DAW: the Spidola plugin** (`build/bin/spidola.vst3` or `spidola.clap`; owner, 2026-12-04):
-1. Point the DAW at `build/bin`, or link the bundle into `~/.vst3` or `~/.clap`. Use the DAW's own download, not a Flatpak (README "How to build").
+1. Point the DAW at `build/bin`, or link the bundle into `~/.vst3` or `~/.clap`. Use the DAW's own download, not a Flatpak (README, "Build from source").
 2. Set the project to 48 kHz. At another rate the window says so in red.
    - **Short cycles:** with JACK on PipeWire the DAW gets PipeWire's default cycle of 1024 frames (21.3 ms), about 40–60 ms in and out. Start the DAW as the lab starts itself: `PIPEWIRE_QUANTUM=64/48000 /opt/REAPER/reaper` (1.3 ms cycles; use 128 if it crackles).
 3. Put Spidola on a guitar track. Its window is the lab's screen: chain, + Add effect, knobs with SYNC and LFO, tempo and Tap, presets, the preset loop with keys 1–9 and Space, Send to pedal, spectrum, tuner and Report a bug (saved in `~/.config/spidola/reports/`).

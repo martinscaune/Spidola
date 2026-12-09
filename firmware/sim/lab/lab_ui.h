@@ -10,6 +10,7 @@
 #include "core/tuner.h"
 #include "sim/preset_folder.h"
 #include "sim/wav.h"
+#include "sim/lab/update_check.h"
 #ifndef IMGUI_DEFINE_MATH_OPERATORS
 #define IMGUI_DEFINE_MATH_OPERATORS // ImVec2 arithmetic
 #endif
@@ -136,6 +137,7 @@ struct Hooks {
     std::filesystem::path report_dir;               // where bug reports go
     std::function<void(const std::filesystem::path&)> open_folder; // shows a folder; empty: the path is only shown
     std::function<void()> browse_preset;            // opens a file browser; the chosen file goes to Screen::import_preset
+    std::function<void(const std::string&)> open_url; // opens a web page in the browser
     const char* hint;                               // the footer's hint
 };
 
@@ -196,6 +198,7 @@ private:
     std::vector<float> spec_in, spec_out;
     double cpu_max_reset = 0.0;
     char preset[64] = "";
+    UpdateCheck updates; // the footer's notice of a newer release
 };
 
 } // namespace spidola::lab

@@ -18,7 +18,7 @@
 | Enclosure | Hammond 1590XX proposed, 145 × 121 × 39 mm (Q15) |
 
 ## 2. How much v1 can do
-These are budgets. The real cost of each effect is measured on the dev board and logged in the README.
+These are budgets. The real cost of each effect is measured on the dev board and logged in the [changelog](changelog.md).
 
 | Quantity | v1 |
 |---|---|

@@ -4,7 +4,7 @@ In this tutorial you write a **Bit Crusher**: a lo-fi effect that rounds the sou
 
 You need:
 - a C++17 compiler, CMake and Ninja (on Windows: MSYS2 UCRT64);
-- the repository, built once as in the README's "How to build";
+- the repository, built once as in the README's "Build from source";
 - some C++. No DSP background is needed.
 
 ## 1. How an effect works

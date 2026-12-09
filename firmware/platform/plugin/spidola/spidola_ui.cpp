@@ -52,12 +52,18 @@ ImGuiKey key_of(uint k) {
     }
 }
 
-/// Shows a folder in the system's file manager.
-void show_folder(const std::filesystem::path& p) {
+/// Hands a folder or a web address (UTF-8) to the system: the file manager or the browser.
+void open_with_system(const std::string& what) {
 #ifdef _WIN32
-    ShellExecuteW(nullptr, L"open", p.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    ShellExecuteW(nullptr, L"open", std::filesystem::u8path(what).wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 #else
-    std::system(("xdg-open \"" + p.string() + "\" &").c_str()); // the settings folder: no quotes in its path
+#ifdef __APPLE__
+    const char* opener = "open";
+#else
+    const char* opener = "xdg-open";
+#endif
+    const int rc = std::system((std::string(opener) + " \"" + what + "\" &").c_str()); // no quotes in these paths and addresses
+    (void)rc; // the shell only starts the other program; there is nothing to do if it fails
 #endif
 }
 } // namespace
@@ -104,7 +110,8 @@ public:
                    std::to_string(getHeight()) + ", display scale " + std::to_string(scale_) + "\n";
         };
         hooks.report_dir = config_dir() / "reports";
-        hooks.open_folder = show_folder;
+        hooks.open_folder = [](const std::filesystem::path& p) { open_with_system(p.u8string()); };
+        hooks.open_url = open_with_system;
         hooks.browse_preset = [this] {
             FileBrowserOptions opts;
             opts.title = "Import a Spidola preset (.txt)";

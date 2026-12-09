@@ -1,0 +1,13 @@
+# Open questions
+
+Numbered so that other documents can refer to them (Q2, Q7, …). When one is answered, it moves to [decisions.md](decisions.md).
+
+- **Q2 Name check.** Before the website or any print, search TMview for SPIDOLA in classes 9 (electronics) and 15 (musical instruments).
+  - Known clash: Demedash Effects sold a "Spidola" fuzz pedal (2020, now sold out). It is a small maker's model name, not a brand.
+  - Names rejected earlier: "Holy Grail" (Electro-Harmonix reverb line) and "Pedalboard" (Spotify's Python library).
+- **Q7 Mechanical CAD tool.** The old `Pedalis.STL` looks like a SolidWorks export. Native files are fine, but every part is also published as STEP. FreeCAD would let others edit the native files too.
+- **Q15 Enclosure.** Recommended: Hammond **1590XX**, 145 × 121 × 39 mm with lid (Tayda sells the same size, with custom drilling and UV printing). Inside the top face it leaves about 135 × 111 mm. That fits the 3.5" display (85 × 56 mm), a two-column knob block beside it, and the two footswitches below. Too small: 1590J (145 × 95 mm), because the display plus the footswitch row needs about 110 mm of depth. Bigger fallback: 1590DD, 188 × 120 mm but only about 33–37 mm tall. Confirm the height with the measured footswitch.
+- **Q8 Selling assembled units in the EU.** It needs CE marking (EMC and RoHS), WEEE registration and invoicing/VAT. With no radio in v1, the Radio Equipment Directive does not apply. This affects Phase 2: an EMC-friendly layout.
+- **Q18 Looper on the pedal.** The two footswitches already scroll and select presets. Options for the looper: hold a footswitch to enter a looper mode (FS1 record/play/overdub, FS2 stop, hold to clear), an external footswitch on the EXP jack, or MIDI. Decide before the UI design (Phase 4).
+- **Q20 USB IDs.** Every USB device reports a vendor ID (VID) and product ID (PID); computers use them to pick a driver and to find a device. Vendor IDs are sold by the USB-IF (about $6000), so a made-up number may belong to someone else's product. Proposal: on the dev board, keep the STM32 USB library's default serial-port IDs (ST's VID 0x0483, PID 0x5740), which every system already knows. Before units are sold, ask pid.codes for a free PID under its open-source VID 0x1209 (needs the public repo; an outward action for the owner). Until then the lab finds the pedal by its product name and its answer to `hello` ([docs/usb-protocol.md](docs/usb-protocol.md)).
+- **Q16 Processor for v2.** Needed if full-size neural amp models are a v2 goal: a faster Cortex-M7 (NXP i.MX RT1170, 1 GHz), a Cortex-M55 with vector instructions (ST STM32N6), or a Linux application processor (slow boot, conflicts with H6). See [docs/versions.md](docs/versions.md) §3.

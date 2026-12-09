@@ -17,7 +17,7 @@ public:
         {"fuzz", "Fuzz", "%", 0.0f, 100.0f, 60.0f, false},
         {"volume", "Volume", "dB", -40.0f, 12.0f, -8.0f, false},
     };
-    static constexpr EffectInfo INFO = {"octavia", "Octavia Octave Fuzz", PARAMS, std::size(PARAMS), "Octave"};
+    static constexpr EffectInfo INFO = {"octavia", "Haze Octave Fuzz", PARAMS, std::size(PARAMS), "Octave"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Preamp, rectifier, DC block, fuzz, roll-off.

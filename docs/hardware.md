@@ -5,7 +5,7 @@
   - No radio in v1: USB-C only.
   - The Daisy Seed is a reference design only.
 - **Parts list for the schematic:** [hardware/parts-list.xlsx](../hardware/parts-list.xlsx), with a Power sheet and a Signal sheet. It gives the part number, maker, package, quantity, approximate price and LCSC number for each part.
-- Items marked **(Qn)** wait for the owner ([README §6](../README.md#6-open-questions)).
+- Items marked **(Qn)** wait for the owner ([open-questions.md](open-questions.md)).
 
 ## 1. Block diagram
 ```

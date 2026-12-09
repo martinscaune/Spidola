@@ -743,7 +743,7 @@ std::string factory_start() { return sim::text(sim::find(FACTORY, FACTORY_COUNT,
 
 Screen::Screen(Lab& lab_, Hooks hooks_)
     : lab(lab_), hooks(std::move(hooks_)), presets(config_dir() / "presets"), loop_file(config_dir() / "loop.txt"),
-      tuner_file(config_dir() / "tuner.txt") {
+      tuner_file(config_dir() / "tuner.txt"), updates(config_dir() / "updates.txt") {
     install_factory();
     cards = read_chain(lab.sw->live());
     sel = cards.empty() ? -1 : 0;
@@ -1292,8 +1292,26 @@ void Screen::draw(ImFont* lettering, float s) {
     if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(vec(ACCENT), "%s", message.c_str());
     else ImGui::TextColored(vec(DIM), "%s", hooks.hint);
     {
-        const float bug_w = ImGui::CalcTextSize("Report a bug").x + 2.0f * ImGui::GetStyle().FramePadding.x;
-        ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - bug_w - ImGui::CalcTextSize(LAB_VERSION).x - ImGui::GetStyle().ItemSpacing.x);
+        const ImGuiStyle& st = ImGui::GetStyle();
+        const std::string avail = updates.available(), notice = avail.empty() ? "" : "Version " + avail + " is out";
+        const float sp = st.ItemSpacing.x, bug_w = ImGui::CalcTextSize("Report a bug").x + 2.0f * st.FramePadding.x;
+        const float chk_w = ImGui::GetFontSize() + st.ItemInnerSpacing.x + ImGui::CalcTextSize("Updates").x;
+        const float new_w = notice.empty() ? 0.0f : ImGui::CalcTextSize(notice.c_str()).x + 2.0f * st.FramePadding.x + sp;
+        ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - new_w - chk_w - ImGui::CalcTextSize(LAB_VERSION).x - bug_w - 2.0f * sp);
+        if (!notice.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Button, vec(ACCENT));
+            ImGui::PushStyleColor(ImGuiCol_Text, vec(BG));
+            if (ImGui::SmallButton(notice.c_str()) && hooks.open_url) hooks.open_url(RELEASES_PAGE + avail);
+            ImGui::PopStyleColor(2);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Opens the download page");
+            ImGui::SameLine();
+        }
+        bool on = updates.on();
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(st.FramePadding.x, 0.0f)); // as small as the buttons beside it
+        if (ImGui::Checkbox("Updates", &on)) updates.set_on(on);
+        ImGui::PopStyleVar();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("On start, at most once a day, ask GitHub whether a newer version is out");
+        ImGui::SameLine();
         ImGui::TextColored(vec(DIM, 0.8f), LAB_VERSION);
         ImGui::SameLine();
         if (ImGui::SmallButton("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear();

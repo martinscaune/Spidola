@@ -1,0 +1,34 @@
+# Issues
+
+Known problems, open ones first, then fixed ones. Errors found in datasheets, vendor libraries and older files are logged here, not silently fixed. To report a new one, open a GitHub issue; the lab's **Report a bug** button writes a file with your settings to attach.
+
+## Open
+
+### Lab and plugin
+- **macOS:** the download has the lab only; the plugin is not built for macOS yet.
+- **Unsigned downloads:** Windows SmartScreen warns about an unknown app (**More info → Run anyway**); macOS blocks it until its quarantine flag is removed ([quick start](lab-quickstart.md#start-it)).
+- **Not yet tried with live audio:** the stereo output, the output menu, and the Windows lab switching from ASIO to a built-in output. All are built and tested without sound only.
+- **Linux, Flatpak DAWs** (e.g. Reaper from Flathub) skip the plugin without a message: their C library (glibc 2.42 in the 25.08 runtime) is older than the one the plugin is built for (2.43). Use the DAW's own download.
+- **Linux, laptop sound chips:** PipeWire with Intel SOF laptop audio (`hw:sofsoundwire`, Fedora, 2026-12-04) at the lab's 64-frame cycles falls into an endless "snd_pcm_avail after recover: Broken pipe" loop and stays there after the lab quits; new audio clients then wait forever. Only restarting PipeWire clears it. The lab therefore offers audio interfaces only; a USB interface (Focusrite) at 64 frames is fine.
+
+### Datasheets
+- **LMR51430 (SLUSEF4A):** page 1 and Figure 6-1 name the package DBV (SOT-23, 1.45 mm high), but every orderable part and the package drawing are DDC (SOT-23-THIN, 1.1 mm max). Use the DDC drawing (pages 30–32) for the footprint.
+
+## Fixed
+
+### Lab and plugin
+- **2026-12-03:** Space switched presets 1 → 2 → 1 and then stayed on 1: the loader overwrote the "previous preset" name while loading. It now keeps a copy.
+- **2026-12-04:** the lab froze after switching to the laptop's own input and then would not open: the sound chip stalled PipeWire and the lab waited forever. Every call that waits for PipeWire now gives up after 3 s, and the window says how to restart it.
+- **2026-12-04:** the Windows lab sounded slower than shown: WASAPI adds buffering the lab cannot see. It now uses the interface's ASIO driver first.
+- **2026-12-04:** the plugin in a DAW on Linux had about 21 ms of extra delay: PipeWire's default 1024-frame cycle. Start the DAW with `PIPEWIRE_QUANTUM=64/48000` (see the README's build notes).
+- **2026-12-04:** on Windows the factory preset loop named presets that did not exist: Git checked the files out with CRLF line endings. They are now always LF, and the lab also reads a loop file edited in Notepad.
+- **2026-12-06:** dropping a `.nam` file on the Windows lab did nothing (likely dragged straight out of a zip). The amp now has a **Load model...** button.
+- **2026-12-06:** the Ubuntu build of the plugin failed (an ignored `system()` result is an error there), and on macOS the plugin's "Open the presets folder" called `xdg-open`, which macOS does not have.
+
+### Lessons from the earlier course project
+Problems in the 2024–2025 course project's files (`old/`, not published). The new design avoids each one.
+- **BOM:** the ADC was an ADS127L01, a single-channel precision measurement ADC (about €13 each). The FX loop needs 2 inputs, so this meant 2 ADCs plus a separate DAC (TAD5112). One 2-in / 2-out audio codec (TAC5242) does the job for less.
+- **BOM:** an STM32H743 paired with a Teensy 4.1 just for the UI: two powerful MCUs. v1 drives the screen from the one MCU.
+- **Effect prototype (`live_testing/main.c`):** the effect order was hard-coded in the audio callback. The chain engine makes the order data instead.
+- **Effect prototype:** the settings were a `volatile` struct read by the callback. `volatile` does not make multi-field updates safe: the callback could see half-updated settings. Parameters now reach the audio thread through atomics.
+- **Effect prototype:** if PortAudio delivered more than 256 frames, the callback processed only 256 and left the rest of the output buffer unwritten (clicks or garbage). The lab now cuts any buffer into 32-sample blocks.

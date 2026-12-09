@@ -16,7 +16,7 @@ public:
         {"treble", "Treble", "%", 0.0f, 100.0f, 50.0f, false},
         {"output", "Output", "dB", -40.0f, 12.0f, -20.0f, false}, // default ≈ unity at default gain
     };
-    static constexpr spidola::EffectInfo INFO = {"centaur", "Centaur Drive", PARAMS, std::size(PARAMS), "Overdrive"};
+    static constexpr spidola::EffectInfo INFO = {"centaur", "Transparent Drive", PARAMS, std::size(PARAMS), "Overdrive"};
 
     Effect() noexcept : spidola::Effect(INFO) {}
 

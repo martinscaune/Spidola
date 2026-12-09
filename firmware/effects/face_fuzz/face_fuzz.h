@@ -18,7 +18,7 @@ public:
         {"bias", "Bias", "%", 0.0f, 100.0f, 50.0f, false},
         {"volume", "Volume", "dB", -40.0f, 12.0f, -21.0f, false},
     };
-    static constexpr EffectInfo INFO = {"face_fuzz", "Face Fuzz", PARAMS, std::size(PARAMS), "Fuzz"};
+    static constexpr EffectInfo INFO = {"face_fuzz", "Round Fuzz", PARAMS, std::size(PARAMS), "Fuzz"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Gain, bias shift with the envelope (sputter), asymmetric clip, DC block, germanium bandwidth.

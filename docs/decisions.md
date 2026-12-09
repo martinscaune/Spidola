@@ -1,0 +1,76 @@
+# Decisions
+
+Who decided what, and when, so that decisions are not undone by accident. When a new decision replaces an old one, its row says so. Open questions are in [open-questions.md](open-questions.md).
+
+| Date | Decision | Who |
+|---|---|---|
+| 2026-11-28 | Start from scratch. `old/` is reference only and is not published (it contains private documents: a contract, cash-flow forecasts, teammates' names). | owner |
+| 2026-11-28 | Monorepo with `firmware/`, `hardware/`, `mechanical/`, `docs/`, `tools/`. | owner |
+| 2026-11-28 | Firmware in C++17 (embedded); measurement tools in Python. | owner |
+| 2026-11-28 | Open source, but must stop others from selling it as their own; the license is still open (Q1). | owner |
+| 2026-11-28 | v1 phases: features → hardware/parts → PCB → firmware (in parallel) → assemble/test → website/release. | owner |
+| 2026-11-28 | **License: copyleft.** GPL-3.0-or-later for code, CERN-OHL-S-2.0 for hardware and mechanical, CC BY-SA 4.0 for docs (see [LICENSE](LICENSE)). Replaces "the license is still open" above. | owner |
+| 2026-11-28 | No patent. The patent draft in `old/` was a course exercise, so publishing is fine. | owner |
+| 2026-11-28 | The aim is the product and open collaboration, not profit. Maybe a donation option later, but only if the owner likes the product. | owner |
+| 2026-11-28 | The repo stays local for now. Push to GitHub once there is something worth publishing ("later this year"). | owner |
+| 2026-11-28 | Deleted the empty `NEW/` folder. | owner |
+| 2026-11-28 | There is no name in the old drafts. "Pedalboard" was only the folder name, and "International Klein Blue" was the group's assigned colour. | owner |
+| 2026-11-28 | Connect GitHub now as a **private** repo (backup), and make it public later. Refines the "repo stays local" entry above. | owner |
+| 2026-11-28 | **Name: Spīdola** (repo `martinscaune/Spidola`, private). A TMview trademark check is still due before the website or print (Q2). Replaces the working title "Pedalboard". | owner |
+| 2026-11-28 | **Hardware: one PCB, chip-down, no DSP module.** The only module allowed is a pre-certified radio. The Daisy Seed is a reference design only. The aim is to get it really good the first time. Replaces the earlier proposal of a Daisy Seed3 on a carrier PCB. | owner |
+| 2026-11-28 | **No radio in v1** (no BLE, no WiFi). USB-C only, for the editor and firmware updates. Replaces Q4 and the proposed ESP32 module footprint; wireless (U5) becomes Won't (v1). | owner |
+| 2026-11-28 | **Controls:** a large control screen with several buttons and knobs beside it for quick control. **Two footswitches:** FS1 cycles through the presets, FS2 returns to the main configuration. | owner |
+| 2026-11-28 | **MCU and memory (Q11):** the chips in [docs/hardware.md](docs/hardware.md) are the basis for the schematic: STM32H743ZIT6 + 16-bit SDRAM + QSPI flash, and the TAC5242 codec. | owner ("I like what I saw") |
+| 2026-11-28 | The parts list for the schematic is a spreadsheet, split into a Power sheet and a Signal sheet: [hardware/parts-list.xlsx](hardware/parts-list.xlsx). The owner picks the footprints. Replaces the planned "BOM v0 as CSV". | owner |
+| 2026-11-28 | **No stereo in v1 (Q6):** one codec. The pedal goes straight into an amp; stereo may come in v2. | owner |
+| 2026-11-28 | **Display (Q13):** 3.5" IPS, 320 × 480, 800 cd/m² (Focus LCDs E35RM-I-XS800-N), driven directly by the MCU. | owner |
+| 2026-11-28 | **Footswitches:** FS1 cycles through the presets, FS2 switches to the selected one. Replaces "FS2 returns to the main configuration" above. | owner |
+| 2026-11-28 | **DC input:** the pedal standard, 9 V on a 5.5 × 2.1 mm barrel, centre-negative (Boss style), so any pedal power supply fits. | owner |
+| 2026-11-28 | **Op-amp rail: 9 V (Q12), final.** No charge pump. The codec clips at +8.2 dBu, below what the op-amps handle on 9 V (+9.4 dBu at the inputs with a 3.75 V reference, +11.2 dBu at the outputs). | owner |
+| 2026-11-28 | **Front panel:** screen top left, knobs and buttons top right, footswitches bottom left and bottom right. One SELECT knob (turn to scroll, push to select, turn to change the value) and one master volume knob, because effects have 1 to 10 parameters. Replaces the proposal of 4 parameter knobs under the screen. | owner |
+| 2026-11-28 | **Knobs:** three identical endless knobs with push: SELECT (scroll and select), VALUE (change the selected parameter) and VOLUME (master volume, shown on the screen). Same look, feel and knob caps. Replaces "one SELECT knob and one master volume knob" above. | owner |
+| 2026-11-28 | **Buttons (Q5):** BACK and SAVE next to the knobs. | owner |
+| 2026-11-28 | **Display interface (Q14): wire both** SPI and 8-bit parallel. A resistor on the panel's IM2 pin picks the mode. Start with SPI; switch to parallel if the UI feels slow. | owner |
+| 2026-11-28 | **First batch:** 5 boards with the surface-mount parts assembled by JLC. Each builder adds the through-hole parts, display, knobs and enclosure. Enclosure machining by a CNC contact. | owner |
+| 2026-11-28 | Cleanup: every decision is credited to the owner. Deleted the files with no purpose: `docs/platform.md` (the rejected module comparison), the empty `.tmp.driveupload/` folder and a stale Windows `.vscode/` config. | owner |
+| 2026-11-29 | **SDRAM:** 32 MB W9825G6KH-6I for v1; the 64 MB IS42S16320F-7TL (same footprint) is for v2. Replaces "choose at order time". | owner |
+| 2026-11-29 | **Schematic pages:** root block diagram + 7 pages grouped by job: Power (includes the analogue rails), MCU, Memory, USB_Debug, Audio (codec, inputs, outputs, VREF, bypass, audio jacks), Display, Controls. Replaces the 11-page split. | owner |
+| 2026-12-02 | **Neural amp models:** v1 runs only small models (GRU size 8–10 or NAM nano-class, ≈ 40 % CPU) and keeps them a Could (C8); full-size models move to v2. | owner ("if it's not in scope, add it to v2") |
+| 2026-12-02 | **Plugin build (P7):** the effects also build as a VST3/CLAP plugin from the same code, for testing before the hardware exists. **Version file:** [docs/versions.md](docs/versions.md) tracks what v1 can do and what waits for v2. | owner |
+| 2026-12-03 | **Effect library:** model two well-known pedals per kind of effect (not functions such as the gate or tuner). The placeholder effects `drive`, `tremolo`, `delay` and `filter` are deleted; `gain` stays as the hidden template. | owner |
+| 2026-12-03 | **Test bench presets and autosave:** the lab restores the last session on start. | owner |
+| 2026-12-03 | **Test bench interface:** the concept art's colours, one colour per effect category; pedals selected by click and moved by drag; one or two balanced rows joined by a cable; a preset loop (keys 1–9, Space for the last two); a live spectrum; Add menu by category. Effect names include the kind of effect (e.g. "Screamer Drive", like "GoldenDrive"). Replaces the card layout. | owner |
+| 2026-12-03 | **12 blocks per chain**, 2 MB of SDRAM each (24 MB of 32 MB). Replaces 8. | owner |
+| 2026-12-03 | **Test-bench fonts:** Roboto for text, Climate Crisis (YEAR 2015, as in the concept art) for the name. | owner |
+| 2026-12-03 | **Tuner (C6):** always on, on the dry input, outside the chain; detection runs in the main loop below audio priority, so it adds no latency. Reference A4 = 440 Hz by default, adjustable 415–466 Hz. In the test bench beside the spectrum. | owner |
+| 2026-12-04 | **Tempo per preset**, with tap tempo; time and rate knobs can sync to note values, and any knob can have an LFO (rate in Hz or note values). | owner |
+| 2026-12-04 | **Gap-free preset switch with spillover** (C3, C4): presets load into a spare chain and crossfade in 8 ms; delay and reverb tails ring on. | proposal accepted by the owner |
+| 2026-12-04 | **Output safety limiter** at −1 dBFS after the looper, so nothing clips by accident. | proposal accepted by the owner |
+| 2026-12-04 | **Bug reports in the lab:** one text file with the user's description, the whole app state and the version; no audio or screenshot. | owner |
+| 2026-12-04 | **Lab versions:** `SL-<platform><major>.<features>.<fixes>`, platform L Linux, W Windows, M macOS; fixes raise the last number, new features the middle one, the first follows the pedal. Starts at 1.0.0. | owner |
+| 2026-12-04 | **SDRAM 64 MB in v1** (IS42S16320F-7TL, same footprint as the 32 MB W9825G6KH-6I), so the pedal keeps a spare chain for the gap-free preset switch: 2 × 24 MB slots + 5.5 MB looper = 53.5 MB. Answers Q19; replaces "32 MB for v1, 64 MB for v2" (2026-11-29). +$12 per unit. | owner |
+| 2026-12-04 | **The lab offers only audio interfaces:** the computer's own sound chip, webcams and Bluetooth are hidden (toggle `ONLY_INTERFACES`). | owner |
+| 2026-12-04 | **Not in the software for now:** expression pedal (U6; the EXP jack stays on the PCB), Python measurement tools, looper extras (need footswitches). **MIDI preset changes (U7) move to v2**, after the real pedal is tested. | owner |
+| 2026-12-04 | **Preset storage:** littlefs over the whole 16 MB QSPI flash on the pedal, a folder in the lab; one text format for both. The EXP jack stays on the PCB; its software waits. | owner ("Yes the file system do that!") |
+| 2026-12-04 | **Neural Amp in the lab:** Neural Amp Modeler's `.nam` files (WaveNet), run by our own code so the pedal can use it later; on the pedal only if the dev board shows it fits. Replaces "a small GRU model through RTNeural". | owner ("for the lab … definitely a yes") |
+| 2026-12-04 | **The amp sits after the chain, outside the presets** (answers Q21): one model, never reloaded or doubled by a preset switch. Replaces "Neural Amp as a block in the chain" (same day). | proposal accepted by the owner ("what would you recommend? just do that") |
+| 2026-12-04 | **Computer editor, first step:** a Send to pedal button in the lab, over a text protocol on a USB serial port (docs/usb-protocol.md). | owner ("just something like a button that sends a configuration to pedal") |
+| 2026-12-04 | **The lab runs on Windows, macOS and Linux:** miniaudio on Windows and macOS, JACK on Linux; GitHub Actions builds all three. | owner |
+| 2026-12-03 | **Level pedal:** `gain` is shown in the menus as "Level" (±24 dB) and stays the template for new effects. Replaces "`gain` stays as the hidden template" (same day). | owner |
+| 2026-12-03 | **Volume leveler:** an automatic level block for the end of the chain. Loudest peaks at 70 % of full scale (−3 dBFS), no unintended clipping (owner); loudness matched to −23 dBFS RMS so clean and driven sounds are equally loud (proposal), measured over 3 s while playing. | owner, with a proposal accepted |
+| 2026-12-03 | **Hiss reducer:** a utility effect against the hiss that compressors and drives raise: a dynamic low-pass opened by the treble of the playing plus a gentle expander (Hush-style), no added latency. A spectral (FFT) denoiser was not chosen: it would add 10–20 ms. | owner |
+| 2026-12-03 | **Looper (C7):** global, outside the chain and the presets, after the chain by default (as Kemper's "post"), so a backing loop keeps its tone when presets change; one button for record/play/overdub, plus stop and clear; 60 s at 16 bits in SDRAM. "Before the chain" stays as a toggle. | proposal accepted by the owner ("do what is a good practice") |
+| 2026-12-02 | **Firmware libraries:** DPF for the plugin build, LVGL for the UI, RTNeural for small neural models. | proposal accepted by the owner |
+| 2026-12-04 | **ASIO is the Windows lab's default:** the interface's own ASIO driver first, WASAPI only when no driver starts (toggle `USE_ASIO`). Replaces WASAPI as the Windows audio (same day). | owner ("it should be the default actually for windows") |
+| 2026-12-04 | **Factory presets:** the lab and the plugin start with the owner's chain, presets and preset loop on a computer that has none yet; users build from there. | owner |
+| 2026-12-06 | **Stereo only at the end, in the lab and the plugin:** the chain stays mono like the pedal; delays, reverbs, chorus and the rotary speaker get a stereo output. The v1 pedal stays mono. | owner |
+| 2026-12-06 | **Stereo with two amps** (answers Q23): stereo effects add a side signal at the end of the chain; on the computer each side then runs through its own copy of the amp model, its own looper and limiter. The effects stay as they are; the pedal stays mono. | owner ("couldnt we just technically simulate 2 amps one for each stereo side") |
+| 2026-12-06 | **The computer's own outputs on Windows and macOS** (answers Q22): offered in the output menu (on Windows, picking one leaves ASIO for WASAPI); Linux keeps interface outputs only; inputs stay interface-only everywhere. Changes the interface-only rule (2026-12-04) for outputs. | owner |
+| 2026-12-06 | **Sharing presets:** a preset is its `.txt` file; the lab and the plugin get Import (file browser or drop) and Open the presets folder. Importing never overwrites a different preset. | owner |
+| 2026-12-06 | **Work order for the practice wish list:** mute, `.nam` file button, preset import, drag between pedals and the preset loop, output choice, count-in and click, rotary speaker, then stereo. | owner |
+| 2026-12-04 | **One Spidola plugin:** the plugin is the whole chain with the lab's screen, the lab's presets and preset loop, and its chain saved in the DAW project. No amp or looper in it: in a DAW the owner uses NAM's own plugin and the DAW's looping. Replaces one plugin per effect (2026-12-02, P7) as what the build makes; per-effect plugins stay behind `-DSPIDOLA_EFFECT_PLUGINS=ON`. | owner |
+| 2026-12-09 | **Public repository, README for visitors:** the README now explains the project, the download and how to write an effect. Decisions, the changelog, issues, open questions and the third-party list move into their own files in `docs/`. Issues are split into open and fixed. Replaces "the README is the master log". | owner |
+| 2026-12-09 | **Effect names (answers Q17):** display names too close to a product's name change: Dyno Comp → Squash Comp, Centaur Drive → Transparent Drive, Screamer Drive → Green Drive, Face Fuzz → Round Fuzz, Muff Fuzz → Ram Fuzz, Octavia Octave Fuzz → Haze Octave Fuzz, CE Chorus → BBD Chorus, Mistress Flanger → Shimmer Flanger, Phase 90 Phaser → Script Phaser. Names that only describe the effect stay (Dist One, Rodent, Clone Chorus, Cry Wah, Vibe Phaser). The ids stay, so presets keep working; the docs still name the pedal each one models. | owner ("keep it reasonably safe without ruining the names") |
+| 2026-12-09 | **Downloaded part files out of git:** the SnapEDA footprints and STEP models in `hardware/lib/` stay on the owner's disk only; KiCad's own libraries, which allow sharing, are used instead. | proposal accepted by the owner |
+| 2026-12-09 | **Update notice:** the lab and the plugin ask GitHub at most once a day whether a newer release is out and show a link in the footer; an **Updates** box turns it off. They never update themselves. | owner |
+| 2026-12-09 | **Releases:** a tag `fw-vX.Y.Z` (equal to `LAB_VERSION`) makes CI build the three packages into a draft GitHub Release; the owner checks and publishes it. | owner |

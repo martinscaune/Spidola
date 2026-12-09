@@ -17,7 +17,7 @@ public:
         {"tone", "Tone", "%", 0.0f, 100.0f, 50.0f, false},
         {"volume", "Volume", "dB", -40.0f, 12.0f, -23.0f, false},
     };
-    static constexpr EffectInfo INFO = {"muff", "Muff Fuzz", PARAMS, std::size(PARAMS), "Fuzz"};
+    static constexpr EffectInfo INFO = {"muff", "Ram Fuzz", PARAMS, std::size(PARAMS), "Fuzz"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Booster, clipper 1, clipper 2, tone stack, recovery.

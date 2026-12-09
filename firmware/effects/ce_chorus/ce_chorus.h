@@ -16,7 +16,7 @@ public:
         {"rate", "Rate", "Hz", 0.1f, 6.0f, 0.8f, true},
         {"depth", "Depth", "%", 0.0f, 100.0f, 60.0f, false},
     };
-    static constexpr EffectInfo INFO = {"ce_chorus", "CE Chorus", PARAMS, std::size(PARAMS), "Chorus"};
+    static constexpr EffectInfo INFO = {"ce_chorus", "BBD Chorus", PARAMS, std::size(PARAMS), "Chorus"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Takes 20 ms of delay line.

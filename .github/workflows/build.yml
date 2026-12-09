@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds and tests the host code on Linux, Windows and macOS on every push, and packages Spidola Lab for each system,
-# with the Spidola plugin (VST3, CLAP) on Linux and Windows.
-# The packages are under each run's "Artifacts"; a release attaches them by hand (owner).
+# with the Spidola plugin (VST3, CLAP) on Linux and Windows. The packages are under each run's "Artifacts".
+# A pushed tag fw-vX.Y.Z (equal to LAB_VERSION) also puts the three packages on a draft GitHub Release; the owner publishes it.
 name: build
 on:
   push:
@@ -28,10 +28,11 @@ jobs:
           mkdir -p dist/spidola-lab/plugin
           cp -r build/bin/spidola.vst3 build/bin/spidola.clap dist/spidola-lab/plugin/
           cp docs/lab-quickstart.md dist/spidola-lab/README.md
+          tar -czf spidola-lab-linux.tar.gz -C dist spidola-lab # tar keeps the program's execute permission
       - uses: actions/upload-artifact@v4
         with:
-          name: spidola-prealpha-linux
-          path: dist
+          name: spidola-lab-linux
+          path: spidola-lab-linux.tar.gz
 
   windows:
     runs-on: windows-latest
@@ -54,10 +55,12 @@ jobs:
           cp -r build/sim/lab/spidola-lab.exe build/sim/lab/fonts dist/spidola-lab/
           cp -r build/bin/spidola.vst3 build/bin/spidola.clap dist/spidola-lab/plugin/
           cp docs/lab-quickstart.md dist/spidola-lab/README.md
+      - run: Compress-Archive -Path dist/spidola-lab -DestinationPath spidola-lab-windows.zip
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
-          name: spidola-prealpha-windows
-          path: dist
+          name: spidola-lab-windows
+          path: spidola-lab-windows.zip
 
   macos:
     runs-on: macos-latest
@@ -72,7 +75,35 @@ jobs:
           mkdir -p dist/spidola-lab
           cp -r build/sim/lab/spidola-lab build/sim/lab/fonts dist/spidola-lab/
           cp docs/lab-quickstart.md dist/spidola-lab/README.md
+          tar -czf spidola-lab-macos.tar.gz -C dist spidola-lab
       - uses: actions/upload-artifact@v4
         with:
-          name: spidola-prealpha-macos
-          path: dist
+          name: spidola-lab-macos
+          path: spidola-lab-macos.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/fw-v')
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # to create the draft release
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match LAB_VERSION
+        run: |
+          v=$(sed -n 's/^set(LAB_VERSION \(.*\))/\1/p' firmware/sim/lab/CMakeLists.txt)
+          test "fw-v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME but LAB_VERSION is $v"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#fw-v}
+          gh release create "$GITHUB_REF_NAME" packages/* --draft --title "Spīdola Lab and plugin $v" --notes "Spīdola Lab (a desktop app) and the Spīdola plugin (VST3 and CLAP; Windows and Linux) for playing guitar through the pedal's effects on a computer. The pedal itself is still being built.
+
+          **Download** the file for your system, unpack it and start \`spidola-lab\`. First steps, DAW setup and the security prompts on Windows and macOS: [quick start](https://github.com/martinscaune/Spidola/blob/$GITHUB_REF_NAME/docs/lab-quickstart.md).
+
+          **What changed:** see the [changelog](https://github.com/martinscaune/Spidola/blob/$GITHUB_REF_NAME/docs/changelog.md)."

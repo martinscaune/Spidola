@@ -17,7 +17,7 @@ public:
         {"sensitivity", "Sensitivity", "%", 0.0f, 100.0f, 60.0f, false},
         {"output", "Output", "dB", -24.0f, 24.0f, 14.0f, false},
     };
-    static constexpr EffectInfo INFO = {"dyno_comp", "Dyno Comp", PARAMS, std::size(PARAMS), "Dynamics"};
+    static constexpr EffectInfo INFO = {"dyno_comp", "Squash Comp", PARAMS, std::size(PARAMS), "Dynamics"};
     Effect() noexcept : spidola::Effect(INFO) {}
 
     /// Envelope, OTA gain, its soft saturation and treble loss, output.

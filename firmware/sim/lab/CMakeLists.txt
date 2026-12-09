@@ -10,7 +10,7 @@ FetchContent_MakeAvailable(imgui) # no CMakeLists in ImGui: this only downloads 
 
 # The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
 # number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or M.
-set(LAB_VERSION 1.1.0)
+set(LAB_VERSION 1.2.0)
 if(WIN32)
     set(LAB_PLATFORM W)
 elseif(APPLE)
@@ -33,7 +33,7 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
             -DOUT=${CMAKE_CURRENT_BINARY_DIR}/factory.cpp -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
     DEPENDS ${factory_paths} ${CMAKE_SOURCE_DIR}/sim/embed.cmake VERBATIM)
 
-add_library(spidola_labui STATIC lab_ui.cpp pedal_link.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
+add_library(spidola_labui STATIC lab_ui.cpp pedal_link.cpp update_check.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp)
 target_include_directories(spidola_labui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(spidola_labui PUBLIC spidola_simlib)
@@ -43,7 +43,10 @@ list(GET lab_parts 1 LAB_MINOR)
 list(GET lab_parts 2 LAB_PATCH)
 target_compile_definitions(spidola_labui PUBLIC LAB_VERSION="SL-${LAB_PLATFORM}${LAB_VERSION}" LAB_COMMIT="${LAB_GIT}"
     LAB_MAJOR=${LAB_MAJOR} LAB_MINOR=${LAB_MINOR} LAB_PATCH=${LAB_PATCH})
-set_source_files_properties(lab_ui.cpp pedal_link.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+if(WIN32)
+    target_link_libraries(spidola_labui PUBLIC winhttp) # the update notice
+endif()
+set_source_files_properties(lab_ui.cpp pedal_link.cpp update_check.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
 if(NOT SPIDOLA_LAB)
     return()
 endif()

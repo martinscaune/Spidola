@@ -4,13 +4,14 @@ Spīdola Lab is the test bench of Spīdola, an open-source multi-effect guitar p
 
 This is a **pre-alpha**: things will break. Please try it, play with it, and **report everything that is odd, broken or hard to use** (see "Report a bug").
 
-The version is shown at the bottom right, e.g. `SL-W1.0.0`: SL is Spīdola Lab, the letter is the system (W Windows, M macOS, L Linux), then major version, features, fixes.
+The version is shown at the bottom right, e.g. `SL-W1.2.0`: SL is Spīdola Lab, the letter is the system (W Windows, M macOS, L Linux), then major version, features, fixes.
 
 ## Start it
-- **Windows:** unzip, open the folder, run `spidola-lab.exe`. Windows may warn that the app is unknown: click **More info → Run anyway**.
-- **macOS:** unzip, then in Terminal: `xattr -dr com.apple.quarantine spidola-lab` (inside the folder) and `./spidola-lab`. Allow microphone access when asked; that is how macOS names audio input.
-- **Linux:** the lab uses PipeWire's JACK support. Fedora has it; on Ubuntu or Debian install `pipewire-jack` and start the lab with `pw-jack ./spidola-lab`. If sound stops everywhere, run `systemctl --user restart wireplumber pipewire pipewire-pulse`.
+- **Windows:** unzip `spidola-lab-windows.zip`, open the folder, run `spidola-lab.exe`. Windows may warn that the app is unknown: click **More info → Run anyway**.
+- **macOS:** double-click `spidola-lab-macos.tar.gz` to unpack it, then in Terminal: `xattr -dr com.apple.quarantine spidola-lab` (inside the folder) and `./spidola-lab`. Allow microphone access when asked; that is how macOS names audio input.
+- **Linux:** unpack with `tar -xzf spidola-lab-linux.tar.gz`. The lab uses PipeWire's JACK support. Fedora has it; on Ubuntu or Debian install `pipewire-jack` and start the lab with `pw-jack ./spidola-lab`. If sound stops everywhere, run `systemctl --user restart wireplumber pipewire pipewire-pulse`.
 - Keep the `fonts` folder next to the program.
+- **New versions** are on the [Releases page](https://github.com/martinscaune/Spidola/releases). When one is out, the footer shows **Version X.Y.Z is out**; click it to open the download page. The lab asks GitHub at most once a day, when it starts; untick **Updates** in the footer to stop that. Your presets stay when you replace the program: they live in the settings folder (see the end of this guide).
 
 ## Sound
 - Plug the guitar into your audio interface (a USB interface such as a Focusrite works best; a laptop's own input is noisy and slow).

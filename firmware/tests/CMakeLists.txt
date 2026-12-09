@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Host tests: the core engine, every registered effect, and the factory presets (run them with ctest).
+# Host tests: the core engine, every registered effect, and the lab's factory presets and update check (run them with ctest).
 foreach(t core_test effects_test)
     add_executable(${t} ${t}.cpp)
     target_link_libraries(${t} PRIVATE spidola_effects)
@@ -7,9 +7,9 @@ foreach(t core_test effects_test)
 endforeach()
 add_test(NAME core COMMAND core_test)
 add_test(NAME effects COMMAND effects_test)
-if(TARGET spidola_labui) # the factory presets are built into the lab's screen library
-    add_executable(factory_test factory_test.cpp)
-    target_link_libraries(factory_test PRIVATE spidola_labui)
-    target_compile_options(factory_test PRIVATE ${SPIDOLA_WARNINGS})
-    add_test(NAME factory COMMAND factory_test)
+if(TARGET spidola_labui) # the factory presets and the update check are in the lab's screen library
+    add_executable(lab_test lab_test.cpp)
+    target_link_libraries(lab_test PRIVATE spidola_labui)
+    target_compile_options(lab_test PRIVATE ${SPIDOLA_WARNINGS})
+    add_test(NAME lab COMMAND lab_test)
 endif()

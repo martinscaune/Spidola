@@ -23,7 +23,11 @@ namespace spidola::lab {
 
 namespace {
 constexpr std::uint32_t RATE = 48000;       // Hz: the pedal's rate; the system converts if the device runs at another
-constexpr std::uint32_t PERIOD = 128;       // frames asked per cycle: 2.7 ms; the system may give more
+#ifdef __APPLE__
+constexpr std::uint32_t PERIOD = 64;        // frames asked per cycle: 1.3 ms; Core Audio normally grants it (owner, 2026-12-09)
+#else
+constexpr std::uint32_t PERIOD = 128;       // frames asked per cycle: 2.7 ms; WASAPI may give more
+#endif
 constexpr std::uint32_t OUT_CHANNELS = 2;   // left and right
 constexpr std::uint32_t MAX_FRAMES = 4096;  // frames per callback handled in one piece; longer callbacks are split
 

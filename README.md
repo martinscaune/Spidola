@@ -7,7 +7,7 @@ An open-source multi-effect pedal for guitar that you can reprogram. Up to 12 ef
 **Status:** the pedal is being designed. The schematic is in progress, and the firmware already runs on a computer. You can play through the effects today with **Spīdola Lab**, a desktop app, or the **Spīdola plugin** in your DAW. Progress is in the [roadmap](docs/roadmap.md).
 
 ## Download
-- **Latest version:** [Releases](https://github.com/martinscaune/Spidola/releases). There is one file per system: Windows (`.zip`), Linux (`.tar.gz`) and macOS (`.tar.gz`, the lab only for now).
+- **Latest version:** [Releases](https://github.com/martinscaune/Spidola/releases). There is one file per system: Windows (`.zip`), Linux (`.tar.gz`) and macOS (`.tar.gz`). The plugin comes as VST3 and CLAP, and as AU on macOS.
 - Unpack it and start `spidola-lab`. You need a USB audio interface; the lab runs at 48 kHz.
 - First steps, the plugin in a DAW, and the security prompts on Windows and macOS are in the [quick start](docs/lab-quickstart.md).
 - The lab and the plugin check GitHub for a newer version at most once a day and show a link in the footer. Untick **Updates** there to stop it.
@@ -47,7 +47,7 @@ ctest --test-dir build --output-on-failure
 ```
 - **What it builds:**
   - `build/sim/lab/spidola-lab`: the lab;
-  - `build/bin/spidola.vst3` and `spidola.clap`: the plugin;
+  - `build/bin/spidola.vst3` and `spidola.clap` (on macOS also `spidola.component`, the AU): the plugin;
   - `build/sim/spidola-sim`: a WAV-file simulator;
   - the tests.
 - **Downloads:** configuring fetches DPF, Dear ImGui, SDL3 headers, littlefs, nlohmann/json and miniaudio, all at pinned versions.

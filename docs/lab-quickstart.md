@@ -1,6 +1,6 @@
 # Spīdola Lab: quick start (pre-alpha)
 
-Spīdola Lab is the test bench of Spīdola, an open-source multi-effect guitar pedal that is still being built. It runs the pedal's effects on your computer, live through your audio interface. The same screen also comes as a **plugin** for a recording program (Windows and Linux; see "In a DAW").
+Spīdola Lab is the test bench of Spīdola, an open-source multi-effect guitar pedal that is still being built. It runs the pedal's effects on your computer, live through your audio interface. The same screen also comes as a **plugin** for a recording program (see "In a DAW").
 
 This is a **pre-alpha**: things will break. Please try it, play with it, and **report everything that is odd, broken or hard to use** (see "Report a bug").
 
@@ -44,8 +44,10 @@ The `plugin` folder holds the same screen and chain as a plugin, for recording g
 1. **Install it.** Copy the `spidola.vst3` folder from `plugin` to:
    - Windows: `C:\Program Files\Common Files\VST3\`
    - Linux: `~/.vst3/` (make the folder if it is missing). Use the DAW's own download, not a Flatpak: a Flatpak DAW cannot load the plugin.
+   - macOS: `~/Library/Audio/Plug-Ins/VST3/`, and for Logic or Ableton also `spidola.component` to `~/Library/Audio/Plug-Ins/Components/`. The plugin is not signed, so first run `xattr -dr com.apple.quarantine spidola.vst3 spidola.component` in Terminal inside `plugin`. In Ableton, check that **Settings → Plug-Ins** has **Use Audio Units** and **Use VST3 Plug-In System Folders** on, then press **Rescan**. The macOS plugin is new and not yet tried on a Mac: reports are very welcome.
 2. **Audio settings in the DAW** (Reaper: **Options → Preferences → Audio → Device**):
    - Windows: choose **ASIO** and your interface's ASIO driver (Focusrite's comes with Focusrite Control; for others try FlexASIO or ASIO4ALL). Set the buffer to **64 or 128 samples**. Other drivers or bigger buffers give a big delay.
+   - macOS: choose your interface under **Core Audio** and a buffer of **64 or 128 samples**.
    - Linux: choose **JACK**, and start Reaper with short cycles: `PIPEWIRE_QUANTUM=64/48000 reaper` (use 128 if it crackles). Without it the delay is about 50 ms.
    - Set the project to **48 kHz** (Reaper: **File → Project settings**). At another rate the plugin shows a red warning and the effects sound wrong.
 3. **Add it to a track:** click the track's **FX** button and search for **Spidola**.

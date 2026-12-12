@@ -10,7 +10,7 @@ FetchContent_MakeAvailable(imgui) # no CMakeLists in ImGui: this only downloads 
 
 # The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
 # number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or M.
-set(LAB_VERSION 1.2.0)
+set(LAB_VERSION 1.3.0)
 if(WIN32)
     set(LAB_PLATFORM W)
 elseif(APPLE)

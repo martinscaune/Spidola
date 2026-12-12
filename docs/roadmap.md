@@ -156,7 +156,7 @@ Open source  ███████████████░░░░░░░�
 - [ ] `fw` `[owner]` Try the Windows lab with ASIO on the owner's PC: round trip shown, by ear against the plugin in Ableton
 - [x] `fw` `[owner]` Try the Windows package (lab and plugin) on the owner's Windows PC before sending it (2026-12-04: all works; the plugin in Ableton over ASIO)
 - [ ] `fw` `[owner]` Send the pre-alpha packages (`spidola-prealpha-<system>`: the lab, plus the plugin on Windows and Linux) to friends with the quick-start guide
-- [ ] `fw` Spidola plugin on macOS (CI builds only the lab there)
+- [ ] `fw` Spidola plugin on macOS: VST3, CLAP and AU turned on in CI (2026-12-09); tick when a Mac user has run it
 - [x] `fw` Owner's wish list after band practice (2026-12-06):
   - [x] Share presets: import a preset file from anywhere, open the presets folder from the lab and the plugin (2026-12-06)
   - [x] Mute button (and key) in the lab and the plugin, for talking between songs (2026-12-06)

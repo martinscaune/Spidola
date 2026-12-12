@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Spidola plugin (VST3, CLAP): the whole chain with the lab's screen and presets. Optionally also one plugin per
+# The Spidola plugin (VST3, CLAP, and AU on macOS): the whole chain with the lab's screen and presets. Optionally also one plugin per
 # effect. Built with DPF (ISC license, fetched at configure time).
 include(FetchContent)
 FetchContent_Declare(dpf
@@ -23,7 +23,11 @@ if(OPENGL_FOUND AND (X11_FOUND OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
         COMMAND ${CMAKE_COMMAND} -DBASE=${font_dir} -DFILES=Roboto-Regular.ttf,ClimateCrisis-2015.ttf -DNAME=FONTS -DOUT=${fonts}
                 -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
         DEPENDS ${CMAKE_SOURCE_DIR}/sim/embed.cmake ${font_dir}/Roboto-Regular.ttf ${font_dir}/ClimateCrisis-2015.ttf VERBATIM)
-    dpf_add_plugin(spidola TARGETS vst3 clap UI_TYPE opengl USE_FILE_BROWSER
+    set(formats vst3 clap)
+    if(APPLE)
+        list(APPEND formats au) # Logic and Ableton on macOS load AU or VST3, not CLAP
+    endif()
+    dpf_add_plugin(spidola TARGETS ${formats} UI_TYPE opengl USE_FILE_BROWSER
         FILES_DSP spidola/spidola_plugin.cpp
         FILES_UI spidola/spidola_ui.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl2.cpp ${fonts})
     set_target_properties(dgl-opengl PROPERTIES CXX_EXTENSIONS ON) # DPF's window code uses GNU's typeof

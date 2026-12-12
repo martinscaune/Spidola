@@ -5,7 +5,7 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 ## Open
 
 ### Lab and plugin
-- **macOS:** the download has the lab only; the plugin is not built for macOS yet.
+- **macOS:** the plugin (VST3, CLAP, AU) is built by CI only and not yet tried on a Mac; nor is the lab with live audio.
 - **Unsigned downloads:** Windows SmartScreen warns about an unknown app (**More info → Run anyway**); macOS blocks it until its quarantine flag is removed ([quick start](lab-quickstart.md#start-it)).
 - **Not yet tried with live audio:** the stereo output, the output menu, and the Windows lab switching from ASIO to a built-in output. All are built and tested without sound only.
 - **Linux, Flatpak DAWs** (e.g. Reaper from Flathub) skip the plugin without a message: their C library (glibc 2.42 in the 25.08 runtime) is older than the one the plugin is built for (2.43). Use the DAW's own download.

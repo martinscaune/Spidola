@@ -15,7 +15,8 @@ The version is shown at the bottom right, e.g. `SL-W1.2.0`: SL is Spīdola Lab, 
 
 ## Sound
 - Plug the guitar into your audio interface (a USB interface such as a Focusrite works best; a laptop's own input is noisy and slow).
-- The lab only works with an audio interface: the computer's own sound chip is not offered. Plug the interface in before starting the lab.
+- The lab only works with an audio interface: the computer's own sound chip is not offered. If you plug it in while the lab is open, it is found within a few seconds; **Settings → Audio → Look for interfaces again** forces a new look.
+- **macOS, two devices** (for example one for input, another for output): make an **aggregate device** in **Audio MIDI Setup** (+ → Create Aggregate Device, tick both, set the interface as clock source and **Drift Correction** on the other). The lab sees it as one interface. It adds a few milliseconds of safety buffer, so one interface for both is still best.
 - Pick the input in the **Input** menu at the top left. On a Focusrite Solo the guitar jack is **input 2**. The outputs are at the bottom of the same menu; on Windows and macOS your computer's own headphone jack is there too (a little more delay than the interface).
 - The sound is **stereo**: chorus, delays, reverbs and the Rotary Speaker spread left and right. Put them at the end of the chain.
 - Set the interface to **48 kHz** if its software lets you.
@@ -35,7 +36,12 @@ The version is shown at the bottom right, e.g. `SL-W1.2.0`: SL is Spīdola Lab, 
 - **Mute** (beside Volume, key **M**): silence while you talk; the tuner still works.
 - **Share a preset:** send the preset's `.txt` file (Load → Open the presets folder). The other person uses **Load → Import a preset file...** or drops it on the window, and it sounds the same.
 - **Tuner** (top): always on. **A4 440 Hz** changes the reference pitch.
-- **Amp** (bottom, beside the looper): plays a Neural Amp Modeler capture of a real amp after your pedals. Press **Load model...** and pick a `.nam` file (unzip it first if it came in a zip), or drop one on the window. Free captures are shared on sites such as ToneHunt; it stays when you switch presets. The lab keeps the last one.
+- **Amp** (bottom, beside the looper), three tabs. The amp tab you pick is the one that plays; it stays when you switch presets.
+  - **Neural:** a Neural Amp Modeler capture of a real amp. Press **Load model...** and pick a `.nam` file (unzip it first if it came in a zip), or drop one on the window. Free captures are shared on sites such as TONE3000.
+  - **Modelled:** a built-in amp fitted to a clean capture: a similar tone at about a twentieth of the computer's effort.
+  - **Cabinet:** a speaker cabinet after either amp. **Load IR...** takes a cabinet impulse response (a 48 kHz WAV). Most full-rig captures already include the cabinet, so leave it off with those.
+- **Settings** (key **,** — on a Mac also Cmd+, — or the **Settings** button at the bottom): audio input and output, MIDI, the list of every key, and the update check.
+- **MIDI** (Settings → MIDI): pick the port of your controller, drum machine or DAW. Program changes 1, 2, 3... load the preset loop's entries; the MIDI clock sets the tempo (delays, LFOs, click); **Learn**, then move a knob in the lab, then a knob on the controller, and that controller knob moves it from then on.
 - **Volume Leveler** (Add effect → Utility) at the end of the chain makes every preset equally loud.
 
 ## In a DAW (the plugin)

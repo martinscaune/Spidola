@@ -5,7 +5,7 @@ set(SPIDOLA_EFFECTS
     gate hiss leveler
     dyno_comp smooth_comp
     golden_drive centaur screamer
-    rodent dist_one
+    rodent dist_one bit_crusher
     face_fuzz muff
     octavia octave_down
     wah env_filter

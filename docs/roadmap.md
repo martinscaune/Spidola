@@ -167,6 +167,9 @@ Open source  ███████████████░░░░░░░�
   - [x] Reorder the preset loop by dragging (2026-12-06)
   - [x] Drop a dragged pedal between two pedals, not only onto one (2026-12-06)
   - [x] Stereo at the end of the chain in the lab and the plugin, one amp per side (2026-12-06)
+  - [x] Owner's list of 2026-12-15: modelled amp fitted to a capture, cabinet (built-in or impulse response), Bit Crusher, MIDI in the lab, Settings window with the key list, interface re-check, version 1.4.0 (2026-12-15)
+  - [ ] `[owner]` Try the modelled amp against the neural capture by ear; try an impulse response; try MIDI with the friend's drum machine
+  - [ ] `fw` Fit more voicings (e.g. the Drive capture of the same rig), and let the user pick among them
   - [ ] `[owner]` Try the new things by ear: Rotary Speaker (speeds, ramp, horn depth), stereo, click and count-in, output choice (also the computer's own on Windows), mute
   - [x] Preset loop in two columns when it fills the height; long names shortened (2026-12-06)
 - [x] `fw` `[owner]` The Linux build from source failed on the owner's PC (the CI package worked): it built on a second try (2026-12-06)

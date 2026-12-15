@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the metronome, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol, the amp.
+// Tests for the core: parameter smoothing, the arena, the engine, bypass crossfades, the FX loop, the registry, the looper, the metronome, the tuner, automation, the preset switch, the output limiter, preset storage, the USB control protocol, the amps, the cabinet, MIDI input.
 #include "core/amp.h"
 #include "core/chain_switch.h"
 #include "core/control.h"
 #include "core/engine.h"
 #include "core/looper.h"
 #include "core/metronome.h"
+#include "core/midi.h"
 #include "core/preset_store.h"
 #include "core/tuner.h"
+#include "core/tube_amp.h"
 #include "core/registry.h"
 #include "platform/host/host.h"
 #include "tests/check.h"
@@ -601,6 +603,78 @@ void test_amp() {
     CHECK(d == 0.0f, "switched off, the amp must pass the sound unchanged, off by %g", double(d));
 }
 
+/// The modelled amp and the cabinet (built-in and impulse response): off passes the sound unchanged, on stays finite and bounded.
+void test_tube_amp() {
+    TubeAmp amp;
+    Cabinet cab;
+    float buf[BLOCK], dry[BLOCK];
+    std::size_t n = 0;
+    /// Runs blocks of a loud sine through both; the worst change from dry and the peak.
+    auto run = [&](std::size_t blocks, float& change, float& peak) {
+        change = peak = 0.0f;
+        for (std::size_t k = 0; k < blocks; ++k) {
+            for (std::size_t i = 0; i < BLOCK; ++i) buf[i] = dry[i] = 4.0f * sine(n + i);
+            n += BLOCK;
+            amp.process(buf);
+            cab.process(buf);
+            for (std::size_t i = 0; i < BLOCK; ++i) {
+                CHECK(std::isfinite(buf[i]), "amp and cabinet output must be finite");
+                change = std::max(change, std::fabs(buf[i] - dry[i])), peak = std::max(peak, std::fabs(buf[i]));
+            }
+        }
+    };
+    float change = 0.0f, peak = 0.0f;
+    run(20, change, peak);
+    CHECK(change == 0.0f, "switched off, the amp and the cabinet must pass the sound unchanged, off by %g", double(change));
+    amp.set_on(true);
+    cab.set_on(true);
+    amp.input().set(24.0f);
+    run(200, change, peak);
+    CHECK(change > 0.1f && peak < 8.0f, "on, the amp must change the sound and stay bounded (change %g, peak %g)", double(change), double(peak));
+    const std::vector<float> taps = {0.0f, 0.5f, 0.25f}; // a delayed, quieter copy
+    const CabIr ir = {taps.data(), taps.size()};
+    amp.set_on(false);
+    cab.use_ir(&ir);
+    run(200, change, peak); // the cabinet fades out, swaps, fades in
+    float d = 0.0f;
+    for (std::size_t i = 2; i < BLOCK; ++i) d = std::max(d, std::fabs(buf[i] - 0.5f * dry[i - 1] - 0.25f * dry[i - 2]));
+    CHECK(d < 1e-5f, "the cabinet must convolve with its impulse response, off by %g", double(d));
+    cab.set_on(false);
+    run(30, change, peak); // the fade-out ends within 10 ms
+    run(5, change, peak);
+    CHECK(change == 0.0f, "switched off again, the cabinet must pass the sound unchanged, off by %g", double(change));
+}
+
+/// MIDI input: the channel filter, program and control changes, start and stop, a full queue, and the clock's tempo.
+void test_midi() {
+    MidiIn m;
+    MidiEvent e{};
+    const std::uint8_t pc[] = {0xC0, 3}, cc[] = {0xB1, 7, 100}, start[] = {0xFA}, clock[] = {0xF8};
+    m.feed(pc, 2, 0.0);
+    m.feed(cc, 3, 0.0);
+    CHECK(m.pop(e) && e.kind == MidiEvent::PROGRAM && e.number == 3, "omni: a program change on channel 1 must arrive");
+    CHECK(m.pop(e) && e.kind == MidiEvent::CONTROL && e.number == 7 && e.value == 100, "omni: a control change on channel 2 must arrive");
+    CHECK(!m.pop(e), "the queue must then be empty");
+    m.set_channel(2);
+    m.feed(pc, 2, 0.0);
+    m.feed(cc, 3, 0.0);
+    m.feed(start, 1, 0.0);
+    CHECK(m.pop(e) && e.kind == MidiEvent::CONTROL && m.pop(e) && e.kind == MidiEvent::START && !m.pop(e),
+          "on channel 2, only its messages and the system's must arrive");
+    for (std::size_t k = 0; k < 2 * MIDI_QUEUE; ++k) m.feed(cc, 3, 0.0);
+    std::size_t got = 0;
+    while (m.pop(e)) ++got;
+    CHECK(got == MIDI_QUEUE, "a full queue must keep %zu events, kept %zu", MIDI_QUEUE, got);
+    CHECK(m.tempo(1.0) == 0.0f, "without a clock there must be no tempo");
+    const double tick = 60.0 / 128.0 / MIDI_CLOCK_TICKS; // 128 BPM
+    for (int k = 0; k < 3 * MIDI_CLOCK_TICKS; ++k) m.feed(clock, 1, 10.0 + k * tick);
+    const double end = 10.0 + 3 * MIDI_CLOCK_TICKS * tick;
+    CHECK(std::fabs(m.tempo(end) - 128.0f) < 0.1f, "the clock must give 128 BPM, gave %g", double(m.tempo(end)));
+    CHECK(m.tempo(end + 1.0) == 0.0f, "a stopped clock must give no tempo");
+    for (int k = 0; k < 3 * MIDI_CLOCK_TICKS; ++k) m.feed(clock, 1, 20.0 + k * tick * 2.0); // after a pause, at 64 BPM
+    CHECK(std::fabs(m.tempo(20.0 + 3 * MIDI_CLOCK_TICKS * tick * 2.0) - 64.0f) < 0.1f, "after a pause the clock must give the new tempo");
+}
+
 int main() {
     host::flush_denormals();
     const std::size_t bytes = MAX_SLOTS * SLOT_MEM;
@@ -621,6 +695,8 @@ int main() {
     test_presets();
     test_control();
     test_amp();
+    test_tube_amp();
+    test_midi();
     std::printf("core: %s\n", check::failures == 0 ? "all passed" : "FAILED");
     return check::failures;
 }

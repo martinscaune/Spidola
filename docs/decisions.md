@@ -75,3 +75,9 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-12-09 | **Update notice:** the lab and the plugin ask GitHub at most once a day whether a newer release is out and show a link in the footer; an **Updates** box turns it off. They never update themselves. | owner |
 | 2026-12-09 | **Releases:** a tag `fw-vX.Y.Z` (equal to `LAB_VERSION`) makes CI build the three packages into a draft GitHub Release; the owner checks and publishes it. | owner |
 | 2026-12-09 | **Plugin on macOS:** built as VST3, CLAP and AU and shipped in the macOS package, though nobody can test it before release; Mac users' reports are the test. The macOS lab asks for 64-frame buffers. Replaces "macOS gets the lab only" (2026-12-04). | owner |
+| 2026-12-15 | **Three amp choices in the lab:** the amp panel gets tabs Neural (the `.nam` capture), Modelled (a cheap amp fitted to a capture by `tools/fit_amp.py`) and Cabinet (built-in or an impulse response). The chosen amp tab is the one that plays; only one amp runs. Adds to "one NAM capture after the chain" (2026-12-04). | owner |
+| 2026-12-15 | **MIDI in the lab:** one input port; program change → preset loop entry, control change → a learned knob, clock → tempo. The plugin gets none: the DAW maps MIDI there. | owner (for a friend's drum machine) |
+| 2026-12-15 | **Settings window** on comma (Ctrl+comma, Cmd+comma), with audio, MIDI, a list of keys and the update check. The footer's **Updates** box moves there (one place for it). | owner; key chosen by the developer (macOS convention) |
+| 2026-12-15 | **The lab looks for an interface again** every 3 s while it has no audio, and on request in Settings. | owner |
+| 2026-12-15 | **Bit Crusher** (`bit_crusher`) in the effects; the tutorial's own crusher is renamed My Crusher so the menu has no two of the same name. | owner |
+| 2026-12-15 | **Version 1.4.0:** the features above. | owner |

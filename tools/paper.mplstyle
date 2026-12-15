@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tools/paper.mplstyle: scientific figure style
+font.family: sans-serif
+font.sans-serif: Arial, Liberation Sans, DejaVu Sans
+font.size: 11
+mathtext.default: regular
+axes.titlesize: 12
+axes.titleweight: bold
+axes.linewidth: 0.8
+axes.grid: True
+axes.axisbelow: True
+axes.xmargin: 0
+axes.prop_cycle: cycler('color', ['0072B2', 'D55E00', '009E73', 'CC79A7', '56B4E9', 'E69F00', '000000'])
+grid.color: 0.85
+grid.linewidth: 0.6
+xtick.direction: in
+ytick.direction: in
+xtick.top: True
+ytick.right: True
+lines.linewidth: 1.5
+legend.frameon: True
+legend.fancybox: False
+legend.edgecolor: black
+legend.framealpha: 1
+legend.fontsize: 10
+figure.figsize: 8, 4.5
+savefig.dpi: 300
+savefig.bbox: tight
+pdf.fonttype: 42

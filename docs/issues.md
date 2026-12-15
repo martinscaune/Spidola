@@ -7,6 +7,9 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 ### Lab and plugin
 - **macOS:** the plugin (VST3, CLAP, AU) is built by CI only and not yet tried on a Mac; nor is the lab with live audio.
 - **Unsigned downloads:** Windows SmartScreen warns about an unknown app (**More info → Run anyway**); macOS blocks it until its quarantine flag is removed ([quick start](lab-quickstart.md#start-it)).
+- **MIDI** is tested with simulated messages only (`core_test`), not yet with a real controller or drum machine.
+- **Interface re-check** and **Look for interfaces again** are not yet tried with a real interface plugged in while the lab runs.
+- **Cabinet impulse responses** must be 48 kHz WAV files; others are refused with a message (no resampling yet). Longer ones are cut to 2048 taps (43 ms).
 - **Not yet tried with live audio:** the stereo output, the output menu, and the Windows lab switching from ASIO to a built-in output. All are built and tested without sound only.
 - **Linux, Flatpak DAWs** (e.g. Reaper from Flathub) skip the plugin without a message: their C library (glibc 2.42 in the 25.08 runtime) is older than the one the plugin is built for (2.43). Use the DAW's own download.
 - **Linux, laptop sound chips:** PipeWire with Intel SOF laptop audio (`hw:sofsoundwire`, Fedora, 2026-12-04) at the lab's 64-frame cycles falls into an endless "snd_pcm_avail after recover: Broken pipe" loop and stays there after the lab quits; new audio clients then wait forever. Only restarting PipeWire clears it. The lab therefore offers audio interfaces only; a USB interface (Focusrite) at 64 frames is fine.
@@ -23,6 +26,7 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 - **2026-12-04:** the plugin in a DAW on Linux had about 21 ms of extra delay: PipeWire's default 1024-frame cycle. Start the DAW with `PIPEWIRE_QUANTUM=64/48000` (see the README's build notes).
 - **2026-12-04:** on Windows the factory preset loop named presets that did not exist: Git checked the files out with CRLF line endings. They are now always LF, and the lab also reads a loop file edited in Notepad.
 - **2026-12-06:** dropping a `.nam` file on the Windows lab did nothing (likely dragged straight out of a zip). The amp now has a **Load model...** button.
+- **2026-12-15:** an interface plugged in while the lab was open never appeared; the lab now looks again every 3 s while it has no audio.
 - **2026-12-06:** the Ubuntu build of the plugin failed (an ignored `system()` result is an error there), and on macOS the plugin's "Open the presets folder" called `xdg-open`, which macOS does not have.
 
 ### Lessons from the earlier course project

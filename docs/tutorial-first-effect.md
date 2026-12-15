@@ -1,6 +1,6 @@
 # Write your first effect
 
-In this tutorial you write a **Bit Crusher**: a lo-fi effect that rounds the sound to fewer bits and holds each sample for a while. It takes about 40 lines of C++. You build it, test it, hear it, and it shows up in the lab and in the Spidola plugin, with no other code to touch. The same code runs on the pedal.
+In this tutorial you write a **Bit Crusher**: a lo-fi effect that rounds the sound to fewer bits and holds each sample for a while. It takes about 40 lines of C++. You build it, test it, hear it, and it shows up in the lab and in the Spidola plugin, with no other code to touch. The same code runs on the pedal. The project already ships a fuller one (`bit_crusher`, shown as Bit Crusher), so yours is named My Crusher; compare the two when you are done.
 
 You need:
 - a C++17 compiler, CMake and Ninja (on Windows: MSYS2 UCRT64);
@@ -47,7 +47,7 @@ public:
         {"hold", "Hold", "samples", 1.0f, 32.0f, 4.0f, false},
         {"mix", "Mix", "%", 0.0f, 100.0f, 100.0f, false},
     };
-    static constexpr spidola::EffectInfo INFO = {"crusher", "Bit Crusher", PARAMS, std::size(PARAMS), "Distortion"};
+    static constexpr spidola::EffectInfo INFO = {"crusher", "My Crusher", PARAMS, std::size(PARAMS), "Distortion"};
 
     Effect() noexcept : spidola::Effect(INFO) {}
 
@@ -125,8 +125,8 @@ crusher      finite, bounded, bypass ok   0.168 µs/block avg (0.025 % of 667 µ
   build/sim/spidola-sim in.wav out.wav crusher bits=3 hold=8
   ```
   With a sine of peak 0.5, `bits=3` gives exactly five levels (−0.5, −0.25, 0, 0.25, 0.5), and every new value lasts 8 samples.
-- **Live:** start `build/sim/spidola-lab`. **+ Add effect → Distortion → Bit Crusher**, then play.
-- **In a DAW:** load the Spidola plugin from `build/bin/` (VST3 or CLAP), then **+ Add effect → Distortion → Bit Crusher**.
+- **Live:** start `build/sim/spidola-lab`. **+ Add effect → Distortion → My Crusher**, then play.
+- **In a DAW:** load the Spidola plugin from `build/bin/` (VST3 or CLAP), then **+ Add effect → Distortion → My Crusher**.
 
 ## 7. The rules of the audio thread
 `process()` must finish in time for every block, or the sound drops out. So inside it:

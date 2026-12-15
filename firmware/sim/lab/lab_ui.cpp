@@ -44,6 +44,20 @@ constexpr double TAP_RESET_S = 2.0;                     // s: a longer gap betwe
 constexpr std::size_t TAP_COUNT = 5;                    // taps averaged: four beats
 constexpr std::size_t LOOP_MAX = 9;                     // presets in the loop: keys 1–9
 constexpr std::size_t REPORT_HISTORY = 30;              // footer messages kept for a bug report
+constexpr float SETTINGS_W = 760.0f, SETTINGS_H = 540.0f; // px before scaling: the Settings window
+/// The screen's own keys, as Settings lists them; the program adds its own (Hooks::key_list).
+constexpr std::pair<const char*, const char*> SCREEN_KEYS[] = {
+    {"1 – 9", "Load that preset of the preset loop"},
+    {"Space", "Back to the preset before (switches between the last two)"},
+    {"T", "Tap tempo: tap at least twice"},
+    {"M", "Mute, with a short fade (the tuner keeps listening)"},
+    {"Delete", "Remove the selected pedal"},
+    {", (comma)", "Settings; also Ctrl+comma, or Cmd+comma on a Mac"},
+    {"Enter", "Apply a value typed into a box"},
+    {"Right-click a slider", "Back to its default"},
+    {"Right-click a pedal", "Switch it on or off, or remove it"},
+    {"Drag a pedal", "Move it to another place in the chain"},
+};
 constexpr int SPARE_WAIT_MS = 100;                       // ms: how long a preset load waits for the last tail to fade
 #ifdef _WIN32
 constexpr const char* HOME_VAR = "USERPROFILE"; // the home folder, hidden in bug reports
@@ -166,14 +180,17 @@ void process(const float* in, float* out_l, float* out_r, std::uint32_t frames, 
         if (paused) std::fill(l, l + BLOCK, 0.0f), std::fill(side, side + BLOCK, 0.0f);
         else lab.sw->process(blk_in, l, nullptr, nullptr, side);
         for (std::size_t j = 0; j < BLOCK; ++j) r[j] = l[j] - side[j], l[j] += side[j]; // the stereo effects' width
-        if (lab.amp) {
-            if (lab.amp_r) { // the right side's amp follows the left one's settings
-                lab.amp_r->set_on(lab.amp->on());
-                lab.amp_r->input().set(lab.amp->input().get());
-                lab.amp_r->level().set(lab.amp->level().get());
-                lab.amp_r->process(r);
-            }
+        if (lab.amp) { // the right side's amps follow the left one's settings
+            if (lab.amp_r) lab.amp_r->input().set(lab.amp->input().get()), lab.amp_r->level().set(lab.amp->level().get()), lab.amp_r->process(r);
             lab.amp->process(l);
+        }
+        if (lab.tube) {
+            if (lab.tube_r) lab.tube_r->input().set(lab.tube->input().get()), lab.tube_r->level().set(lab.tube->level().get()), lab.tube_r->process(r);
+            lab.tube->process(l);
+        }
+        if (lab.cab) {
+            if (lab.cab_r) lab.cab_r->level().set(lab.cab->level().get()), lab.cab_r->process(r);
+            lab.cab->process(l);
         }
         if (LOOPER_AFTER_CHAIN && lab.looper) lab.looper->process(l);
         if (LOOPER_AFTER_CHAIN && lab.looper_r) lab.looper_r->level().set(lab.looper->level().get()), lab.looper_r->process(r);
@@ -237,6 +254,15 @@ void process(const float* in, float* out_l, float* out_r, std::uint32_t frames, 
 }
 
 /// Loads the words into the playing engine while the audio stays out of it.
+void set_amps(Lab& lab, bool on, AmpKind kind, bool cab_on) {
+    for (Amp* a : {lab.amp.get(), lab.amp_r.get()})
+        if (a) a->set_on(on && kind == AmpKind::NEURAL);
+    for (TubeAmp* t : {lab.tube.get(), lab.tube_r.get()})
+        if (t) t->set_on(on && kind == AmpKind::MODELLED);
+    for (Cabinet* c : {lab.cab.get(), lab.cab_r.get()})
+        if (c) c->set_on(cab_on);
+}
+
 std::string load_chain(Lab& lab, const std::string& words) {
     std::string err;
     edited(lab, [&] { err = sim::load_words(lab.sw->live(), words); });
@@ -421,8 +447,8 @@ bool chip(const char* label, bool on, std::uint32_t colour) {
 }
 
 /// One knob of the selected pedal: its name with SYNC (time and rate knobs) and LFO switches, then a slider set by
-/// hand, a note value at the tempo, or the LFO's shape, rate and range. Writes the card and the engine.
-void knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, float s, std::uint32_t colour) {
+/// hand, a note value at the tempo, or the LFO's shape, rate and range. Writes the card and the engine; true if moved by hand.
+bool knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, float s, std::uint32_t colour) {
     const ParamSpec& sp = c.entry->info->params[p];
     AutoSettings a = c.autos[p];
     const float bpm = e.tempo().get(), now = e.effect(slot)->param(p).get();
@@ -456,8 +482,9 @@ void knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, 
 
     // The body.
     const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    bool moved = false;
     if (a.mode == Automation::OFF) {
-        if (param_row(sp, c.values[p], width, s)) e.effect(slot)->param(p).set(c.values[p]);
+        if ((moved = param_row(sp, c.values[p], width, s))) e.effect(slot)->param(p).set(c.values[p]);
     } else if (a.mode == Automation::SYNC) {
         const float want = synced_value(sp, a.division, bpm);
         const bool outside = want < sp.min || want > sp.max;
@@ -501,10 +528,11 @@ void knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, 
         changed |= ImGui::DragFloatRange2("##range", &a.lo, &a.hi, (sp.max - sp.min) / 400.0f, sp.min, sp.max, ("from " + f).c_str(), ("to " + f).c_str(),
                                           ImGuiSliderFlags_AlwaysClamp | (sp.log ? ImGuiSliderFlags_Logarithmic : 0));
     }
-    if (!changed) return;
+    if (!changed) return moved;
     c.autos[p] = a;
     apply(e.automation(slot, p), a);
     if (a.mode == Automation::OFF) e.effect(slot)->param(p).set(c.values[p]); // back to the hand-set value
+    return moved;
 }
 
 /// A horizontal level meter from METER_FLOOR_DB to 0 dBFS: green, orange above −12 dB, red above −1 dB.
@@ -800,6 +828,33 @@ void Screen::import_preset(const std::filesystem::path& file) {
     say(presets.write(name, text) ? "Imported \"" + name + "\" into " + presets.dir().string() : "Could not write the preset to " + presets.dir().string());
 }
 
+bool Screen::play_loop(std::size_t k) {
+    if (k >= loop.size()) return false;
+    load_preset(loop[k]);
+    return true;
+}
+
+bool Screen::set_knob(const KnobRef& k, float fraction) {
+    for (std::size_t i = 0; i < cards.size(); ++i) {
+        Card& c = cards[i];
+        const EffectInfo& info = *c.entry->info;
+        if (k.effect != info.id) continue;
+        if (k.param == "on") {
+            c.bypass = fraction < 0.5f;
+            lab.sw->live().set_bypass(i, c.bypass);
+            return true;
+        }
+        for (std::size_t p = 0; p < info.num_params; ++p) {
+            const ParamSpec& sp = info.params[p];
+            if (k.param != sp.id) continue;
+            c.values[p] = sp.log ? sp.min * std::pow(sp.max / sp.min, fraction) : sp.min + (sp.max - sp.min) * fraction;
+            if (c.autos[p].mode == Automation::OFF) lab.sw->live().effect(i)->param(p).set(c.values[p]);
+            return true;
+        }
+    }
+    return false;
+}
+
 /// One tap of tap tempo: the average of the last TAP_COUNT taps sets the live preset's tempo.
 void Screen::tap() {
     const double t = ImGui::GetTime();
@@ -866,8 +921,8 @@ void Screen::draw(ImFont* lettering, float s) {
         sel = cards.empty() ? -1 : std::clamp(sel, 0, int(cards.size()) - 1);
     }
 
-    // Keys, unless a text box has them: Space = the other of the last two presets, 1–9 = the preset loop,
-    // L = looper record/play/overdub, K = looper stop/start, T = tap tempo, M = mute, Delete = remove the selected pedal.
+    // Keys, unless a text box has them: Space = the other of the last two presets, 1–9 = the preset loop, T = tap tempo,
+    // M = mute, comma = Settings, Delete = remove the selected pedal; the program adds its own (SCREEN_KEYS, hooks.key_list).
     if (!message.empty() && (history.empty() || history.back().second != message)) { // remember what the footer said
         history.emplace_back(ImGui::GetTime(), message);
         if (history.size() > REPORT_HISTORY) history.erase(history.begin());
@@ -880,6 +935,7 @@ void Screen::draw(ImFont* lettering, float s) {
                 load_preset(loop[std::size_t(k)]);
         if (ImGui::IsKeyPressed(ImGuiKey_T, false)) tap();
         if (ImGui::IsKeyPressed(ImGuiKey_M, false)) lab.mute.store(!lab.mute.load());
+        if (ImGui::IsKeyPressed(ImGuiKey_Comma, false)) settings_wanted = true; // also Ctrl+, (Cmd+, on a Mac), the usual place
         if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && sel >= 0) {
             cards.erase(cards.begin() + sel);
             sel = std::min(sel, int(cards.size()) - 1);
@@ -1249,6 +1305,7 @@ void Screen::draw(ImFont* lettering, float s) {
         if (toggle("on", !c.bypass, col)) {
             c.bypass = !c.bypass;
             lab.sw->live().set_bypass(std::size_t(sel), c.bypass);
+            touched_ = {info.id, "on"};
         }
         ImGui::SameLine();
         const bool removing = ImGui::Button("Remove");
@@ -1263,7 +1320,7 @@ void Screen::draw(ImFont* lettering, float s) {
             if (p % std::size_t(ncol) != 0) ImGui::SameLine(float(p % std::size_t(ncol)) * col_w + ImGui::GetStyle().WindowPadding.x);
             ImGui::PushID(int(p));
             ImGui::BeginGroup();
-            knob_row(lab.sw->live(), std::size_t(sel), p, c, col_w - 24.0f * s, s, col);
+            if (knob_row(lab.sw->live(), std::size_t(sel), p, c, col_w - 24.0f * s, s, col)) touched_ = {info.id, info.params[p].id};
             ImGui::EndGroup();
             ImGui::PopID();
         }
@@ -1288,16 +1345,20 @@ void Screen::draw(ImFont* lettering, float s) {
         sel = std::min(sel, int(cards.size()) - 1);
     }
 
-    // Footer: messages and hints, the version, and the bug report.
-    if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(vec(ACCENT), "%s", message.c_str());
-    else ImGui::TextColored(vec(DIM), "%s", hooks.hint);
+    // Footer: messages and hints (cut before the buttons), the version, and the bug report.
     {
         const ImGuiStyle& st = ImGui::GetStyle();
         const std::string avail = updates.available(), notice = avail.empty() ? "" : "Version " + avail + " is out";
         const float sp = st.ItemSpacing.x, bug_w = ImGui::CalcTextSize("Report a bug").x + 2.0f * st.FramePadding.x;
-        const float chk_w = ImGui::GetFontSize() + st.ItemInnerSpacing.x + ImGui::CalcTextSize("Updates").x;
+        const float set_w = ImGui::CalcTextSize("Settings").x + 2.0f * st.FramePadding.x + sp;
         const float new_w = notice.empty() ? 0.0f : ImGui::CalcTextSize(notice.c_str()).x + 2.0f * st.FramePadding.x + sp;
-        ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - new_w - chk_w - ImGui::CalcTextSize(LAB_VERSION).x - bug_w - 2.0f * sp);
+        const float right_x = ImGui::GetWindowContentRegionMax().x - new_w - set_w - ImGui::CalcTextSize(LAB_VERSION).x - bug_w - sp;
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::PushClipRect(at, {ImGui::GetWindowPos().x + right_x - sp, at.y + ImGui::GetFrameHeight()}, true);
+        if (!message.empty() && ImGui::GetTime() < message_until) ImGui::TextColored(vec(ACCENT), "%s", message.c_str());
+        else ImGui::TextColored(vec(DIM), "%s", hooks.hint);
+        ImGui::PopClipRect();
+        ImGui::SameLine(right_x);
         if (!notice.empty()) {
             ImGui::PushStyleColor(ImGuiCol_Button, vec(ACCENT));
             ImGui::PushStyleColor(ImGuiCol_Text, vec(BG));
@@ -1306,16 +1367,53 @@ void Screen::draw(ImFont* lettering, float s) {
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Opens the download page");
             ImGui::SameLine();
         }
-        bool on = updates.on();
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(st.FramePadding.x, 0.0f)); // as small as the buttons beside it
-        if (ImGui::Checkbox("Updates", &on)) updates.set_on(on);
-        ImGui::PopStyleVar();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("On start, at most once a day, ask GitHub whether a newer version is out");
+        if (ImGui::SmallButton("Settings")) settings_wanted = true;
+        ImGui::SetItemTooltip("Audio, MIDI, keys and updates (comma, or Ctrl+comma / Cmd+comma)");
         ImGui::SameLine();
         ImGui::TextColored(vec(DIM, 0.8f), LAB_VERSION);
         ImGui::SameLine();
         if (ImGui::SmallButton("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear();
     }
+    // Settings: the program's tabs (audio, MIDI), then the keys and general settings.
+    if (settings_wanted) ImGui::OpenPopup("Settings"), settings_wanted = false;
+    ImGui::SetNextWindowSize({SETTINGS_W * s, SETTINGS_H * s});
+    bool settings_open = true;
+    if (ImGui::BeginPopupModal("Settings", &settings_open, ImGuiWindowFlags_NoResize)) {
+        if (ImGui::BeginTabBar("tabs")) {
+            if (hooks.settings) hooks.settings(s);
+            if (ImGui::BeginTabItem("Keys")) {
+                if (ImGui::BeginTable("keys", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {
+                    ImGui::TableSetupColumn("Key", ImGuiTableColumnFlags_WidthFixed, 170.0f * s);
+                    ImGui::TableSetupColumn("What it does");
+                    ImGui::TableHeadersRow();
+                    auto row = [](const char* k, const char* what) {
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        ImGui::TextColored(vec(ACCENT), "%s", k);
+                        ImGui::TableNextColumn();
+                        ImGui::TextWrapped("%s", what);
+                    };
+                    for (const auto& [k, what] : SCREEN_KEYS) row(k, what);
+                    for (const auto& [k, what] : hooks.key_list) row(k, what);
+                    ImGui::EndTable();
+                }
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("General")) {
+                bool on = updates.on();
+                if (ImGui::Checkbox("Look for new versions", &on)) updates.set_on(on);
+                ImGui::TextColored(vec(DIM), "On start, at most once a day, ask GitHub whether a newer version is out. It never updates by itself.");
+                ImGui::Spacing();
+                ImGui::TextColored(vec(INK2), "Settings, presets and the preset loop are kept in");
+                ImGui::TextWrapped("%s", config_dir().u8string().c_str());
+                if (hooks.open_folder && ImGui::Button("Open the folder")) hooks.open_folder(config_dir());
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
+        ImGui::EndPopup();
+    }
+
     ImGui::SetNextWindowSize({620.0f * s, 0.0f});
     if (ImGui::BeginPopupModal("Report a bug", nullptr, ImGuiWindowFlags_NoResize)) {
         ImGui::TextWrapped("What happened, and what did you expect? What did you do just before? The report also saves the whole "

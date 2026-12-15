@@ -10,15 +10,15 @@ An open-source multi-effect pedal for guitar that you can reprogram. Up to 12 ef
 - **Latest version:** [Releases](https://github.com/martinscaune/Spidola/releases). There is one file per system: Windows (`.zip`), Linux (`.tar.gz`) and macOS (`.tar.gz`). The plugin comes as VST3 and CLAP, and as AU on macOS.
 - Unpack it and start `spidola-lab`. You need a USB audio interface; the lab runs at 48 kHz.
 - First steps, the plugin in a DAW, and the security prompts on Windows and macOS are in the [quick start](docs/lab-quickstart.md).
-- The lab and the plugin check GitHub for a newer version at most once a day and show a link in the footer. Untick **Updates** there to stop it.
+- The lab and the plugin check GitHub for a newer version at most once a day and show a link in the footer. Untick it in **Settings → General** to stop it.
 
 ## What it does
-- **32 effects** modelled on classic pedals: compressors, drives, fuzzes, octaves, filters, chorus, flangers, phasers, tremolos, a rotary speaker, delays and reverbs ([list](docs/firmware.md#5-the-effects)).
+- **33 effects** modelled on classic pedals: compressors, drives, fuzzes, a bit crusher, octaves, filters, chorus, flangers, phasers, tremolos, a rotary speaker, delays and reverbs ([list](docs/firmware.md#5-the-effects)).
 - **Presets are text files.** Share one by sending the file; **Import** adds it to your list.
 - **Gap-free preset switching:** delay and reverb tails ring on.
 - **Tempo per preset** with tap tempo; any knob can follow the tempo or an LFO.
 - **Tuner, looper and noise control:** an always-on tuner, a 60 s looper with count-in and click, a noise gate and a hiss reducer.
-- **On the computer:** stereo output, neural amp models (`.nam` captures) and **Send to pedal** over USB.
+- **On the computer:** stereo output; an amp section with neural captures (`.nam`), a light modelled amp fitted to a capture, and a cabinet (built in or an impulse response); MIDI (program change, learned knobs, clock); **Send to pedal** over USB.
 - **One code base:** the pedal, the lab and the plugin run the same effects at 48 kHz in 32-sample blocks (0.67 ms).
 
 ## The pedal (v1, in design)
@@ -50,11 +50,12 @@ ctest --test-dir build --output-on-failure
   - `build/bin/spidola.vst3` and `spidola.clap` (on macOS also `spidola.component`, the AU): the plugin;
   - `build/sim/spidola-sim`: a WAV-file simulator;
   - the tests.
-- **Downloads:** configuring fetches DPF, Dear ImGui, SDL3 headers, littlefs, nlohmann/json and miniaudio, all at pinned versions.
+- **Downloads:** configuring fetches DPF, Dear ImGui, SDL3 headers, littlefs, nlohmann/json, miniaudio and RtMidi, all at pinned versions.
 - **Leaving parts out:** `-DSPIDOLA_PLUGIN=OFF` skips the plugin, and `-DSPIDOLA_LAB=OFF` skips the lab.
 - **Linux:**
   - At run time the lab needs SDL3 and PipeWire's JACK library (Fedora has both).
   - The plugin's window needs the OpenGL and X11 development files (`sudo dnf install mesa-libGL-devel libX11-devel`).
+  - MIDI in the lab needs the ALSA development files (`sudo dnf install alsa-lib-devel`); without them the lab builds without MIDI.
   - In a DAW, use the DAW's own download rather than a Flatpak, and start it with short audio cycles: `PIPEWIRE_QUANTUM=64/48000 /opt/REAPER/reaper`. Details are in [docs/firmware.md](docs/firmware.md) §6.
 - **Windows and macOS:**
   - Add `-DSPIDOLA_FETCH_SDL=ON` to build SDL3 into the program.

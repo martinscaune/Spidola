@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Minimal WAV reader and writer.
 #include "sim/wav.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -96,6 +98,28 @@ std::string write_wav(const std::string& path, const Audio& in) {
     f.write(h.data(), std::streamsize(h.size()));
     f.write(reinterpret_cast<const char*>(in.samples.data()), std::streamsize(data_len));
     return f ? std::string() : "write failed: " + path;
+}
+
+/// Reads the response, cuts it and measures its gain at log-spaced frequencies (a plain DFT: the IR is short).
+std::string read_ir(const std::string& path, std::size_t max_taps, std::vector<float>& taps) {
+    constexpr int FREQS = 200;                          // frequencies measured for the scaling
+    constexpr double F_LO = 40.0, F_HI = 12000.0;       // Hz: the guitar's range, where the scaling is judged
+    Audio a;
+    if (std::string err = read_wav(path, a); !err.empty()) return err;
+    if (a.rate != 48000) return std::filesystem::u8path(path).filename().u8string() + " is " + std::to_string(a.rate) + " Hz; the cabinet needs a 48 kHz impulse response";
+    if (a.samples.empty()) return "the impulse response is empty";
+    a.samples.resize(std::min(a.samples.size(), max_taps));
+    double peak = 0.0;
+    for (int k = 0; k < FREQS; ++k) {
+        const double w = 2.0 * 3.14159265358979 * F_LO * std::pow(F_HI / F_LO, k / double(FREQS - 1)) / 48000.0;
+        double re = 0.0, im = 0.0;
+        for (std::size_t n = 0; n < a.samples.size(); ++n) re += a.samples[n] * std::cos(w * double(n)), im -= a.samples[n] * std::sin(w * double(n));
+        peak = std::max(peak, std::hypot(re, im));
+    }
+    if (peak <= 0.0) return "the impulse response is silent";
+    taps.resize(a.samples.size());
+    for (std::size_t n = 0; n < taps.size(); ++n) taps[n] = float(a.samples[n] / peak);
+    return "";
 }
 
 } // namespace spidola::sim

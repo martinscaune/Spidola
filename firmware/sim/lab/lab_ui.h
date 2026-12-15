@@ -8,6 +8,7 @@
 #include "core/looper.h"
 #include "core/metronome.h"
 #include "core/tuner.h"
+#include "core/tube_amp.h"
 #include "sim/preset_folder.h"
 #include "sim/wav.h"
 #include "sim/lab/update_check.h"
@@ -79,7 +80,14 @@ struct Lab {
     std::unique_ptr<float[]> amp_mem;                          // the amp model's history (SDRAM on the pedal)
     std::unique_ptr<float[]> amp_mem_r;
     std::unique_ptr<Amp> amp, amp_r; // after the chain, outside the presets (lab only); amp_r, the right side, follows amp's settings
+    std::unique_ptr<TubeAmp> tube, tube_r;   // the modelled amp, the other choice beside the neural one (lab only)
+    std::unique_ptr<Cabinet> cab, cab_r;     // after either amp (lab only)
 };
+
+/// Which amp plays when the amp is on.
+enum class AmpKind { NEURAL, MODELLED };
+/// Switches the amps and cabinets on or off for both sides: the amp of `kind` when `on`, the cabinet when `cab_on`.
+void set_amps(Lab& lab, bool on, AmpKind kind, bool cab_on);
 
 /// The audio callback: input → chain (stereo at its end) → amp, looper, click, limiter and mute per side → left and right outputs, plus meters and the
 /// spectrum rings. No heap, locks or I/O.
@@ -139,6 +147,14 @@ struct Hooks {
     std::function<void()> browse_preset;            // opens a file browser; the chosen file goes to Screen::import_preset
     std::function<void(const std::string&)> open_url; // opens a web page in the browser
     const char* hint;                               // the footer's hint
+    std::function<void(float s)> settings;          // the program's own tabs in the Settings window (audio, MIDI)
+    std::vector<std::pair<const char*, const char*>> key_list; // the program's own keys and what they do, for Settings
+};
+
+/// A knob of a pedal type: what MIDI learn remembers, so a mapping works in every preset that has that pedal.
+struct KnobRef {
+    std::string effect, param; // ids, e.g. "screamer", "drive"; param "on" is the pedal's on/off
+    bool operator==(const KnobRef& o) const { return effect == o.effect && param == o.param; }
 };
 
 /// One pedal as the window shows it; the engine is rebuilt from these on every structural change.
@@ -170,6 +186,15 @@ public:
     void say(const std::string& m);
     /// Plays a preset file from anywhere and saves it among the presets, under a new name if one is taken.
     void import_preset(const std::filesystem::path& file);
+    /// Loads entry k (from 0) of the preset loop, if there is one; true if it did.
+    bool play_loop(std::size_t k);
+    /// Sets a knob of the first pedal of that type in the chain to a fraction 0..1 of its range (or the pedal on/off
+    /// at 0.5); false if the chain has no such pedal.
+    bool set_knob(const KnobRef& k, float fraction);
+    /// The knob moved last by hand, for MIDI learn; empty effect if none yet.
+    const KnobRef& touched() const { return touched_; }
+    /// Opens the Settings window.
+    void open_settings() { settings_wanted = true; }
 
 private:
     void load_preset(std::string name);
@@ -198,6 +223,8 @@ private:
     std::vector<float> spec_in, spec_out;
     double cpu_max_reset = 0.0;
     char preset[64] = "";
+    KnobRef touched_;                // the last knob moved by hand
+    bool settings_wanted = false;    // open the Settings window at the next frame
     UpdateCheck updates; // the footer's notice of a newer release
 };
 

@@ -4,6 +4,7 @@
 #include "core/registry.h"
 #include "sim/chain_args.h"
 #include "sim/lab/audio.h"
+#include "sim/lab/midi_port.h"
 #include "sim/nam_file.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -14,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -33,20 +35,34 @@ constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the 
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
 constexpr const char* UI_FONT = "fonts/Roboto-Regular.ttf";        // beside the program; made by tools/lab_fonts.py
 constexpr const char* TITLE_FONT = "fonts/ClimateCrisis-2015.ttf"; // the concept art's lettering
+constexpr double AUDIO_RETRY_S = 3.0;        // s: without audio, look for an interface this often
+#ifdef _WIN32
+constexpr std::launch AUDIO_OPEN = std::launch::deferred; // on the window's thread: ASIO drivers are COM objects of the thread that loads them
+#else
+constexpr std::launch AUDIO_OPEN = std::launch::async;    // in the background: a stuck PipeWire may take 3 s to give up
+#endif
 constexpr SDL_DialogFileFilter NAM_FILTER = {"Neural Amp Modeler model", "nam"};
+constexpr SDL_DialogFileFilter IR_FILTER = {"Cabinet impulse response (48 kHz WAV)", "wav"};
 constexpr SDL_DialogFileFilter PRESET_FILTER = {"Spidola preset", "txt"};
 
 std::mutex picked_mutex; // the file dialog answers on its own thread
 std::string picked;      // the chosen file, or "!" and the reason it failed
+bool picked_ir = false;  // the chosen file is a cabinet impulse response
 
-/// The file dialog's answer: the chosen file, kept for the window's next frame.
-void on_picked(void*, const char* const* files, int) {
+/// The file dialog's answer: the chosen file, kept for the window's next frame. A non-null `ir` marks an impulse response.
+void on_picked(void* ir, const char* const* files, int) {
     const std::lock_guard<std::mutex> lock(picked_mutex);
     if (files == nullptr) picked = std::string("!") + SDL_GetError();
-    else if (files[0] != nullptr) picked = files[0]; // empty list: cancelled
+    else if (files[0] != nullptr) picked = files[0], picked_ir = ir != nullptr; // empty list: cancelled
 }
 
 } // namespace
+
+/// The value of `key=` in a line of settings, or `def` if it is not there.
+float setting(const std::string& text, const char* key, float def) {
+    const std::size_t at = (" " + text).find(std::string(" ") + key + "=");
+    return at == std::string::npos ? def : std::strtof(text.c_str() + at + std::strlen(key) + 1, nullptr);
+}
 
 /// Opens the window and audio, then runs the interface until the window closes.
 int main(int argc, char** argv) {
@@ -81,6 +97,10 @@ int main(int argc, char** argv) {
     lab.amp = std::make_unique<Amp>(lab.amp_mem.get(), AMP_MEM_FLOATS);
     lab.amp_mem_r.reset(new float[AMP_MEM_FLOATS]());
     lab.amp_r = std::make_unique<Amp>(lab.amp_mem_r.get(), AMP_MEM_FLOATS); // the right side: the same model, a second time
+    lab.tube = std::make_unique<TubeAmp>();
+    lab.tube_r = std::make_unique<TubeAmp>();
+    lab.cab = std::make_unique<Cabinet>();
+    lab.cab_r = std::make_unique<Cabinet>();
     const std::filesystem::path autosave = config_dir() / "autosave.txt";
     if (first < argc) {
         const std::string err = sim::build_chain(lab.sw->live(), argc, argv, first);
@@ -129,11 +149,20 @@ int main(int argc, char** argv) {
 #ifdef __linux__
     setenv("PIPEWIRE_QUANTUM", QUANTUM, 0); // PipeWire's default 1024-frame cycle adds ~64 ms; kept if already set
 #endif
-    lab::Audio sound(screenshot.empty() ? "spidola-lab" : nullptr, process, &lab);
-    const bool audio = sound.ok();
-    if (audio) std::printf("audio: %s at %u Hz, %u frames per cycle, input %s\n", sound.backend().c_str(), sound.sample_rate(), sound.buffer_size(),
-                           sound.input().empty() ? "none" : sound.input().c_str());
-    else std::printf("no audio: %s\n", sound.error().c_str());
+    auto sound_ptr = std::make_unique<lab::Audio>(screenshot.empty() ? "spidola-lab" : nullptr, process, &lab);
+    std::future<std::unique_ptr<lab::Audio>> next_sound; // a new attempt, started in the background
+    double sound_retry_at = AUDIO_RETRY_S;
+    const bool audio = sound_ptr->ok();
+    if (audio) std::printf("audio: %s at %u Hz, %u frames per cycle, input %s\n", sound_ptr->backend().c_str(), sound_ptr->sample_rate(), sound_ptr->buffer_size(),
+                           sound_ptr->input().empty() ? "none" : sound_ptr->input().c_str());
+    else std::printf("no audio: %s\n", sound_ptr->error().c_str());
+    /// Starts the audio again in the background (the old one stops first), to find an interface plugged in since.
+    auto restart_audio = [&] {
+        if (next_sound.valid() || !screenshot.empty()) return;
+        sound_ptr.reset();
+        sound_ptr = std::make_unique<lab::Audio>(nullptr, process, &lab); // a placeholder while the new one opens
+        next_sound = std::async(AUDIO_OPEN, [&lab] { return std::make_unique<lab::Audio>("spidola-lab", process, &lab); });
+    };
     if (!audio && lab.use_file) { // e.g. a screenshot: run the file through the chain once so the spectrum shows it
         std::vector<float> l(SCOPE_N), r(SCOPE_N);
         process(nullptr, l.data(), r.data(), std::uint32_t(SCOPE_N), &lab);
@@ -141,50 +170,83 @@ int main(int argc, char** argv) {
     double autosave_at = 0.0;
     std::string autosaved = read_file(autosave);
 
-    // The amp's model (a .nam file dropped on the window) and settings, remembered across starts.
-    const std::filesystem::path model_file = config_dir() / "amp_model.txt", amp_file = config_dir() / "amp.txt";
+    // The amps and the cabinet: which one plays, their knobs, the neural model and the impulse response, remembered across starts.
+    const std::filesystem::path model_file = config_dir() / "amp_model.txt", amp_file = config_dir() / "amp.txt", ir_file = config_dir() / "cab_ir.txt";
+    bool amp_on = true, cab_on = false;
+    AmpKind amp_kind = AmpKind::NEURAL;
     auto amp_words = [&] {
-        char t[96];
-        std::snprintf(t, sizeof t, "on=%d input=%.1f level=%.1f\n", lab.amp->on() ? 1 : 0, double(lab.amp->input().get()), double(lab.amp->level().get()));
+        char t[256];
+        std::snprintf(t, sizeof t, "on=%d kind=%d input=%.1f level=%.1f tube_input=%.1f tube_level=%.1f cab=%d cab_level=%.1f\n", amp_on ? 1 : 0,
+                      int(amp_kind), double(lab.amp->input().get()), double(lab.amp->level().get()), double(lab.tube->input().get()),
+                      double(lab.tube->level().get()), cab_on ? 1 : 0, double(lab.cab->level().get()));
         return std::string(t);
     };
     {
-        int on = 1;
-        float in = 0.0f, lv = 0.0f;
-        if (std::sscanf(read_file(amp_file).c_str(), "on=%d input=%f level=%f", &on, &in, &lv) == 3) {
-            lab.amp->set_on(on != 0);
-            lab.amp->input().set(in);
-            lab.amp->level().set(lv);
-        }
+        const std::string a = read_file(amp_file); // older files have only on, input and level
+        amp_on = setting(a, "on", 1.0f) != 0.0f;
+        amp_kind = setting(a, "kind", 0.0f) != 0.0f ? AmpKind::MODELLED : AmpKind::NEURAL;
+        cab_on = setting(a, "cab", 0.0f) != 0.0f;
+        lab.amp->input().set(setting(a, "input", 0.0f));
+        lab.amp->level().set(setting(a, "level", 0.0f));
+        lab.tube->input().set(setting(a, "tube_input", 0.0f));
+        lab.tube->level().set(setting(a, "tube_level", 0.0f));
+        lab.cab->level().set(setting(a, "cab_level", 0.0f));
+        set_amps(lab, amp_on, amp_kind, cab_on);
     }
     std::string amp_saved = amp_words();
+    std::vector<std::unique_ptr<std::vector<float>>> irs; // every impulse response of this session, like the models
+    std::vector<std::unique_ptr<CabIr>> ir_views;
+    std::string ir_path;
+
+    // MIDI: one input port, its channel, program changes to the preset loop, the clock to the tempo, and learned knobs.
+    const std::filesystem::path midi_file = config_dir() / "midi.txt";
+    MidiIn midi;
+    MidiPort midi_port(midi);
+    bool midi_programs = true, midi_clock = true, midi_learning = false;
+    std::vector<std::pair<int, KnobRef>> midi_map; // controller number → knob
+    std::string midi_last;                        // the last message, shown in Settings
+    auto midi_words = [&] {
+        std::string w = "port=" + midi_port.name() + "\nchannel=" + std::to_string(midi.channel()) + "\nprograms=" + (midi_programs ? "1" : "0") +
+                        "\nclock=" + (midi_clock ? "1" : "0") + "\n";
+        for (const auto& [cc, k] : midi_map) w += "cc=" + std::to_string(cc) + " " + k.effect + " " + k.param + "\n";
+        return w;
+    };
+    {
+        std::istringstream in(read_file(midi_file));
+        for (std::string line; std::getline(in, line);) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            const std::size_t eq = line.find('=');
+            if (eq == std::string::npos) continue;
+            const std::string key = line.substr(0, eq), val = line.substr(eq + 1);
+            if (key == "port" && !val.empty() && screenshot.empty()) midi_port.open(val);
+            else if (key == "channel") midi.set_channel(std::clamp(std::atoi(val.c_str()), 0, 16));
+            else if (key == "programs") midi_programs = val != "0";
+            else if (key == "clock") midi_clock = val != "0";
+            else if (key == "cc") {
+                std::istringstream ws(val);
+                int cc = -1;
+                KnobRef k;
+                if (ws >> cc >> k.effect >> k.param && cc >= 0 && cc < 128) midi_map.emplace_back(cc, k);
+            }
+        }
+    }
+    std::string midi_saved = midi_words();
     std::vector<std::unique_ptr<sim::NamFile>> models; // every model of this session: the audio thread may still read an older one
     std::string model_path;
 
     Hooks hooks;
     hooks.title = "SPĪDOLA LAB";
     hooks.hint = "Type a value and press Enter · right-click a slider to reset it · Delete removes the selected pedal · drop a 48 kHz WAV to loop it, a .nam model for the amp, or a preset file";
-    /// The audio system, its cycle and the input choice.
-    hooks.status = [&](float s) {
-        if (sound.ok()) { // not `audio`: PipeWire may stop answering later
-            const std::uint32_t rate = sound.sample_rate(), buf = sound.buffer_size();
-            ImGui::TextColored(rate == std::uint32_t(SAMPLE_RATE) ? vec(GOOD) : vec(BAD), "%u Hz", rate);
-            ImGui::SameLine();
-            ImGui::TextColored(vec(INK2), "· %u frames (%.2f ms) · round trip %.1f ms · lab adds %s", buf, 1000.0 * buf / std::max(rate, 1u),
-                               1000.0 * sound.latency() / std::max(rate, 1u), lab.direct.load() ? "nothing" : "32 samples");
-            if (rate != std::uint32_t(SAMPLE_RATE)) ImGui::TextColored(vec(BAD), "Set 48 kHz:  pw-metadata -n settings 0 clock.force-rate 48000");
-            if (buf > MAX_FRAMES) ImGui::TextColored(vec(ACCENT), "Shorter cycle:  pw-metadata -n settings 0 clock.force-quantum 64");
-        } else {
-            ImGui::TextColored(vec(BAD), "No audio: %s", sound.error().c_str());
-        }
-        ImGui::SetNextItemWidth(250.0f * s);
+    /// The input and output menu: the interface's inputs, the looped file, the outputs.
+    auto audio_menu = [&](float width) {
+        ImGui::SetNextItemWidth(width);
         const std::string current = lab.use_file ? "File: " + std::filesystem::path(file_arg).filename().string()
-                                                 : sound.input().empty() ? std::string("No input") : "Live: " + sound.input();
+                                                 : sound_ptr->input().empty() ? std::string("No input") : "Live: " + sound_ptr->input();
         if (ImGui::BeginCombo("##input", current.c_str(), ImGuiComboFlags_HeightLarge)) {
             heading("INPUT");
-            for (const std::string& port : sound.inputs())
-                if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == sound.input())) {
-                    sound.use_input(port);
+            for (const std::string& port : sound_ptr->inputs())
+                if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == sound_ptr->input())) {
+                    sound_ptr->use_input(port);
                     edited(lab, [&] { lab.use_file = false; });
                 }
             if (!lab.file.samples.empty() && ImGui::Selectable(("File: " + std::filesystem::path(file_arg).filename().string()).c_str(), lab.use_file))
@@ -192,40 +254,110 @@ int main(int argc, char** argv) {
             ImGui::TextColored(vec(DIM), "Drop a 48 kHz WAV file on the window to add it");
             ImGui::Separator();
             heading("OUTPUT");
-            for (const std::string& out : sound.outputs())
-                if (ImGui::Selectable(("Out: " + out).c_str(), out == sound.output())) sound.use_output(out);
+            for (const std::string& out : sound_ptr->outputs())
+                if (ImGui::Selectable(("Out: " + out).c_str(), out == sound_ptr->output())) sound_ptr->use_output(out);
             ImGui::EndCombo();
         }
     };
+    /// The audio system, its cycle and the input choice.
+    hooks.status = [&](float s) {
+        if (sound_ptr->ok()) { // not `audio`: PipeWire may stop answering later
+            const std::uint32_t rate = sound_ptr->sample_rate(), buf = sound_ptr->buffer_size();
+            ImGui::TextColored(rate == std::uint32_t(SAMPLE_RATE) ? vec(GOOD) : vec(BAD), "%u Hz", rate);
+            ImGui::SameLine();
+            ImGui::TextColored(vec(INK2), "· %u frames (%.2f ms) · round trip %.1f ms · lab adds %s", buf, 1000.0 * buf / std::max(rate, 1u),
+                               1000.0 * sound_ptr->latency() / std::max(rate, 1u), lab.direct.load() ? "nothing" : "32 samples");
+            if (rate != std::uint32_t(SAMPLE_RATE)) ImGui::TextColored(vec(BAD), "Set 48 kHz:  pw-metadata -n settings 0 clock.force-rate 48000");
+            if (buf > MAX_FRAMES) ImGui::TextColored(vec(ACCENT), "Shorter cycle:  pw-metadata -n settings 0 clock.force-quantum 64");
+        } else if (next_sound.valid()) {
+            ImGui::TextColored(vec(DIM), "Looking for an audio interface...");
+        } else {
+            ImGui::TextColored(vec(BAD), "No audio: %s", sound_ptr->error().c_str());
+        }
+        audio_menu(250.0f * s);
+    };
     /// The amp and the looper, beside the pedal's settings: both outside the chain, so presets never touch them.
     hooks.side_w = AMP_W + LOOPER_W;
+    bool amp_tab_first = true; // open the tab of the saved amp once
     hooks.side = [&](float s, float bottom_h) {
         const float gap = ImGui::GetStyle().ItemSpacing.x;
         ImGui::BeginChild("amp", {AMP_W * s, bottom_h}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+        const float w = ImGui::GetContentRegionAvail().x;
         heading("AMP");
+        ImGui::SetItemTooltip("After the chain, on both sides; not in presets");
         ImGui::SameLine();
-        ImGui::TextColored(vec(DIM, 0.7f), " after the chain · not in presets");
-        {
-            Amp& amp = *lab.amp;
-            const float w = ImGui::GetContentRegionAvail().x;
-            if (toggle("amp_on", amp.on(), AMP_COLOUR)) amp.set_on(!amp.on());
+        /// A labelled knob row for a level in dB.
+        auto knob = [&](const char* id, const char* label, const ParamSpec& spec, Param& p) {
+            float v = p.get();
+            ImGui::TextColored(vec(INK2), "%s", label);
+            ImGui::PushID(id);
+            if (param_row(spec, v, w, s)) p.set(v);
+            ImGui::PopID();
+        };
+        /// The on toggle, a name and an optional button at the right; true if the button was pressed.
+        auto top_row = [&](const char* id, bool on, const std::string& name, const char* button) {
+            if (toggle(id, on, AMP_COLOUR)) {
+                if (std::strcmp(id, "cab_on") == 0) cab_on = !cab_on;
+                else amp_on = !amp_on;
+                set_amps(lab, amp_on, amp_kind, cab_on);
+            }
             ImGui::SameLine();
             ImGui::AlignTextToFramePadding();
-            if (models.empty()) ImGui::TextColored(vec(DIM), "No model");
-            else ImGui::TextColored(vec(INK), "%s", models.back()->name.c_str());
-            ImGui::SameLine(w - ImGui::CalcTextSize("Load model...").x - 2.0f * ImGui::GetStyle().FramePadding.x);
-            if (ImGui::Button("Load model...")) SDL_ShowOpenFileDialog(on_picked, nullptr, window, &NAM_FILTER, 1, nullptr, false);
-            ImGui::TextColored(vec(DIM, 0.8f), "%s", models.empty() ? "Load a .nam file, or drop one on the window" : models.back()->info.c_str());
-            float v = amp.input().get();
-            ImGui::TextColored(vec(INK2), "Input");
-            ImGui::PushID("ampin");
-            if (param_row(Amp::INPUT, v, w, s)) amp.input().set(v);
-            ImGui::PopID();
-            v = amp.level().get();
-            ImGui::TextColored(vec(INK2), "Level");
-            ImGui::PushID("amplevel");
-            if (param_row(Amp::LEVEL, v, w, s)) amp.level().set(v);
-            ImGui::PopID();
+            ImGui::TextColored(vec(INK), "%s", name.c_str());
+            if (button == nullptr) return false;
+            ImGui::SameLine(w - ImGui::CalcTextSize(button).x - 2.0f * ImGui::GetStyle().FramePadding.x);
+            return ImGui::Button(button);
+        };
+        /// A tab that, when chosen, makes its amp the one that plays.
+        auto amp_tab = [&](const char* label, AmpKind kind) {
+            const ImGuiTabItemFlags f = amp_tab_first && amp_kind == kind ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (!ImGui::BeginTabItem(label, nullptr, f)) return false;
+            if (amp_kind != kind && !amp_tab_first) { // on the first frame ImGui shows the first tab, whatever was saved
+                amp_kind = kind;
+                set_amps(lab, amp_on, amp_kind, cab_on);
+            }
+            return true;
+        };
+        if (ImGui::BeginTabBar("amp_tabs")) {
+            if (amp_tab("Neural", AmpKind::NEURAL)) {
+                Amp& amp = *lab.amp;
+                if (top_row("amp_on", amp_on, models.empty() ? "No model" : models.back()->name, "Load model..."))
+                    SDL_ShowOpenFileDialog(on_picked, nullptr, window, &NAM_FILTER, 1, nullptr, false);
+                ImGui::TextColored(vec(DIM, 0.8f), "%s", models.empty() ? "Load a .nam file, or drop one on the window" : models.back()->info.c_str());
+                knob("ampin", "Input", Amp::INPUT, amp.input());
+                knob("amplevel", "Level", Amp::LEVEL, amp.level());
+                ImGui::EndTabItem();
+            }
+            if (amp_tab("Modelled", AmpKind::MODELLED)) {
+                TubeAmp& t = *lab.tube;
+                top_row("amp_on", amp_on, t.voicing().name, nullptr);
+                ImGui::TextColored(vec(DIM, 0.8f), "Fitted to a capture · 1/20 of the neural CPU");
+                knob("tubein", "Input", TubeAmp::INPUT, t.input());
+                knob("tubelevel", "Level", TubeAmp::LEVEL, t.level());
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Cabinet")) {
+                const std::string name = ir_path.empty() ? std::string(lab.cab->voicing().name) : utf8(ir_path).filename().string();
+                if (top_row("cab_on", cab_on, name, "Load IR..."))
+                    SDL_ShowOpenFileDialog(on_picked, const_cast<SDL_DialogFileFilter*>(&IR_FILTER), window, &IR_FILTER, 1, nullptr, false);
+                if (ir_path.empty()) {
+                    ImGui::TextColored(vec(DIM, 0.8f), "Built in. Full-rig captures already have a cabinet");
+                } else {
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextColored(vec(DIM, 0.8f), "Impulse response, %.0f ms", 1000.0 * double(ir_views.back()->n) / SAMPLE_RATE);
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Built-in")) {
+                        lab.cab->use_ir(nullptr);
+                        lab.cab_r->use_ir(nullptr);
+                        ir_path.clear();
+                        write_file(ir_file, "");
+                    }
+                }
+                knob("cablevel", "Level", Cabinet::LEVEL, lab.cab->level());
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+            amp_tab_first = false;
         }
         ImGui::EndChild();
 
@@ -302,6 +434,71 @@ int main(int argc, char** argv) {
         if (ImGui::IsKeyPressed(ImGuiKey_C, false)) lab.metronome->set_on(!lab.metronome->on());
         if (ImGui::IsKeyPressed(ImGuiKey_K, false)) loopers(lab, &Looper::stop);
     };
+    Screen* shown = nullptr; // the screen, made below from these hooks
+    hooks.key_list = {{"L", "Looper: record, play, overdub"}, {"K", "Looper: stop or start"}, {"C", "Click on or off"}};
+    /// The Settings window's own tabs: the audio interface and MIDI.
+    hooks.settings = [&](float s) {
+        if (ImGui::BeginTabItem("Audio")) {
+            ImGui::TextColored(vec(INK2), "Input and output");
+            audio_menu(-FLT_MIN);
+            if (sound_ptr->ok())
+                ImGui::TextColored(vec(DIM), "%s · %u Hz · %u frames per cycle · round trip %.1f ms", sound_ptr->backend().c_str(), sound_ptr->sample_rate(),
+                                   sound_ptr->buffer_size(), 1000.0 * sound_ptr->latency() / std::max(sound_ptr->sample_rate(), 1u));
+            else ImGui::TextColored(vec(next_sound.valid() ? DIM : BAD), "%s", next_sound.valid() ? "Looking for an audio interface..." : sound_ptr->error().c_str());
+            ImGui::BeginDisabled(next_sound.valid() || !screenshot.empty());
+            if (ImGui::Button("Look for interfaces again")) restart_audio();
+            ImGui::EndDisabled();
+            ImGui::TextColored(vec(DIM, 0.8f), "Without audio, the lab looks every %.0f s by itself. An interface plugged in later shows up here.", AUDIO_RETRY_S);
+            ImGui::TextColored(vec(DIM, 0.8f), "macOS: an aggregate device (Audio MIDI Setup) joins two devices into one input and output.");
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("MIDI")) {
+            if (!MidiPort::available()) ImGui::TextColored(vec(BAD), "This build has no MIDI (on Linux it needs the ALSA headers to build).");
+            ImGui::BeginDisabled(!MidiPort::available());
+            ImGui::TextColored(vec(INK2), "Input port");
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            if (ImGui::BeginCombo("##midiport", midi_port.name().empty() ? "None" : midi_port.name().c_str())) {
+                if (ImGui::Selectable("None", midi_port.name().empty())) midi_port.open("");
+                for (const std::string& n : midi_port.ports())
+                    if (ImGui::Selectable(n.c_str(), n == midi_port.name()))
+                        if (const std::string err = midi_port.open(n); !err.empty()) shown->say("MIDI " + n + ": " + err);
+                ImGui::EndCombo();
+            }
+            int ch = midi.channel();
+            ImGui::TextColored(vec(INK2), "Channel");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(120.0f * s);
+            if (ImGui::BeginCombo("##midich", ch == 0 ? "Omni" : std::to_string(ch).c_str())) {
+                for (int k = 0; k <= 16; ++k)
+                    if (ImGui::Selectable(k == 0 ? "Omni" : std::to_string(k).c_str(), k == ch)) midi.set_channel(k);
+                ImGui::EndCombo();
+            }
+            ImGui::Checkbox("Program change plays preset loop entry 1, 2, 3...", &midi_programs);
+            ImGui::Checkbox("Follow the MIDI clock (tempo of delays, LFOs and the click)", &midi_clock);
+            ImGui::Separator();
+            if (ImGui::Button(midi_learning ? "Cancel learn" : "Learn")) midi_learning = !midi_learning;
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            if (midi_learning && shown->touched().effect.empty()) ImGui::TextColored(vec(ACCENT), "Move a knob in the lab, then a control on the MIDI device");
+            else if (midi_learning) ImGui::TextColored(vec(ACCENT), "Now move a control for %s %s", shown->touched().effect.c_str(), shown->touched().param.c_str());
+            else ImGui::TextColored(vec(DIM), "A control moves the knob in the first pedal of that type");
+            for (std::size_t k = 0; k < midi_map.size(); ++k) {
+                ImGui::PushID(int(k));
+                if (ImGui::SmallButton("Remove")) {
+                    midi_map.erase(midi_map.begin() + long(k));
+                    ImGui::PopID();
+                    break;
+                }
+                ImGui::SameLine();
+                ImGui::TextColored(vec(INK), "CC %d  →  %s %s", midi_map[k].first, midi_map[k].second.effect.c_str(), midi_map[k].second.param.c_str());
+                ImGui::PopID();
+            }
+            ImGui::Separator();
+            ImGui::TextColored(vec(DIM), "Last message: %s", midi_last.empty() ? "-" : midi_last.c_str());
+            ImGui::EndDisabled();
+            ImGui::EndTabItem();
+        }
+    };
     /// The system, the audio, the amp and the looper, for a bug report.
     hooks.report = [&] {
         static constexpr const char* LOOPER_STATES[] = {"empty", "recording", "playing", "overdubbing", "stopped"};
@@ -313,13 +510,15 @@ int main(int argc, char** argv) {
         r << "\n--- System ---\n" << SDL_GetPlatform() << ", SDL " << SDL_VERSIONNUM_MAJOR(sdl) << "." << SDL_VERSIONNUM_MINOR(sdl) << "." << SDL_VERSIONNUM_MICRO(sdl)
           << ", video " << (SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?") << ", display scale " << scale << ", window " << ww << " x " << wh << "\n"
           << "\n--- Audio ---\n";
-        if (audio)
-            r << "running: " << sound.sample_rate() << " Hz, " << sound.buffer_size() << " frames per cycle, round trip " << sound.latency() << " frames, input "
-              << (sound.input().empty() ? "none" : sound.input()) << ", output " << (sound.output().empty() ? "none" : sound.output()) << ", whole blocks per cycle: " << (lab.direct ? "yes" : "no") << "\n";
-        else r << "off: " << sound.error() << "\n";
+        if (sound_ptr->ok())
+            r << "running: " << sound_ptr->sample_rate() << " Hz, " << sound_ptr->buffer_size() << " frames per cycle, round trip " << sound_ptr->latency() << " frames, input "
+              << (sound_ptr->input().empty() ? "none" : sound_ptr->input()) << ", output " << (sound_ptr->output().empty() ? "none" : sound_ptr->output()) << ", whole blocks per cycle: " << (lab.direct ? "yes" : "no") << "\n";
+        else r << "off: " << sound_ptr->error() << "\n";
         r << "input: " << (lab.use_file ? "file " + std::filesystem::path(file_arg).filename().string() : std::string("live")) << "\n"
           << "PIPEWIRE_QUANTUM: " << (std::getenv("PIPEWIRE_QUANTUM") ? std::getenv("PIPEWIRE_QUANTUM") : "-") << "\n"
           << "\n--- Amp ---\n" << amp_words() << "model: " << (model_path.empty() ? "-" : model_path + " (" + models.back()->info + ")") << "\n"
+          << "cabinet IR: " << (ir_path.empty() ? "built-in" : ir_path) << "\n"
+          << "\n--- MIDI ---\n" << (MidiPort::available() ? midi_words() : std::string("not in this build\n"))
           << "\n--- Looper ---\n" << LOOPER_STATES[lp.state()] << ", length " << lp.length_s() << " s, at " << lp.position_s() << " s, level "
           << lab.looper->level().get() << " dB, " << (LOOPER_AFTER_CHAIN ? "after" : "before") << " the chain\n";
         return r.str();
@@ -330,6 +529,7 @@ int main(int argc, char** argv) {
     hooks.open_url = [](const std::string& u) { SDL_OpenURL(u.c_str()); };
     hooks.browse_preset = [&] { SDL_ShowOpenFileDialog(on_picked, nullptr, window, &PRESET_FILTER, 1, nullptr, false); };
     Screen screen(lab, std::move(hooks));
+    shown = &screen;
     if (!message.empty()) screen.say(message);
 
     /// Loads a model and hands it to the amp.
@@ -345,6 +545,27 @@ int main(int argc, char** argv) {
         screen.say("Amp model: " + models.back()->name + " (" + models.back()->info + ")");
     };
     if (const std::string p = read_file(model_file); !p.empty() && screenshot.empty()) load_model(p);
+    /// Loads a cabinet impulse response and hands it to both cabinets, which switch it in at their next silence.
+    auto load_ir = [&](const std::string& path) {
+        auto taps = std::make_unique<std::vector<float>>();
+        const std::string err = sim::read_ir(path, CAB_IR_MAX, *taps);
+        if (!err.empty()) return screen.say("Impulse response " + utf8(path).filename().string() + ": " + err);
+        ir_views.push_back(std::make_unique<CabIr>(CabIr{taps->data(), taps->size()}));
+        irs.push_back(std::move(taps));
+        lab.cab->use_ir(ir_views.back().get());
+        lab.cab_r->use_ir(ir_views.back().get());
+        ir_path = path;
+        write_file(ir_file, path);
+        cab_on = true;
+        set_amps(lab, amp_on, amp_kind, cab_on);
+        screen.say("Cabinet: " + utf8(path).filename().string() + ", " + std::to_string(ir_views.back()->n) + " taps");
+    };
+    if (const std::string p = read_file(ir_file); !p.empty() && screenshot.empty()) {
+        const bool was_on = cab_on;
+        load_ir(p);
+        cab_on = was_on;
+        set_amps(lab, amp_on, amp_kind, cab_on);
+    }
 
     /// A dropped or chosen file: a .nam model for the amp, a .txt preset, or a WAV to loop as the input.
     auto open_file = [&](const std::string& path) {
@@ -376,9 +597,42 @@ int main(int argc, char** argv) {
         {
             const std::lock_guard<std::mutex> lock(picked_mutex);
             if (!picked.empty() && picked[0] == '!') screen.say("Cannot open the file browser: " + picked.substr(1));
+            else if (!picked.empty() && picked_ir) load_ir(picked);
             else if (!picked.empty()) open_file(picked);
             picked.clear();
         }
+        // The audio: take a new attempt when it is ready, and without audio start one every few seconds.
+        if (next_sound.valid() && next_sound.wait_for(std::chrono::seconds(0)) != std::future_status::timeout) { // deferred: opens now
+            const std::string in = sound_ptr->input(), out = sound_ptr->output();
+            sound_ptr = next_sound.get();
+            if (!in.empty()) sound_ptr->use_input(in); // the choice before, if that interface is still there
+            if (!out.empty()) sound_ptr->use_output(out);
+            screen.say(sound_ptr->ok() ? "Audio: " + sound_ptr->backend() + (sound_ptr->input().empty() ? "" : ", input " + sound_ptr->input())
+                                       : "No audio: " + sound_ptr->error());
+            sound_retry_at = ImGui::GetTime() + AUDIO_RETRY_S;
+        }
+        if (!sound_ptr->ok() && !next_sound.valid() && screenshot.empty() && ImGui::GetTime() > sound_retry_at &&
+            sound_ptr->error().find("stopped answering") == std::string::npos) // a stuck PipeWire needs a restart by hand
+            restart_audio();
+        // MIDI: program changes, learned controls and the clock.
+        for (MidiEvent e; midi.pop(e);) {
+            constexpr const char* KIND[] = {"program change", "control change", "start", "stop"};
+            midi_last = std::string(KIND[int(e.kind)]) + (e.kind <= MidiEvent::CONTROL ? " " + std::to_string(e.number) : "") +
+                        (e.kind == MidiEvent::CONTROL ? " = " + std::to_string(e.value) : "");
+            if (e.kind == MidiEvent::PROGRAM && midi_programs) screen.play_loop(e.number);
+            if (e.kind != MidiEvent::CONTROL) continue;
+            if (midi_learning && !screen.touched().effect.empty()) {
+                midi_map.erase(std::remove_if(midi_map.begin(), midi_map.end(), [&](const auto& m) { return m.first == e.number || m.second == screen.touched(); }),
+                               midi_map.end());
+                midi_map.emplace_back(e.number, screen.touched());
+                midi_learning = false;
+                screen.say("MIDI CC " + std::to_string(e.number) + " moves " + screen.touched().effect + " " + screen.touched().param);
+                continue;
+            }
+            for (const auto& [cc, k] : midi_map)
+                if (cc == e.number) screen.set_knob(k, float(e.value) / 127.0f);
+        }
+        if (const float bpm = midi_clock ? midi.tempo(midi_now()) : 0.0f; bpm > 0.0f) lab.sw->live().tempo().set(bpm);
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
@@ -387,6 +641,7 @@ int main(int argc, char** argv) {
             const std::string words = sim::chain_words(lab.sw->live());
             if (words != autosaved && write_file(autosave, words)) autosaved = words;
             if (const std::string a = amp_words(); a != amp_saved && write_file(amp_file, a)) amp_saved = a;
+            if (const std::string m = midi_words(); m != midi_saved && write_file(midi_file, m)) midi_saved = m;
             autosave_at = ImGui::GetTime() + AUTOSAVE_S;
         }
         ImGui::Render();

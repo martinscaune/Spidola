@@ -10,7 +10,7 @@ FetchContent_MakeAvailable(imgui) # no CMakeLists in ImGui: this only downloads 
 
 # The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
 # number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or M.
-set(LAB_VERSION 1.3.0)
+set(LAB_VERSION 1.4.0)
 if(WIN32)
     set(LAB_PLATFORM W)
 elseif(APPLE)
@@ -102,7 +102,28 @@ if(WIN32)
     list(APPEND LAB_AUDIO ${asio}/common/asio.cpp ${asio}/host/asiodrivers.cpp ${asio}/host/pc/asiolist.cpp)
 endif()
 
-add_executable(spidola-lab main.cpp ${LAB_AUDIO}
+# MIDI in: RtMidi (MIT-style license) through ALSA on Linux, CoreMIDI on macOS, WinMM on Windows; compiled here.
+FetchContent_Declare(rtmidi URL https://github.com/thestk/rtmidi/archive/refs/tags/6.0.0.tar.gz DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR no-build)
+FetchContent_MakeAvailable(rtmidi)
+set(LAB_MIDI midi_port.cpp)
+if(APPLE)
+    set(midi_api __MACOSX_CORE__)
+elseif(WIN32)
+    set(midi_api __WINDOWS_MM__)
+else()
+    find_package(ALSA QUIET)
+    if(ALSA_FOUND)
+        set(midi_api __LINUX_ALSA__)
+    else()
+        message(WARNING "The lab is built without MIDI: install the ALSA development files (Fedora: alsa-lib-devel) and configure again.")
+    endif()
+endif()
+if(midi_api)
+    list(APPEND LAB_MIDI ${rtmidi_SOURCE_DIR}/RtMidi.cpp)
+    set_source_files_properties(${rtmidi_SOURCE_DIR}/RtMidi.cpp PROPERTIES COMPILE_DEFINITIONS ${midi_api})
+endif()
+
+add_executable(spidola-lab main.cpp ${LAB_AUDIO} ${LAB_MIDI}
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
 target_include_directories(spidola-lab PRIVATE $<$<BOOL:${miniaudio_SOURCE_DIR}>:${miniaudio_SOURCE_DIR}>)
 find_package(Threads REQUIRED)
@@ -110,18 +131,25 @@ if(TARGET SDL3::SDL3-static AND NOT TARGET SDL3::SDL3)
     add_library(SDL3::SDL3 ALIAS SDL3-static)
 endif()
 target_link_libraries(spidola-lab PRIVATE spidola_labui SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
+if(midi_api)
+    target_compile_definitions(spidola-lab PRIVATE SPIDOLA_MIDI)
+    target_include_directories(spidola-lab PRIVATE ${rtmidi_SOURCE_DIR})
+endif()
+if(ALSA_FOUND AND midi_api STREQUAL "__LINUX_ALSA__")
+    target_link_libraries(spidola-lab PRIVATE ALSA::ALSA)
+endif()
 if(APPLE)
-    target_link_libraries(spidola-lab PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
+    target_link_libraries(spidola-lab PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreMIDI" "-framework CoreServices")
 endif()
 if(WIN32) # a window, no console; one .exe without MinGW's runtime DLLs
     target_compile_definitions(spidola-lab PRIVATE SPIDOLA_ASIO)
     target_include_directories(spidola-lab PRIVATE ${asio}/common ${asio}/host ${asio}/host/pc)
-    target_link_libraries(spidola-lab PRIVATE ole32 advapi32 user32) # COM, the registry (driver list), the desktop window
+    target_link_libraries(spidola-lab PRIVATE ole32 advapi32 user32 winmm) # COM, the registry (driver list), the desktop window, MIDI
     set_target_properties(spidola-lab PROPERTIES WIN32_EXECUTABLE TRUE)
     target_link_options(spidola-lab PRIVATE -static)
 endif()
 # The fonts (made by tools/lab_fonts.py) go beside the program, where it looks for them.
 add_custom_command(TARGET spidola-lab POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts $<TARGET_FILE_DIR:spidola-lab>/fonts)
-set_source_files_properties(main.cpp jack.cpp audio_miniaudio.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+set_source_files_properties(main.cpp jack.cpp audio_miniaudio.cpp midi_port.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
 

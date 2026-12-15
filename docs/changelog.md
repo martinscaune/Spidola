@@ -168,4 +168,5 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
   - Aggregate devices on macOS (a friend's question): Core Audio shows one as a single interface, so the lab can use it; it adds a few ms of safety buffer. Noted in the quick start.
   - Tests: `core_test` checks the modelled amp and cabinet (off = identical, on = finite and bounded, the impulse response convolves exactly) and MIDI. All three test programs pass.
   - CI installs the ALSA headers for MIDI; `tools/requirements.txt` lists numpy, scipy and matplotlib; `tools/paper.mplstyle` added.
-  - Version 1.4.0.
+  - Version: briefly 1.4.0, then back to 1.3.0 (owner): the version goes up once per release, and 1.3.0 was never released.
+  - Release notes for users in `docs/release-notes.md` (1.3.0 written); the release workflow uses the tag's section as the release description and stops if it is missing.

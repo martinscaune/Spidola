@@ -75,6 +75,7 @@ LICENSES/    full licence texts
 
 ## Project documents
 - [Roadmap](docs/roadmap.md): progress bars and task lists
+- [Release notes](docs/release-notes.md): what is new in each release
 - [Changelog](docs/changelog.md): what changed, by date
 - [Decisions](docs/decisions.md): who decided what, and when
 - [Open questions](docs/open-questions.md)

@@ -80,4 +80,5 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-12-15 | **Settings window** on comma (Ctrl+comma, Cmd+comma), with audio, MIDI, a list of keys and the update check. The footer's **Updates** box moves there (one place for it). | owner; key chosen by the developer (macOS convention) |
 | 2026-12-15 | **The lab looks for an interface again** every 3 s while it has no audio, and on request in Settings. | owner |
 | 2026-12-15 | **Bit Crusher** (`bit_crusher`) in the effects; the tutorial's own crusher is renamed My Crusher so the menu has no two of the same name. | owner |
-| 2026-12-15 | **Version 1.4.0:** the features above. | owner |
+| 2026-12-15 | **One version per release:** `LAB_VERSION` goes up once between two releases (features → middle number, fixes only → last), not at every commit; the work since 1.2.0 is released as 1.3.0. Replaces raising it per commit batch (2026-12-06). | owner ("technically this should be only 1.3.0") |
+| 2026-12-15 | **Release notes:** written for users in `docs/release-notes.md`, one section per version; CI puts the section into the GitHub Release and refuses a tag without one. Replaces a link to the changelog as the release text (2026-12-09). | owner |

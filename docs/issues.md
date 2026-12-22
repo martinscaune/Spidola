@@ -22,6 +22,8 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 ### Our files
 - **parts-list.xlsx** had the FPC connector as FH28-50S-0.5SH(05); Hirose's catalogue (p. 3, 6) lists the 50-pin part as **FH28D-50S-0.5SH(05)**. Corrected 2026-12-22; LCSC C424678 still to be checked against it.
 - **KiCad library, `Diode:SMAJ20A`** (via `SM6T6V8A`): a unidirectional TVS whose pins are named A1 and A2 as if it were bidirectional. The graphic and the numbering are right (pin 1 = cathode = pad 1 of `D_SMA`); only the names mislead. Used as is on the Power page.
+- **KiCad library, `Diode:BAV99`:** pin 1 is named "K" and pin 2 "A", but pin 1 is the anode of the lower diode and pin 2 the cathode of the upper one (Nexperia BAV99 datasheet, pinning). The graphic and the numbering are right; only the names mislead. Wired by number: 1 → GND, 2 → rail, 3 → signal.
+- **KiCad library, `MCU_ST_STM32H7:STM32H743ZITx`:** both VCAP pins are "power output", so joining them as the datasheet asks (Table 15) gives an ERC pin-to-pin error. The connection is right; exclude the error in KiCad.
 
 ## Fixed
 

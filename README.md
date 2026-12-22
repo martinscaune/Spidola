@@ -31,7 +31,9 @@ An open-source multi-effect pedal for guitar that you can reprogram. Up to 12 ef
 | Controls | 3.5″ screen, three endless knobs, two buttons, two footswitches |
 | Enclosure | Hammond 1590XX, 145 × 121 × 39 mm (proposed) |
 
-More: [hardware design](docs/hardware.md), [KiCad library status](docs/hardware-library.md), [what v1 can do and what waits for v2](docs/versions.md), [requirements](docs/requirements.md). The KiCad project is in [hardware/](hardware/).
+More: [hardware design](docs/hardware.md), [KiCad library status](docs/hardware-library.md), [what v1 can do and what waits for v2](docs/versions.md), [requirements](docs/requirements.md). The KiCad project is in [hardware/](hardware/): one board, `Spidola_V1`, with a break-off I/O part for the back-wall connectors. A 3D model of the whole pedal is drawn by `tools/assembly.py`:
+
+![Spīdola 3D model, from the KiCad boards](docs/figures/mechanical/assembly-closed.png)
 
 ## Write your own effect
 An effect is one C++ class in its own folder: a list of knobs and a `process()` function that works on 32 samples at a time. Register it, and it appears on the pedal, in the lab and in the plugin.
@@ -67,8 +69,8 @@ ctest --test-dir build --output-on-failure
 ```
 docs/        requirements, roadmap, design notes, tutorial, decisions, changelog
 firmware/    C++: core/ and effects/ (run anywhere), platform/ (plugin, later the pedal), sim/ (lab, simulator), tests/
-hardware/    KiCad project, project libraries, parts list
-mechanical/  enclosure design and the top-panel template
+hardware/    KiCad project (one board with a break-off I/O part), project libraries, parts list
+mechanical/  enclosure parts (STEP), top-panel template; hole positions follow the KiCad boards
 tools/       Python scripts
 LICENSES/    full licence texts
 ```

@@ -244,6 +244,53 @@ What this means for us:
   - set the SDRAM timings with the delays in 2.6.6;
   - clear the backup domain after power-on (2.2.32).
 
+### 3.7 PCB: outline, mounting and design rules
+- **Board:** one KiCad project and one panel: the main part and a break-off I/O part (owner, 2026-12-22). 4 layers, 1.6 mm, 135 × 86 mm overall (panel x 5–140, y 5–91 mm from the lid's top-left corner), under the display, knobs and buttons of the 1590XX lid. Surface-mount parts on the bottom; on top only the FH28 display connector and the footswitch LEDs (owner, 2026-12-22).
+  - Main part: panel x 5–140, y 30.5–91 on the left, with a tongue to y 20.2 for the FH28 and the right part to y 5 (SELECT encoder).
+  - I/O part: x 5–105, y 5–28.5 (100 × 23.5 mm), notch at x 49–62 for the FH28 tongue. A board with jacks on three walls and encoders through the top cannot be lowered into the box, so the back connectors break off and go in first.
+- **Break-off:** 2 mm routed gap all round the I/O part, four 6 mm tabs: three across the back gap (x 15, 40, 70), one across the side gap (y 22). Each tab has a row of five 0.6 mm holes at 1 mm pitch on both board edges (`MouseBites_5x0.6mm_P1mm`, hole centres 0.1 mm into the tab, JLCPCB's panel rules). Snap the I/O part off after delivery and file the nubs. The back jack bodies end 0.5 mm inside the I/O edge, so the holes stay out of their courtyards.
+  - Ordering: two designs in one Gerber with mouse bites; JLCPCB may count it as a panel of different designs. Ask their support before the order (roadmap).
+- **Zones (rough placement):** MCU and SDRAM in the middle; IN pads, bypass relay K1 and the guitar input buffer U8 together at the right, so the high-impedance input stays short; codec and the other op-amps under the display; 3V3 buck at the back right; DC and USB come over the ribbon.
+- **I/O part** (IO sheet of `Spidola_V1`): bottom side RETURN J7 (x 15.6), SEND J6 (x 36), EXP J8 (x 72), USB-C J2 (x 87.5), DC J1 (x 98.5), all against the back wall; USBLC6 U5, the 5.1 kΩ CC resistors R9/R10 and the ribbon header J11. Its nets are named `IO_…` so they stay apart from the main part's nets until the cable joins them.
+  - Held only by the three Neutrik nuts: the chrome ferrule screws into the jack's 3 mm nose from outside (rear mounting, panel up to 4.7 mm).
+- **Ribbon:** J10 (main, keyed 2 × 8 2.54 mm box header, x 82.5, y 36) ↔ J11 (I/O, plain 2 × 8 2.54 mm pin header, x 92.9, y 23.6) on a standard 16-way IDC cable, both headers on the bottom, pin n to pin n: 1–2 VIN_JACK, 3–4 GND, 5 VBUS, 6 GND, 7 USB_DP, 8 USB_DM, 9 GND, 10 EXP_TIP, 11 EXP_RING, 12 EXP_SN, 13 GND, 14 SEND_TIP, 15 GND, 16 IN2_J.
+  - A box header (29 × 9.9 mm) does not fit beside the back jacks, so J11 is a plain header: mark pin 1 on the silkscreen and plug the socket by the mark.
+  - J10 sits left of the VALUE encoder and J11 right of the EXP jack, so the cable runs 10 mm sideways in its loop under the boards.
+- **IN and OUT** are panel jacks on the side walls (axis y 42), wired to 2.54 mm pads: IN at (116, 50), OUT at (43, 46). Their bodies sit in keep-out areas under the board.
+- **Stack-up (proposal):** board top 8.5 mm under the lid inside: the display glass (6 mm folded FPC + 2.5 mm module) touches the lid, and the PEC11R keeps 5 mm of thread for a 3 mm lid and a 2 mm nut. Back jack axes 21.2 mm under the top face (Neutrik: 8.14 mm under the board, measured on Neutrik's STEP model), DC 19.5 mm, USB-C 14.7 mm. Lid thickness and the drafted walls are estimates until the Hammond drawing.
+- **Mounting:**
+  - Encoder nuts (top face) and the support holes hold the main part; the jack nuts hold the I/O part. Tighten all nuts with the boards in place, so nothing is bent.
+  - Footswitch stomps go into the lid through the footswitch nut, not into the board. The tact buttons push the board down a little; the encoders 22 mm away take that.
+  - At most four holes, one per corner (owner, 2026-12-22): H1 (9, 87) front-left, H2 (136, 87) front-right, H3 (136, 9) back-right, 3.2 mm, for nylon supports with an adhesive base (8.5 mm tall) or epoxied M3 standoffs. The back-left corner lies over the I/O part, so it has none. No screws show on the panel.
+- **3D model:** `tools/assembly.py` renders the board (I/O part in place, tabs still on) in the enclosure with rough knobs, caps, footswitches, light pipes and panel jacks ([figures](figures/mechanical/)).
+
+![Pedal, closed](figures/mechanical/assembly-closed.png)
+![Back wall](figures/mechanical/assembly-back.png)
+![Inside, from below](figures/mechanical/assembly-inside.png)
+
+- **Footswitches:** wired to two 2.54 mm-pitch through-hole pads each (SW8, SW9: 1.0 mm holes, fit 24–26 AWG wire); 1.27 mm is too tight to solder wires.
+- **Footswitch LEDs:** D7 at x 25, D8 at x 120, y 88: each 3 mm towards the middle from its footswitch, because the IN jack's tip pin sits at x 124 (owner, 2026-12-22). A straight light pipe sits right above each LED.
+- **Design rules** in `Spidola_V1.kicad_pro`, from the [JLCPCB capabilities page](https://jlcpcb.com/capabilities/pcb-capabilities) (read 2026-12-22, 4-layer, 1 oz outer):
+
+| Rule | Set in KiCad | JLCPCB limit |
+|---|---|---|
+| Track width / clearance, minimum | 0.1 / 0.1 mm | 0.09 / 0.09 mm |
+| Via drill / diameter, minimum | 0.2 / 0.45 mm | 0.15 / 0.25 mm; holes 0.2–0.25 mm with pads under 0.45 mm cost extra |
+| Via annular ring, minimum | 0.1 mm | via pad 0.1 mm larger than the hole |
+| Hole to copper | 0.2 mm | via hole to track 0.2 mm |
+| Hole to hole | 0.25 mm | vias 0.2 mm, pad holes 0.45 mm |
+| Copper to board edge | 0.3 mm | 0.2 mm |
+| Solder mask web | 0.1 mm | 0.1 mm (green); expansion 1:1 (0 mm) |
+| Silkscreen text height / line | 1.0 / 0.15 mm | 1.0 / 0.15 mm |
+
+- **Net classes:**
+  - Default: 0.2 mm track, 0.15 mm clearance, via 0.6 / 0.3 mm (no extra cost).
+  - Power (GND, 3V3_*, 9V_A, VBUS, VIN_*, the Power page's input nets, backlight LED, VCAP): 0.5 mm track, 0.2 mm clearance, via 0.8 / 0.4 mm.
+  - Audio (`/Audio/*` and VREF): 0.2 mm track, 0.2 mm clearance. Unnamed audio nets stay Default.
+  - Preset widths 0.15–1.0 mm and vias 0.45 / 0.25, 0.6 / 0.3, 0.8 / 0.4 mm.
+- **Not set:** the layer stackup (JLC's 4-layer thicknesses are not on the capabilities page) and impedance. USB here is full speed (12 Mbit/s), which needs no controlled impedance.
+- **Proposed layer use, for the owner's layout:** bottom (parts and most tracks), In2 solid GND next to it, In1 power pours, top short tracks and GND.
+
 ## 4. Firmware consequences
 - STM32CubeH7 HAL/LL (BSD-3), libDaisy drivers (MIT) and DaisySP (MIT) are all compatible with our GPL. DaisySP is plain C++ and also runs in the PC simulator.
 - **Display UI:** LVGL (MIT) is a candidate GUI library. It draws only the changed areas, and it supports the H743's graphics accelerator.

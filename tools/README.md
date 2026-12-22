@@ -6,3 +6,5 @@ Python helpers: measurement scripts (latency, frequency response, noise, CPU loa
 - Raw data go in `data/raw/` (read-only); processed CSVs go in `data/processed/`.
 - `roadmap_progress.py`: redraws the progress bars at the top of `docs/roadmap.md` from its ticked tasks; run it after ticking tasks.
 - `fit_amp.py`: fits the modelled amp and cabinet (`firmware/core/tube_amp.h`) to a `.nam` capture, plays both through `spidola-sim` and draws the comparison in `docs/figures/amp/`. About 2–15 minutes; `--check` compares the built C++ instead.
+- `kicad_parts.py`: generates the project's KiCad symbol, footprints and STEP models in `hardware/lib/` (about 2 s).
+- `assembly.py`: 3D model of the whole pedal: exports the board with `kicad-cli`, builds the enclosure and panel hardware, writes `mechanical/parts/*.step`, renders `docs/figures/mechanical/assembly-*.png` and `mechanical/build/spidola-assembly.gltf` (about 75 s; needs KiCad's 3D library, `kicad-packages3d`).

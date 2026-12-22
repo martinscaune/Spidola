@@ -3,3 +3,4 @@ fonttools
 matplotlib
 numpy
 scipy
+vtk

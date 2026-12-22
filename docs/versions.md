@@ -15,7 +15,7 @@
 | Controls | 3 identical endless knobs with push (SELECT, VALUE, VOLUME), BACK, SAVE, 2 footswitches with LEDs, expression pedal input |
 | Connectivity | USB-C 2.0 device: firmware update, editor, later USB-MIDI. No radio |
 | Power | 9 V DC, centre-negative; ≈ 190 mA typical, ≈ 280 mA worst case |
-| Enclosure | Hammond 1590XX proposed, 145 × 121 × 39 mm (Q15) |
+| Enclosure | Hammond 1590XX, 145 × 121 × 39 mm (owner, 2026-12-22) |
 
 ## 2. How much v1 can do
 These are budgets. The real cost of each effect is measured on the dev board and logged in the [changelog](changelog.md).

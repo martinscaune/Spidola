@@ -15,6 +15,8 @@ What the project uses that others made, and under which licence. All are compati
 - **miniaudio** 0.11.26 (public domain or MIT-0, our choice): the test bench's audio on Windows and macOS. Fetched at configure time; not stored in the repo.
 - **RtMidi** 6.0.0 (MIT-style licence with a non-binding request to send changes upstream, Gary P. Scavone): MIDI input in the lab, `firmware/sim/lab/midi_port.cpp`. Fetched at configure time; not stored in the repo.
 - **numpy, scipy, matplotlib** (BSD-3-Clause; matplotlib's own BSD-style licence): `tools/fit_amp.py`.
-- **CadQuery** (Apache-2.0) with OCP / Open CASCADE (Apache-2.0 / LGPL-2.1 with an exception): builds the STEP models in `tools/kicad_parts.py`. A tool only; nothing of it is shipped.
+- **CadQuery** (Apache-2.0) with OCP / Open CASCADE (Apache-2.0 / LGPL-2.1 with an exception): builds the STEP models in `tools/kicad_parts.py` and the mechanical parts in `tools/assembly.py`. A tool only; nothing of it is shipped.
+- **VTK** (BSD-3-Clause): renders the pedal and writes the glTF scene in `tools/assembly.py`. The renders include KiCad's 3D models (see `hardware/lib/` above).
+- **Neutrik NMJ4HCD2 STEP model** (neutrik.com): used only to measure the jack (nose, axis height, body) for our own rough model in `tools/kicad_parts.py`; the file is not stored or shipped.
 - **Amp capture "Dumble Steel String Singer — Full Rig"** (TONE3000): the modelled amp's numbers in `core/tube_amp.h` are fitted to how this capture sounds. The capture itself is not stored or shipped. "Dumble" is a trademark of its owner; the lab calls the voicing "Steel Clean".
 - Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT), RTNeural (BSD-3) and NeuralAmpModelerCore (MIT) for neural models. All are compatible with our licenses.

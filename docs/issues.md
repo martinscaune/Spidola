@@ -23,11 +23,14 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 - **parts-list.xlsx** had the FPC connector as FH28-50S-0.5SH(05); Hirose's catalogue (p. 3, 6) lists the 50-pin part as **FH28D-50S-0.5SH(05)**. Corrected 2026-12-22; LCSC C424678 still to be checked against it.
 - **KiCad library, `Diode:SMAJ20A`** (via `SM6T6V8A`): a unidirectional TVS whose pins are named A1 and A2 as if it were bidirectional. The graphic and the numbering are right (pin 1 = cathode = pad 1 of `D_SMA`); only the names mislead. Used as is on the Power page.
 - **KiCad library, `Diode:BAV99`:** pin 1 is named "K" and pin 2 "A", but pin 1 is the anode of the lower diode and pin 2 the cathode of the upper one (Nexperia BAV99 datasheet, pinning). The graphic and the numbering are right; only the names mislead. Wired by number: 1 → GND, 2 → rail, 3 → signal.
+- **KiCad library, `USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal`:** the GND pads A1/B12 and A12/B1 sit 0.19 mm from the footprint's own locating holes, below KiCad's default 0.25 mm hole clearance, so DRC reports 4 errors. JLCPCB asks for 0.2 mm from a non-plated hole to copper (capabilities page, 2026-12-22), so the footprint is 6 µm short. Ask JLC or widen the locating holes' clearance before ordering; otherwise exclude the 4 errors.
 - **KiCad library, `MCU_ST_STM32H7:STM32H743ZITx`:** both VCAP pins are "power output", so joining them as the datasheet asks (Table 15) gives an ERC pin-to-pin error. The connection is right; exclude the error in KiCad.
 
 ## Fixed
 
 ### Our files
+- **2026-12-22:** the roadmap gave the Neutrik jack axis as 9.1 mm above the board ("Neutrik drawing"); Neutrik's STEP model puts it at 8.14 mm (9.1 is half the body width). Corrected in the roadmap; the I/O board and the 3D model use 8.14 mm.
+- **2026-12-22:** the placement script turned the Neutrik jack anchor the wrong way for bottom-side parts, so the first I/O-board placement put the back jacks 16 mm off their axes, and the concept art's back-jack positions taken from it were wrong. Fixed in the placement and the concept art; caught by a pad-extent check before DRC.
 - **2026-12-22:** the Power page used the AO3401A symbol where the parts list has AO3407A. The value is now AO3407A; the symbol stays, as both have G = 1, S = 2, D = 3 (AO3407A datasheet p. 1, SOT-23 top view).
 
 ### Lab and plugin

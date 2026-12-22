@@ -10,10 +10,10 @@ The owner's six goals, as phases. Tick tasks when they are done.
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████▊░░░░░░░░░░░░░┃░░░░░░░░░░┃  56 % of v1 (79/142 tasks)
+Overall      █████████████████▏░░░░░░░░░░░░┃░░░░░░░░░░┃  57 % of v1 (90/158 tasks)
 Software     ███████████████████░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (36/57 tasks)
-Hardware     ████████████████▌░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (27/49 tasks)
-Enclosure    ████████████▌░░░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  42 % of v1 (5/12 tasks)
+Hardware     █████████████████▎░░░░░░░░░░░░┃░░░░░░░░░░┃  57 % of v1 (35/61 tasks)
+Enclosure    ███████████████░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  50 % of v1 (8/16 tasks)
 Open source  ███████████████░░░░░░░░░░░░░░░┃░░░░░░░░░░┃  50 % of v1 (8/16 tasks)
 ```
 *Counted from the ticked tasks below by `tools/roadmap_progress.py`; each task counts the same. The v2 stretch fills once its tasks are listed ([versions.md](versions.md)).*
@@ -91,9 +91,10 @@ Open source  ███████████████░░░░░░░�
 - [x] `hw` Project libraries `hardware/lib/` (symbols, footprints, 3D models), linked with relative paths (2026-11-29)
 - [x] `hw` KiCad stock-library check: 27 of 38 parts complete; missing footprints FC68148, TAC5242, FH28-50S, PEC11R (2026-11-29)
 - [x] `hw` SDRAM: 32 MB for v1, 64 MB for v2 (owner, 2026-11-29); replaced: 64 MB for v1 (owner, 2026-12-04)
-- [ ] `mech` `[owner]` Choose the enclosure (Q15: Hammond 1590XX recommended); this sets the PCB outline (with `mechanical/`). Get its drawing and STEP model from hammfg.com (the site blocks scripts)
-- [ ] `mech` `[owner]` Top-panel artwork, drawn on `mechanical/design/top-panel-template.svg`; final hole sizes and print area come with the enclosure and the front-panel drawing (Q15, Q7)
-- [ ] `mech` `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (9.1 mm above the board, Neutrik drawing)
+- [x] `mech` `[owner]` Choose the enclosure: Hammond 1590XX (owner, 2026-12-22)
+- [ ] `mech` `[owner]` Get the 1590XX drawing and STEP model from hammfg.com (the site blocks scripts); check the board outline (135 × 86 mm) against the inside wall and the lid screw bosses
+- [ ] `mech` `[owner]` Top-panel artwork, drawn on `mechanical/design/top-panel-template.svg`; final hole sizes and print area come with the enclosure drawing and the front-panel drawing (Q7)
+- [ ] `mech` `[owner]` Buy 2–3 footswitch samples (PBS24B4 has no datasheet) and measure them: the body length below the panel sets the panel-to-board distance, together with the knob shafts, the display and the jack axis height (8.14 mm from the board, Neutrik STEP model)
 - [x] `mech` Concept art of the pedal (Hammond 1590XX, to scale) and the top-panel template `mechanical/design/top-panel-template.svg` (2026-12-02)
 - [ ] `fw` `[owner]` Buy a dev board for early firmware work: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (hardware.md §4)
 
@@ -116,17 +117,32 @@ Open source  ███████████████░░░░░░░�
 - [ ] `hw` Light pipe: pick the Bivar PLP2 length (or another) once the panel-to-board distance is known; then LED footprint position and model
 - [x] `mech` Display E35RM outline footprint and 3D model with the folded FPC, from the drawing (2026-12-22)
 - [x] `hw` Display FPC: FH28 pin n wired to display pin 51 − n in the schematic (2026-12-22)
-- [ ] `mech` Stack-up board: panel, knob shafts, buttons, footswitches, display and jacks over the PCB, to fix the heights
+- [x] `mech` Stack-up proposal: board top 8.5 mm under the lid, I/O board in the same plane, jack heights from the models ([hardware.md](hardware.md) §3.7, 2026-12-22)
+- [ ] `mech` `[owner]` Confirm the stack-up with the footswitch samples and the 1590XX drawing (lid thickness, wall draft: Q25)
 - [ ] `hw` Check script: ERC, DRC and the 3D render with `kicad-cli`, one command
 - [ ] `hw` Fab-output script (gerbers, drill, BOM, CPL) with `kicad-cli`, for the GitHub Release
 - [x] `open` `[owner]` Downloaded footprints and 3D models in `hardware/lib/`: from SnapEDA; taken out of git, KiCad's own libraries instead (2026-12-09)
 - [ ] `hw` `[owner]` Use KiCad's own footprints for the parts that had SnapEDA ones: AO3407A → `Package_TO_SOT_SMD:SOT-23` and SMAJ20A → `Diode_SMD:D_SMA` are in the schematic; LMR51430 (DDC) → `Package_TO_SOT_SMD:TSOT-23-6` (checked against TI's DDC land 2026-12-22; the schematic still has SOT-23-6)
 - [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
+- [x] `hw` Board outline (135 × 86 mm, 4 layers) and rough placement from the concept art; DRC 0 overlaps (2026-12-22)
+- [ ] `hw` `[owner]` Review the rough placement: break-off I/O part, IN/OUT wire pads, input stage at the right, buck at the back right
+- [x] `hw` I/O board `hardware/Spidola_V1_IO/` (RETURN, SEND, EXP, USB-C, DC) with a 16-way 1.27 mm ribbon to the main board; IN and OUT as wired panel jacks; DRC parity clean on both boards (owner chose this, 2026-12-22)
+- [x] `hw` I/O board merged into `Spidola_V1` as a break-off part: one file, one panel, four mouse-bite tabs; ribbon on 2.54 mm headers (J10 box header, J11 pin header); DRC parity clean (owner, 2026-12-22)
+- [ ] `hw` `[owner]` Ask JLCPCB support whether the two-part mouse-bite panel is accepted as one design for PCB and assembly, and what it costs extra
+- [x] `hw` Mounting holes moved to the corners: front-left, front-right, back-right (owner, 2026-12-22)
+- [ ] `hw` `[owner]` Choose the IN/OUT panel jacks (open-frame 6.35 mm mono, e.g. Cliff or Switchcraft) and a 16-way 2.54 mm IDC ribbon cable (two sockets, about 60 mm); check pin 1 of both sockets on the same cable edge
+- [x] `hw` 3D model on every footprint: rough models for the 5 stock parts KiCad's 3D library lacks (2026-12-22)
+- [x] `mech` Whole-pedal 3D model and renders: `tools/assembly.py` (2026-12-22)
+- [x] `hw` Footswitch wiring: 2.54 mm through-hole pads SW8/SW9 at the front edge (owner, 2026-12-22)
+- [x] `hw` Mounting: three 3.2 mm holes for adhesive PCB supports (owner, 2026-12-22)
+- [x] `hw` JLCPCB design rules, net classes, track and via presets (2026-12-22)
+- [ ] `hw` Layer stackup from JLC's 4-layer page (JLC04161H-7628), if impedance or the 3D thickness matter
+- [ ] `mech` `[owner]` Buy adhesive nylon PCB supports once the panel-to-board distance is known
 - [ ] `hw` Layout:
   - keep the analogue and digital sections apart,
   - plan the ground,
   - take the jack and switch positions from the mechanical CAD.
-- [ ] `hw` DRC, and a 3D check against the enclosure STEP
+- [ ] `hw` DRC, and a 3D check against the enclosure STEP (`tools/assembly.py` gives the rough one now)
 - [ ] `mech` Enclosure drawing: hole positions from the front-panel layout, STEP export, 1:1 drill template (PDF and DXF)
 - [ ] `hw` Fab outputs and a JLCPCB assembly quote
 - [ ] `hw` `[owner]` Order 5 PCBs with one-sided surface-mount assembly at JLC. Through-hole parts, display, knobs and enclosure are added per unit by each builder

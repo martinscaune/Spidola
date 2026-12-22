@@ -81,15 +81,15 @@ def text_prop(key, val, y, layer, hide=False):
     return f'(property "{key}" "{val}" (at 0 {n(y)} 0) (layer "{layer}"){h} (effects (font (size 1 1) (thickness 0.15))))'
 
 
-def write_footprint(name, descr, tags, attr, ref_y, val_y, items):
-    """Write one .kicad_mod with its 3D model reference."""
+def write_footprint(name, descr, tags, attr, ref_y, val_y, items, model=True):
+    """Write one .kicad_mod with its 3D model reference (model=False: none)."""
     body = [
         f'(footprint "{name}"', f"(version {FP_VERSION})", '(generator "spidola_kicad_parts")', '(layer "F.Cu")',
         f'(descr "{descr}")', f'(tags "{tags}")',
         text_prop("Reference", "REF**", ref_y, "F.SilkS"), text_prop("Value", name, val_y, "F.Fab"),
         '(fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab") (effects (font (size 0.5 0.5) (thickness 0.08))))',
         f"(attr {attr})", *items,
-        f'(model "{MODEL_URI}/{name}.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))', ")",
+        *([f'(model "{MODEL_URI}/{name}.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))'] if model else []), ")",
     ]
     (PRETTY / f"{name}.kicad_mod").write_text("\n".join(body) + "\n")
 
@@ -289,6 +289,59 @@ def focus_e35rm():
     write_step(name, parts)
 
 
+def wire_pads_jack_ts():
+    """Two wire pads for a panel-mount mono jack (tip, sleeve): 2.54 mm pitch, 1.0 mm holes for 24-26 AWG wire."""
+    name = "Jack_WirePads_TS_P2.54mm"
+    pad, hole, pitch = 1.8, 1.0, 2.54
+    items = [tht("T", 0, 0, pad, pad, hole, "rect"), tht("S", pitch, 0, pad, pad, hole),
+             note(0, 2.3, "T", "F.SilkS"), note(pitch, 2.3, "S", "F.SilkS"),
+             courtyard(-pad / 2 - CRT_CLEAR, -pad / 2 - CRT_CLEAR, pitch + pad / 2 + CRT_CLEAR, pad / 2 + CRT_CLEAR)]
+    write_footprint(name, "Wire pads for a panel-mount mono jack: T = tip, S = sleeve; 2.54 mm pitch, 1.0 mm holes",
+                    "jack wire pads tip sleeve", "through_hole", -2.2, 4.0, items)
+    write_step(name, [cyl(x, 0, 0.6, -0.5, 4.0) for x in (0, pitch)])   # wire ends, soldered from the top
+
+
+def mouse_bites(holes=5, drill=0.6, pitch=1.0):
+    """Row of non-plated holes across a breakaway tab (JLCPCB mouse-bite guide: 5-8 holes of 0.6 mm, 0.35-0.4 mm apart)."""
+    name = f"MouseBites_{holes}x{n(drill)}mm_P{n(pitch)}mm"
+    xs = [(i - (holes - 1) / 2) * pitch for i in range(holes)]
+    items = [f'(pad "" np_thru_hole circle (at {n(x)} 0) (size {n(drill)} {n(drill)}) (drill {n(drill)}) (layers "*.Cu" "*.Mask"))' for x in xs]
+    items.append(line(xs[0] - drill, 0, xs[-1] + drill, 0, "F.Fab", FAB_W))
+    write_footprint(name, "Mouse-bite holes for a breakaway tab; place on the board edge where the tab joins", "panel breakaway tab mouse bites",
+                    "board_only exclude_from_pos_files exclude_from_bom allow_missing_courtyard", -1.5, 1.5, items, model=False)
+
+
+# ---------- models for stock footprints that the KiCad 3D library lacks (kicad-packages3D, 2026-12) ----------
+
+def neutrik_nmj(name, pins):
+    """Neutrik NMJ4HCD2 / NMJ6HCD2 6.35 mm PCB jack, rough; sizes measured on Neutrik's STEP model d-nmj4hcd2.stp (2017)."""
+    ay, az = 8.115, 8.14                         # plug axis: footprint y, height above the board
+    ring = cq.Workplane("YZ").circle(5.7).circle(4.15).extrude(3.0).translate((16.7, -ay, az))  # nose 11.4 / 8.3, 3 mm long
+    bore = cq.Workplane("YZ").circle(3.3).extrude(-18).translate((16.7, -ay, az))
+    parts = [box(-3.91, -0.985, 16.7, 17.215, 0, 15.67).cut(bore), ring, box(-6.83, 3.765, -3.91, 12.465, 3.92, 12.36)]
+    parts += [cyl(x, y, 0.6, -4.0, 0.5) for x, y in pins]
+    write_step(name, parts)
+
+
+def omron_b3f_40xx():
+    """Omron B3F-40xx 12 x 12 mm tactile switch, rough: body 12 x 12 x 3.5, plunger to 7.3 mm (B3F catalogue)."""
+    parts = [box(0.25, -3.5, 12.25, 8.5, 0, 3.5), cyl(6.25, 2.5, 3.4, 3.5, 7.3)]
+    parts += [box(x - 0.5, y - 0.2, x + 0.5, y + 0.2, -3.5, 0.5) for x in (0, 12.5) for y in (0, 5)]
+    write_step("SW_SPST_Omron_B3F-40xx", parts)
+
+
+def xkb_ts_1187a():
+    """XKB TS-1187A 5.1 x 5.1 x 1.5 mm SMD tactile switch, rough (TS-1187A drawing)."""
+    parts = [box(-2.55, -2.55, 2.55, 2.55, 0, 1.0), cyl(0, 0, 1.0, 1.0, 1.5)]
+    parts += [box(sx * 3.4, y - 0.35, sx * 2.55, y + 0.35, 0, 0.2) for sx in (-1, 1) for y in (-1.875, 1.875)]
+    write_step("SW_Push_1P1T_XKB_TS-1187A", parts)
+
+
+def fuse_1812():
+    """1812 (4532 metric) SMD fuse, rough: 4.5 x 3.2 x 1.2 mm with end terminals."""
+    write_step("Fuse_1812_4532Metric", [box(-1.6, -1.6, 1.6, 1.6, 0, 1.2), box(-2.25, -1.6, -1.6, 1.6, 0, 1.2), box(1.6, -1.6, 2.25, 1.6, 0, 1.2)])
+
+
 # ---------- symbol ----------
 
 def pin(kind, x, y, rot, name, num, hide=False):
@@ -353,5 +406,12 @@ if __name__ == "__main__":
     hirose_fh28d_50s()
     bourns_pec11r_4xxxf_s()
     focus_e35rm()
+    wire_pads_jack_ts()
+    neutrik_nmj("Jack_6.35mm_Neutrik_NMJ4HCD2_Horizontal", [(0, 0), (12.7, 0), (0, 16.23), (12.7, 16.23)])
+    neutrik_nmj("Jack_6.35mm_Neutrik_NMJ6HCD2_Horizontal", [(x, y) for x in (0, 6.35, 12.7) for y in (0, 16.23)])
+    omron_b3f_40xx()
+    xkb_ts_1187a()
+    fuse_1812()
+    mouse_bites()
     for f in sorted(SHAPES.glob("*.step")) + [LIB / "Spidola.kicad_sym"]:
         print(f"{f.relative_to(ROOT)}: {f.stat().st_size / 1024:.0f} KiB")

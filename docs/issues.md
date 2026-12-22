@@ -16,6 +16,12 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 
 ### Datasheets
 - **LMR51430 (SLUSEF4A):** page 1 and Figure 6-1 name the package DBV (SOT-23, 1.45 mm high), but every orderable part and the package drawing are DDC (SOT-23-THIN, 1.1 mm max). Use the DDC drawing (pages 30–32) for the footprint.
+- **FC68148 (Cliff drawing, issue 10):** the small schematic seems to show pin 2 = switch and pin 3 = sleeve, the reverse of KiCad's `Barrel_Jack_Switch` symbol; the drawing does not say it in words. To be checked on a sample ([hardware-library.md](hardware-library.md)).
+- **TAC5242 (SLASF27A p. 59):** the land-pattern dimension "2X (3.8)" is the span between pad centres, not the outer pad edge (measured on the drawing; read the other way, the corner pads of neighbouring rows overlap).
+
+### Our files
+- **parts-list.xlsx** had the FPC connector as FH28-50S-0.5SH(05); Hirose's catalogue (p. 3, 6) lists the 50-pin part as **FH28D-50S-0.5SH(05)**. Corrected 2026-12-22; LCSC C424678 still to be checked against it.
+- **Schematic** (Power page) uses the AO3401A symbol where the parts list has AO3407A (both −30 V P-MOSFETs, SOT-23, same pinout); the value is set with the other part numbers (roadmap, Phase 3).
 
 ## Fixed
 

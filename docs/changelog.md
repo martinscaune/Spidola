@@ -170,3 +170,15 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
   - CI installs the ALSA headers for MIDI; `tools/requirements.txt` lists numpy, scipy and matplotlib; `tools/paper.mplstyle` added.
   - Version: briefly 1.4.0, then back to 1.3.0 (owner): the version goes up once per release, and 1.3.0 was never released.
   - Release notes for users in `docs/release-notes.md` (1.3.0 written); the release workflow uses the tag's section as the release description and stops if it is missing.
+- **2026-12-22**
+  - KiCad library check against the 10.0.8 stock libraries: 27 of 38 parts covered; status per part in `docs/hardware-library.md`.
+  - New `tools/kicad_parts.py` (1.6 s) generates the missing parts from the datasheets into `hardware/lib/`:
+    - TAC5242 symbol (LCSC field) and RGE0024R footprint;
+    - Cliff FC68148 DC jack, Hirose FH28D-50S FPC connector and Bourns PEC11R-4xxxF-S encoder footprints;
+    - STEP models for all four in `Spidola.3dshapes/` (0.53 MB in all, byte-identical on every run).
+  - Checked with kicad-cli: the files load; DRC on a test board is clean after one fix (the codec's corner pads touched: the drawing's 3.8 mm is the pad-centre span); the 3D render puts every model on its pads.
+  - LMR51430: KiCad's SOT-23-6 and TSOT-23-6 have the same pads and both cover TI's DDC land; TSOT-23-6 gives the right 1.1 mm height.
+  - `parts-list.xlsx`: footprint column filled for every chosen part; FH28 part number corrected to FH28D-50S-0.5SH(05).
+  - `tools/requirements.txt` gains `cadquery`.
+  - Display E35RM-I-XS800-N: outline footprint (no pads) and 3D model with the FPC folded behind the module, from the Focus LCDs drawing. Folded, the FPC reverses the pin order on the FH28 (pin n = display pin 51 − n).
+  - Footswitch LEDs: SMD LED under a light pipe (owner); Bivar PLP2 proposed. DC jack: pins 2 and 3 tied together on the Power page (owner), so their order does not matter; checked in the exported netlist.

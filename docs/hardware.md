@@ -250,7 +250,7 @@ What this means for us:
   - Alternative: a NUCLEO-H743ZI2. It has the exact MCU and a built-in debugger, but no codec and no SDRAM.
 
 ## 5. Next steps
-1. Owner: finish the schematic in KiCad 10.0 (`hardware/Spidola_V1/`, 7 pages) from `parts-list.xlsx` and `pinmap.csv`: draw the TAC5242 symbol and footprint, then wire the pages. The display is wired for both SPI and 8-bit parallel (owner, Q14).
+1. Owner: finish the schematic in KiCad 10.0 (`hardware/Spidola_V1/`, 7 pages) from `parts-list.xlsx` and `pinmap.csv`: place the TAC5242 (symbol and footprint now in `hardware/lib/`, [hardware-library.md](hardware-library.md)), then wire the pages. The display is wired for both SPI and 8-bit parallel (owner, Q14).
 2. Owner: set every symbol's value to the exact part number, then check and assign every footprint against its datasheet, before layout.
 3. Review the schematic against the datasheets.
 

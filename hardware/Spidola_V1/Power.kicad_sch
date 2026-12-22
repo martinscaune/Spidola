@@ -2411,7 +2411,17 @@
 			)
 			(embedded_fonts no)
 		)
+	)	(wire
+		(pts
+			(xy 81.28 50.8) (xy 81.28 53.34)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1761167c-bf32-45ef-a9c4-4fbbf7d0fe92")
 	)
+
 	(symbol
 		(lib_id "Connector:Barrel_Jack_Switch")
 		(at 73.66 50.8 0)

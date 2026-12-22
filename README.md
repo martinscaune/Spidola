@@ -31,7 +31,7 @@ An open-source multi-effect pedal for guitar that you can reprogram. Up to 12 ef
 | Controls | 3.5″ screen, three endless knobs, two buttons, two footswitches |
 | Enclosure | Hammond 1590XX, 145 × 121 × 39 mm (proposed) |
 
-More: [hardware design](docs/hardware.md), [what v1 can do and what waits for v2](docs/versions.md), [requirements](docs/requirements.md). The KiCad project is in [hardware/](hardware/).
+More: [hardware design](docs/hardware.md), [KiCad library status](docs/hardware-library.md), [what v1 can do and what waits for v2](docs/versions.md), [requirements](docs/requirements.md). The KiCad project is in [hardware/](hardware/).
 
 ## Write your own effect
 An effect is one C++ class in its own folder: a list of knobs and a `process()` function that works on 32 samples at a time. Register it, and it appears on the pedal, in the lab and in the plugin.

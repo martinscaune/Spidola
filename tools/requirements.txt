@@ -1,3 +1,4 @@
+cadquery
 fonttools
 matplotlib
 numpy

@@ -21,9 +21,12 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 
 ### Our files
 - **parts-list.xlsx** had the FPC connector as FH28-50S-0.5SH(05); Hirose's catalogue (p. 3, 6) lists the 50-pin part as **FH28D-50S-0.5SH(05)**. Corrected 2026-12-22; LCSC C424678 still to be checked against it.
-- **Schematic** (Power page) uses the AO3401A symbol where the parts list has AO3407A (both −30 V P-MOSFETs, SOT-23, same pinout); the value is set with the other part numbers (roadmap, Phase 3).
+- **KiCad library, `Diode:SMAJ20A`** (via `SM6T6V8A`): a unidirectional TVS whose pins are named A1 and A2 as if it were bidirectional. The graphic and the numbering are right (pin 1 = cathode = pad 1 of `D_SMA`); only the names mislead. Used as is on the Power page.
 
 ## Fixed
+
+### Our files
+- **2026-12-22:** the Power page used the AO3401A symbol where the parts list has AO3407A. The value is now AO3407A; the symbol stays, as both have G = 1, S = 2, D = 3 (AO3407A datasheet p. 1, SOT-23 top view).
 
 ### Lab and plugin
 - **2026-12-03:** Space switched presets 1 → 2 → 1 and then stayed on 1: the loader overwrote the "previous preset" name while loading. It now keeps a copy.

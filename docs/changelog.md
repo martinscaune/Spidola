@@ -181,4 +181,5 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
   - `parts-list.xlsx`: footprint column filled for every chosen part; FH28 part number corrected to FH28D-50S-0.5SH(05).
   - `tools/requirements.txt` gains `cadquery`.
   - Display E35RM-I-XS800-N: outline footprint (no pads) and 3D model with the FPC folded behind the module, from the Focus LCDs drawing. Folded, the FPC reverses the pin order on the FH28 (pin n = display pin 51 − n).
+  - Power page wired (owner's request): parts placed in four blocks, wires along each rail, labels for local nets, power symbols for the rails shared with other pages. KiCad ERC: 0 errors on the page; the netlist export lists every connection as intended. Added C3–C11, R2–R4, gate Zener D2 as BZT52C12; values, footprints and the known LCSC numbers set; page size A5 → A4.
   - Footswitch LEDs: SMD LED under a light pipe (owner); Bivar PLP2 proposed. DC jack: pins 2 and 3 tied together on the Power page (owner), so their order does not matter; checked in the exported netlist.

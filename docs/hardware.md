@@ -113,6 +113,8 @@ What this means for us:
   - The pedal standard: a 5.5 × 2.1 mm barrel, centre-negative (Boss style), 9 V. It is the plug on Boss, Voodoo Lab and Truetone supplies, so any pedal power supply fits. Jack: Cliff FC68148 (DC10A), with a 2.1 mm pin.
   - Reverse polarity: a P-MOSFET, which drops less than a Schottky diode.
   - Overvoltage: a 20 V TVS and a resettable fuse.
+  - Gate clamp: a 12 V Zener from gate to source and 100 kΩ to GND keep the P-FET's V_GS within ±20 V while the TVS clamps at up to 32.4 V.
+- **Rail names** in the schematic: VIN_PROT (after the protection, Power page only), 3V3_D, 3V3_A_CODEC, 9V_A, VIN_BL (backlight driver input) and GND.
 - **3.3 V digital:** a TI LMR51430YFDDCR buck (4.5–36 V in, 1.1 MHz).
   - It runs in **forced PWM**: a fixed frequency at every load.
   - The power-saving mode of other variants skips pulses at light load, which puts ripple into the audio band.

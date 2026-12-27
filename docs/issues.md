@@ -28,6 +28,7 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 ### Board, from the schematic review of 2026-12-27
 Open points that need a part choice, a measurement or a layout decision:
 - **L1:** the saturation current is not confirmed.
+- **U8–U12, OPA1678IDR (SOIC-8, C192421):** 0 in stock at JLCPCB on 2026-12-27; five boards need 25. The same chip in VSSOP-8 (OPA1678IDGKR, C2863133, $1.57) has 4,414, but needs another footprint. The owner keeps the SOIC-8 part (2026-12-27): check the stock again before the order, or buy it elsewhere. The OPA1642 does not replace it: its inputs reach only (V+) − 3.5 V (datasheet), so with the 3.75 V reference the buffers would clip at about +4 dBu, below the codec's +8.2 dBu.
 - **R1 is not pulse-rated** (no pulse-rated 10 Ω in 2010 found at JLCPCB). Its datasheet allows about 4.7 W for 5 s and gives no pulse curve. Plug-in on 9 V is 8.1 W peak, 8.9 mJ, about 2 ms: expected to be fine. A wrong 18 V adapter gives 32 W peak: not proven.
 - **Codec input overload:** the input protection may start to conduct near +11 dBu (not confirmed; measure on the first board or ask TI).
 - **Expression pedals** wired tip = wiper (e.g. Yamaha FC7) do not work; to be stated in the manual.

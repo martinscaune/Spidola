@@ -4,7 +4,7 @@
   - One PCB, chip-down. No DSP module.
   - No radio in v1: USB-C only.
   - The Daisy Seed is a reference design only.
-- **Parts list for the schematic:** [hardware/parts-list.xlsx](../hardware/parts-list.xlsx), with a Power sheet and a Signal sheet. It gives the part number, maker, package, quantity, approximate price and LCSC number for each part.
+- **Parts list for the schematic:** [hardware/parts-list.xlsx](../hardware/parts-list.xlsx), with a Power, a Signal and a Passives sheet (the last one written by `tools/passives.py`). It gives the part number, maker, package, quantity, approximate price and LCSC number for each part.
 - Items marked **(Qn)** wait for the owner ([open-questions.md](open-questions.md)).
 
 ## 1. Block diagram

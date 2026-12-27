@@ -2,5 +2,6 @@ cadquery
 fonttools
 matplotlib
 numpy
+openpyxl
 scipy
 vtk

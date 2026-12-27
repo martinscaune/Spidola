@@ -127,3 +127,7 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-12-27 | **Layers: signals + GND / 3V3_D and GND plane / solid GND / signals + GND.** The owner's first idea, GND on both inner layers, left no room for the 3V3_D connections. Replaces the layer proposal in `hardware.md`. | proposed by the developer (owner left the choice open), owner to review |
 | 2026-12-27 | **Printed seal around USB-C and DC** instead of open gaps. The wall openings stay 13 × 7 mm and 12.2 mm, so that the plugs still go in fully. | owner; shape by the developer |
 | 2026-12-27 | **Silkscreen:** a part name that has no clear place is hidden; larger parts always keep theirs. | owner |
+| 2026-12-27 | **Themes for the lab and plugin:** anyone can change the whole look, never the function, with their own theme files. The present look stays as one theme; the second is a Japanese neon sign style. | owner |
+| 2026-12-27 | **Website gets a sound showcase and a board render.** Clean guitar recorded by the owner; the processed clips are rendered in advance and played on click. | owner |
+| 2026-12-27 | **Passives as in the Passives sheet** of `parts-list.xlsx` (41 JLCPCB parts), with X5R instead of X7R at C3, C6, C7, C9 and C10: TI allows both, and it saves three extended types. | owner; selection by the developer |
+| 2026-12-27 | **Op-amps U8–U12 stay OPA1678IDR in SOIC-8** although JLCPCB has none in stock; no change to the VSSOP-8 version. | owner |

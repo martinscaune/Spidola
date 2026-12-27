@@ -30,17 +30,24 @@ def fetch(url):
         return r.read()
 
 
+def latin_font(out, folder, file, axes):
+    """Downloads a font, fixes its axes, cuts it to Latin and saves it as `out`, with its licence beside it."""
+    font = TTFont(io.BytesIO(fetch(SOURCE + folder + "/" + file)), recalcTimestamp=False)  # the same bytes every run
+    if axes:
+        font = instancer.instantiateVariableFont(font, axes)
+    cut = subset.Subsetter(subset.Options())
+    cut.populate(unicodes=UNICODES)
+    cut.subset(font)
+    font.save(out)
+    (out.parent / (out.stem.split("-")[0] + "-OFL.txt")).write_bytes(fetch(SOURCE + folder + "/OFL.txt"))
+    print(f"{out.name}: {out.stat().st_size // 1024} KB")
+
+
 def main():
-    """Downloads each font, fixes its axes, cuts it to Latin and saves it with its licence."""
+    """Makes every font of the built-in look."""
     OUT.mkdir(parents=True, exist_ok=True)
     for name, folder, file, axes in FONTS:
-        font = instancer.instantiateVariableFont(TTFont(io.BytesIO(fetch(SOURCE + folder + "/" + file))), axes)
-        cut = subset.Subsetter(subset.Options())
-        cut.populate(unicodes=UNICODES)
-        cut.subset(font)
-        font.save(OUT / name)
-        (OUT / (name.split("-")[0] + "-OFL.txt")).write_bytes(fetch(SOURCE + folder + "/OFL.txt"))
-        print(f"{name}: {(OUT / name).stat().st_size // 1024} KB")
+        latin_font(OUT / name, folder, file, axes)
 
 
 if __name__ == "__main__":

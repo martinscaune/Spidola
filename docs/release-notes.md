@@ -2,6 +2,15 @@
 
 What is new in each release of the Spīdola Lab and plugin, newest first. Each section becomes the description of its GitHub Release. The day-by-day details are in the [changelog](changelog.md).
 
+## 1.4.0
+
+### New
+- **Themes:** change the whole look in **Settings → General → Theme**. Built in: **Spidola**, the look you know, and **Neon**, old Japanese neon signs at night.
+- **Make your own theme** with a text editor: copy a theme's folder, change colours, shapes, fonts and pictures, and share it as a zip. The [guide](themes.md) lists every setting.
+
+### Known issues
+- A damaged font file in a theme can close the program.
+
 ## 1.3.0
 
 ### New

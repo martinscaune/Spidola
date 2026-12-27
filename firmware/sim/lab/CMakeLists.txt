@@ -10,7 +10,7 @@ FetchContent_MakeAvailable(imgui) # no CMakeLists in ImGui: this only downloads 
 
 # The lab's version (owner): SL-<platform><major>.<features>.<fixes>. A release with only fixes adds 1 to the last
 # number, one with new features to the middle one; the first follows the pedal's version. Platform: L, W or M.
-set(LAB_VERSION 1.3.0)
+set(LAB_VERSION 1.4.0)
 if(WIN32)
     set(LAB_PLATFORM W)
 elseif(APPLE)
@@ -33,9 +33,24 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
             -DOUT=${CMAKE_CURRENT_BINARY_DIR}/factory.cpp -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
     DEPENDS ${factory_paths} ${CMAKE_SOURCE_DIR}/sim/embed.cmake VERBATIM)
 
-add_library(spidola_labui STATIC lab_ui.cpp pedal_link.cpp update_check.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
+# The themes that come with the lab and the plugin, built in the same way.
+file(GLOB_RECURSE themes RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/themes CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/themes/*)
+list(TRANSFORM themes PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/themes/ OUTPUT_VARIABLE themes_paths)
+string(REPLACE ";" "," themes_list "${themes}")
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/themes.cpp
+    COMMAND ${CMAKE_COMMAND} -DBASE=${CMAKE_CURRENT_SOURCE_DIR}/themes -DFILES=${themes_list} -DNAME=THEMES
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/themes.cpp -P ${CMAKE_SOURCE_DIR}/sim/embed.cmake
+    DEPENDS ${themes_paths} ${CMAKE_SOURCE_DIR}/sim/embed.cmake VERBATIM)
+# stb_image (MIT or public domain) reads a theme's pictures; download only.
+FetchContent_Declare(stb URL https://github.com/nothings/stb/archive/1da9ade1e66195252114f5da497f244704a6c58d.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR no-build)
+FetchContent_MakeAvailable(stb)
+
+add_library(spidola_labui STATIC lab_ui.cpp theme.cpp pedal_link.cpp update_check.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/themes.cpp
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp)
 target_include_directories(spidola_labui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_include_directories(spidola_labui SYSTEM PRIVATE ${stb_SOURCE_DIR}) # SYSTEM: not under our -Werror
 target_link_libraries(spidola_labui PUBLIC spidola_simlib)
 string(REPLACE "." ";" lab_parts ${LAB_VERSION}) # the same numbers for the plugin's version in the DAW
 list(GET lab_parts 0 LAB_MAJOR)
@@ -46,7 +61,7 @@ target_compile_definitions(spidola_labui PUBLIC LAB_VERSION="SL-${LAB_PLATFORM}$
 if(WIN32)
     target_link_libraries(spidola_labui PUBLIC winhttp) # the update notice
 endif()
-set_source_files_properties(lab_ui.cpp pedal_link.cpp update_check.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+set_source_files_properties(lab_ui.cpp theme.cpp pedal_link.cpp update_check.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
 if(NOT SPIDOLA_LAB)
     return()
 endif()

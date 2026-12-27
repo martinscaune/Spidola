@@ -3,5 +3,6 @@ fonttools
 matplotlib
 numpy
 openpyxl
+pillow
 scipy
 vtk

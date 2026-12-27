@@ -11,6 +11,7 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 - **Interface re-check** and **Look for interfaces again** are not yet tried with a real interface plugged in while the lab runs.
 - **Cabinet impulse responses** must be 48 kHz WAV files; others are refused with a message (no resampling yet). Longer ones are cut to 2048 taps (43 ms).
 - **Not yet tried with live audio:** the stereo output, the output menu, and the Windows lab switching from ASIO to a built-in output. All are built and tested without sound only.
+- **Themes:** a damaged font file in a theme can close the program (2 of 60 deliberately damaged fonts did), because ImGui's font reader does not check inside the tables. The choice is saved only after a second on screen, so the next start is safe. In the plugin it would close the DAW too.
 - **Linux, Flatpak DAWs** (e.g. Reaper from Flathub) skip the plugin without a message: their C library (glibc 2.42 in the 25.08 runtime) is older than the one the plugin is built for (2.43). Use the DAW's own download.
 - **Linux, laptop sound chips:** PipeWire with Intel SOF laptop audio (`hw:sofsoundwire`, Fedora, 2026-12-04) at the lab's 64-frame cycles falls into an endless "snd_pcm_avail after recover: Broken pipe" loop and stays there after the lab quits; new audio clients then wait forever. Only restarting PipeWire clears it. The lab therefore offers audio interfaces only; a USB interface (Focusrite) at 64 frames is fine.
 

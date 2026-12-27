@@ -1,0 +1,90 @@
+# Spidola: the look the lab and the plugin come with.
+# To make your own theme, copy this whole folder, give the copy another name and change the copy. This one is written
+# again by the program, so changes here are lost. Guide: docs/themes.md on github.com/martinscaune/Spidola
+# Colours are RRGGBB. A line you delete keeps the value it has here.
+
+# Surfaces
+background     = 0d0e11
+panel          = 141519
+tile           = 1a1b20
+edge           = 2c2e35
+track          = 25272d
+cord           = 3a3c44
+button         = 23252b
+hover          = 2f3138
+pressed        = 383a42
+row            = 2a2c33
+row_hover      = 34363e
+line           = 2a2b31
+shadow         = 000000
+
+# Text
+ink            = f3ede2
+ink_2          = cfc8bc
+dim            = 9a958c
+on_accent      = 140806
+
+# Accents
+accent         = ff7b0f
+cream          = fff1d2
+good           = 6fd46f
+bad            = ec3a1e
+amp            = c0874f
+halo           = ff7b0f
+tab            = 2e5994
+tab_selected   = 3369ad
+highlight      = 4296fa
+
+# The beams: the band at the top, the spectrum and the tuner, from the ends to the core
+beam_1         = a5141c
+beam_2         = ec3a1e
+beam_3         = ff7a14
+beam_4         = ffc21f
+
+# Pedals, by category
+utility        = 4fc1c6
+dynamics       = ffc81f
+overdrive      = e8281e
+distortion     = ff4d8d
+fuzz           = a646ff
+octave         = d68cff
+filter         = 8bd43a
+chorus         = 3fa9ff
+flanger        = 6a6cff
+phaser         = 2ed39a
+tremolo        = ffa3c4
+delay          = ff7b0f
+rotary         = d9a066
+reverb         = fff1d2
+
+# Shapes, in pixels
+font_size        = 17
+title_size       = 46
+panel_rounding   = 10
+control_rounding = 6
+popup_rounding   = 8
+pedal_rounding   = 8
+panel_border     = 1
+pedal_border     = 1.2
+cable_width      = 3
+
+# 1: solid panels; lower lets the background picture show through
+panel_opacity    = 1
+
+# Glow around lit pedals, their lights, the band at the top, the name and the tuner's note: strength 0 to 1, reach in pixels
+glow             = 0
+glow_size        = 14
+
+# The same glow around buttons, fields and sliders: strength 0 to 1; its colour is halo, or a lit button's own
+control_glow     = 0
+
+# The glow slowly swells and fades: how much, 0 to 1, and the seconds one breath takes
+breathe          = 0
+breathe_time     = 5
+
+# Files in this folder, or nothing. Fonts: .ttf or .otf; pictures: .png or .jpg
+font                =
+title_font          =
+background_picture  =
+pedal_picture       =
+pedal_light_picture =

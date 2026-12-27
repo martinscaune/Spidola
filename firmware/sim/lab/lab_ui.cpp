@@ -40,6 +40,12 @@ constexpr float TUNER_IN_CENTS = 2.0f;                  // cents: within this th
 constexpr double TUNER_HOLD_S = 0.6;                    // s: the last note stays this long after the string fades
 constexpr float TUNER_SMOOTH = 0.35f;                   // per frame: needle smoothing, ≈ 50 ms at 60 fps
 constexpr float TUNER_NOTE_PX = 66.0f;                  // px: the note name, in the title lettering
+constexpr int BACK_TILES = 4;                           // per side: SDL's software renderer drops a window-sized textured triangle
+constexpr std::pair<float, float> GLOW_FALL[] = {{0.0f, 0.9f}, {0.12f, 0.5f}, {0.4f, 0.16f}, {1.0f, 0.0f}}; // a halo: part of its reach, opacity there
+constexpr float BREATH_WAVE = 0.006f;                   // radians per px: the breathing drifts across the window
+constexpr int GLOW_LAYERS = 4;                          // rings of copies in the letters' halo: enough to look soft
+constexpr int GLOW_TEXT_WAYS = 16;                      // copies of the letters in a ring: fewer look like ghosts
+constexpr float GLOW_TEXT_ALPHA = 0.02f;                // of one copy at glow 1; the copies overlap
 constexpr double TAP_RESET_S = 2.0;                     // s: a longer gap between taps starts a new tempo
 constexpr std::size_t TAP_COUNT = 5;                    // taps averaged: four beats
 constexpr std::size_t LOOP_MAX = 9;                     // presets in the loop: keys 1–9
@@ -67,24 +73,6 @@ constexpr const char* HOME_VAR = "HOME";
 constexpr const char* PEDAL_DEFAULT_NAME = "Lab"; // preset name on the pedal when the name box is empty
 constexpr double BLOCK_US = 1e6 * double(BLOCK) / double(SAMPLE_RATE); // µs of real time per block
 constexpr float MUTE_STEP = 1000.0f / (MUTE_FADE_MS * float(SAMPLE_RATE)); // gain change per sample while muting
-
-/// One colour per category: the stripe on a pedal, its light and its sliders. COMP, DRV, LOOP and DLY as in the concept.
-struct Category {
-    const char* name;
-    std::uint32_t colour;
-};
-constexpr Category CATEGORIES[] = {
-    {"Utility", 0x4fc1c6}, {"Dynamics", 0xffc81f}, {"Overdrive", 0xe8281e}, {"Distortion", 0xff4d8d},
-    {"Fuzz", 0xa646ff},    {"Octave", 0xd68cff},   {"Filter", 0x8bd43a},    {"Chorus", 0x3fa9ff},
-    {"Flanger", 0x6a6cff}, {"Phaser", 0x2ed39a},   {"Tremolo", 0xffa3c4},   {"Delay", 0xff7b0f},
-    {"Rotary", 0xd9a066},  {"Reverb", 0xfff1d2}};
-
-/// The colour of an effect's category (dim grey if the category has none).
-std::uint32_t colour_of(const EffectInfo& info) {
-    for (const Category& c : CATEGORIES)
-        if (std::strcmp(c.name, info.category) == 0) return c.colour;
-    return DIM;
-}
 
 /// The tuner's reference pitch as a slider.
 constexpr ParamSpec A4_SPEC = {"a4", "A4", "Hz", TUNER_A4_MIN, TUNER_A4_MAX, TUNER_A4_HZ, false};
@@ -369,7 +357,7 @@ void spectrum(Lab& lab, std::vector<float>& shown_in, std::vector<float>& shown_
     const float bottom = p.y + size.y, ratio = std::log(SPEC_HI_HZ / SPEC_LO_HZ);
     auto x_of = [&](float hz) { return p.x + size.x * std::log(hz / SPEC_LO_HZ) / ratio; };
     auto y_of = [&](float db) { return bottom - size.y * std::clamp((db - SPEC_FLOOR_DB) / -SPEC_FLOOR_DB, 0.0f, 1.0f); };
-    dl->AddRectFilled(p, p + size, rgb(BG), 4.0f * s);
+    dl->AddRectFilled(p, p + size, rgb(BG), std::min(4.0f, theme().numbers[N_CONTROL_ROUNDING]) * s);
     for (float hz : {50.0f, 200.0f, 500.0f, 2000.0f, 5000.0f}) dl->AddLine({x_of(hz), p.y}, {x_of(hz), bottom}, rgb(TRACK));
     for (float db : {-24.0f, -48.0f, -72.0f}) {
         dl->AddLine({p.x, y_of(db)}, {p.x + size.x, y_of(db)}, rgb(TRACK));
@@ -409,12 +397,64 @@ std::string format(const ParamSpec& s) {
     return f;
 }
 
+/// How bright the halo at p is now, around 1: the theme's slow breathing, a little out of step from place to place.
+float breath(ImVec2 p) {
+    const float* n = theme().numbers;
+    return 1.0f + n[N_BREATHE] * float(std::sin(double(TWO_PI) * ImGui::GetTime() / double(n[N_BREATHE_TIME]) - double(BREATH_WAVE * (p.x + p.y))));
+}
+
+/// Lets a halo reach sideways past the panel's content, where it would end in a hard line; PopClipRect ends it.
+void widen_clip(ImDrawList* dl, float reach) {
+    const ImVec2 side(reach, 0.0f), lo = dl->GetClipRectMin() - side, hi = dl->GetClipRectMax() + side;
+    dl->PushClipRect(lo, hi);
+}
+
+/// A theme's soft halo outside a rounded box of corner radius r, as rings that fade outwards; nothing at strength 0.
+void glow_box(ImDrawList* dl, ImVec2 a, ImVec2 b, float r, std::uint32_t col, float s, float strength = theme().numbers[N_GLOW]) {
+    const float reach = theme().numbers[N_GLOW_SIZE] * s, level = strength * breath(a) * ImGui::GetStyle().Alpha;
+    if (level <= 0.0f || reach <= 0.0f) return;
+    constexpr int CORNER = 6, POINTS = 4 * CORNER, RINGS = int(std::size(GLOW_FALL)); // points per rounded corner, per ring
+    const ImVec2 centre[] = {{b.x - r, b.y - r}, {a.x + r, b.y - r}, {a.x + r, a.y + r}, {b.x - r, a.y + r}}, uv = ImGui::GetFontTexUvWhitePixel();
+    widen_clip(dl, reach);
+    dl->PrimReserve(6 * POINTS * (RINGS - 1), POINTS * RINGS);
+    const unsigned first = dl->_VtxCurrentIdx;
+    for (int k = 0; k < RINGS; ++k)
+        for (int i = 0; i < POINTS; ++i) {
+            const float angle = 0.25f * TWO_PI * (float(i / CORNER) + float(i % CORNER) / float(CORNER - 1)), d = r + reach * GLOW_FALL[k].first;
+            dl->PrimWriteVtx(centre[i / CORNER] + ImVec2(d * std::cos(angle), d * std::sin(angle)), uv, rgb(col, std::min(1.0f, level * GLOW_FALL[k].second)));
+        }
+    for (int k = 0; k + 1 < RINGS; ++k)
+        for (int i = 0; i < POINTS; ++i) {
+            const int in = k * POINTS, out = in + POINTS, j = (i + 1) % POINTS;
+            for (int v : {in + i, in + j, out + j, in + i, out + j, out + i}) dl->PrimWriteIdx(ImDrawIdx(first + unsigned(v)));
+        }
+    dl->PopClipRect();
+}
+
+/// The halo of a control in the box a..b.
+void glow_control(ImVec2 a, ImVec2 b, std::uint32_t col) {
+    const float strength = theme().numbers[N_CONTROL_GLOW], r = std::min({ImGui::GetStyle().FrameRounding, 0.5f * (b.x - a.x), 0.5f * (b.y - a.y)});
+    glow_box(ImGui::GetWindowDrawList(), a, b, r, col, ImGui::GetStyle().FontScaleDpi, strength);
+}
+
+/// A colour of ImGui's style as 0xRRGGBB.
+std::uint32_t style_colour(ImGuiCol i) {
+    const ImU32 c = ImGui::ColorConvertFloat4ToU32(ImGui::GetStyleColorVec4(i));
+    return (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF);
+}
+
+/// The colour a button shines in: its own if it was given one, else the theme's halo.
+std::uint32_t button_light() {
+    const std::uint32_t own = style_colour(ImGuiCol_Button);
+    return own == BUTTON ? std::uint32_t(HALO) : own;
+}
+
 /// A slider plus a box to type an exact value (applied with Enter); right-click resets. True if `v` changed.
 bool param_row(const ParamSpec& s, float& v, float width, float scale) {
     const float box = BOX_W * scale, gap = ImGui::GetStyle().ItemInnerSpacing.x;
     bool changed = false;
     ImGui::SetNextItemWidth(width - box - gap);
-    changed |= ImGui::SliderFloat("##slider", &v, s.min, s.max, format(s).c_str(), s.log ? ImGuiSliderFlags_Logarithmic : 0);
+    changed |= lit_slider("##slider", &v, s.min, s.max, format(s).c_str(), s.log ? ImGuiSliderFlags_Logarithmic : 0);
     if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
         v = s.def;
         changed = true;
@@ -426,6 +466,7 @@ bool param_row(const ParamSpec& s, float& v, float width, float scale) {
         v = std::clamp(typed, s.min, s.max);
         changed = true;
     }
+    glow_control(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), HALO);
     return changed;
 }
 
@@ -438,10 +479,10 @@ std::string shown(const ParamSpec& sp, float v) {
 
 /// A small switch beside a knob's name, lit in `colour` when on; true when clicked.
 bool chip(const char* label, bool on, std::uint32_t colour) {
-    ImGui::PushStyleColor(ImGuiCol_Button, on ? vec(colour) : vec(0x23252b));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? vec(colour, 0.85f) : vec(0x2f3138));
+    ImGui::PushStyleColor(ImGuiCol_Button, on ? vec(colour) : vec(BUTTON));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? vec(colour, 0.85f) : vec(HOVER));
     ImGui::PushStyleColor(ImGuiCol_Text, on ? vec(ON_ACCENT) : vec(DIM));
-    const bool clicked = ImGui::SmallButton(label);
+    const bool clicked = lit_small_button(label);
     ImGui::PopStyleColor(3);
     return clicked;
 }
@@ -489,7 +530,7 @@ bool knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, 
         const float want = synced_value(sp, a.division, bpm);
         const bool outside = want < sp.min || want > sp.max;
         ImGui::SetNextItemWidth(outside ? width - BOX_W * s - gap : width);
-        if (ImGui::BeginCombo("##div", DIVISIONS[a.division].name)) {
+        if (lit_combo("##div", DIVISIONS[a.division].name)) {
             for (std::size_t d = 0; d < NUM_DIVISIONS; ++d)
                 if (ImGui::Selectable((std::string(DIVISIONS[d].name) + "   " + shown(sp, synced_value(sp, d, bpm))).c_str(), d == a.division))
                     a.division = std::uint8_t(d), changed = true;
@@ -502,7 +543,7 @@ bool knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, 
         }
     } else {
         ImGui::SetNextItemWidth(100.0f * s);
-        if (ImGui::BeginCombo("##shape", SHAPE_NAMES[a.shape])) {
+        if (lit_combo("##shape", SHAPE_NAMES[a.shape])) {
             for (std::uint8_t k = 0; k < NUM_SHAPES; ++k)
                 if (ImGui::Selectable(SHAPE_NAMES[k], k == a.shape)) a.shape = k, changed = true;
             ImGui::EndCombo();
@@ -513,7 +554,7 @@ bool knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, 
         ImGui::SameLine(0.0f, gap);
         ImGui::SetNextItemWidth(width - 100.0f * s - ImGui::CalcTextSize("BPM").x - 2.0f * ImGui::GetStyle().FramePadding.x - 2.0f * gap);
         if (a.lfo_sync) {
-            if (ImGui::BeginCombo("##rate", DIVISIONS[a.division].name)) {
+            if (lit_combo("##rate", DIVISIONS[a.division].name)) {
                 for (std::size_t d = 0; d < NUM_DIVISIONS; ++d)
                     if (ImGui::Selectable((std::string(DIVISIONS[d].name) + " per cycle").c_str(), d == a.division)) a.division = std::uint8_t(d), changed = true;
                 ImGui::EndCombo();
@@ -521,7 +562,7 @@ bool knob_row(Engine& e, std::size_t slot, std::size_t p, Card& c, float width, 
         } else {
             char fmt[48];
             std::snprintf(fmt, sizeof fmt, "%%.2f Hz · %.0f ms", 1000.0 / double(a.hz));
-            changed |= ImGui::SliderFloat("##hz", &a.hz, LFO_RATE.min, LFO_RATE.max, fmt, ImGuiSliderFlags_Logarithmic);
+            changed |= lit_slider("##hz", &a.hz, LFO_RATE.min, LFO_RATE.max, fmt, ImGuiSliderFlags_Logarithmic);
         }
         ImGui::SetNextItemWidth(width);
         const std::string f = format(sp);
@@ -543,24 +584,57 @@ void meter(const char* label, float peak, float width) {
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const float h = ImGui::GetTextLineHeight();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, {p.x + width, p.y + h}, rgb(TRACK), 3.0f);
+    const float r = std::min(3.0f, theme().numbers[N_CONTROL_ROUNDING]);
+    dl->AddRectFilled(p, {p.x + width, p.y + h}, rgb(TRACK), r);
     const float fill = std::clamp((db - METER_FLOOR_DB) / -METER_FLOOR_DB, 0.0f, 1.0f) * width;
     const ImU32 col = db > -1.0f ? rgb(BEAM[1]) : db > -12.0f ? rgb(BEAM[2]) : rgb(GOOD);
-    dl->AddRectFilled(p, {p.x + fill, p.y + h}, col, 3.0f);
+    dl->AddRectFilled(p, {p.x + fill, p.y + h}, col, r);
     ImGui::Dummy({width, h});
     ImGui::SameLine();
     ImGui::Text(db <= METER_FLOOR_DB ? " -inf" : "%5.1f", double(db));
 }
 
-/// The window's colours and shapes: the concept's dark screen with the pedal's orange as accent.
+bool lit_button(const char* label, ImVec2 size) {
+    const bool clicked = ImGui::Button(label, size);
+    glow_control(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), button_light());
+    return clicked;
+}
+
+bool lit_small_button(const char* label) {
+    const bool clicked = ImGui::SmallButton(label);
+    glow_control(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), button_light());
+    return clicked;
+}
+
+bool lit_combo(const char* label, const char* preview, ImGuiComboFlags flags) {
+    const ImVec2 p = ImGui::GetCursorScreenPos(); // before it: an open list is a window of its own
+    glow_control(p, p + ImVec2(ImGui::CalcItemWidth(), ImGui::GetFrameHeight()), HALO);
+    return ImGui::BeginCombo(label, preview, flags);
+}
+
+bool lit_slider(const char* label, float* v, float min, float max, const char* format, ImGuiSliderFlags flags) {
+    const bool changed = ImGui::SliderFloat(label, v, min, max, format, flags);
+    const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    glow_control(a, b, HALO);
+    // The handle shines too; ImGui does not tell where it is, so this repeats its sum (SliderBehaviorT).
+    const float pad = 2.0f, grab = ImGui::GetStyle().GrabMinSize, x = std::clamp(*v, min, max);
+    const float t = flags & ImGuiSliderFlags_Logarithmic ? std::log(x / min) / std::log(max / min) : (x - min) / (max - min);
+    const float left = a.x + pad + t * (b.x - a.x - 2.0f * pad - grab);
+    glow_control({left, a.y + pad}, {left + grab, b.y - pad}, style_colour(ImGuiCol_SliderGrab));
+    return changed;
+}
+
+/// The window's colours and shapes: the theme's, on a fresh style, as scaling adds up.
 void style(float scale) {
-    ImGui::StyleColorsDark();
     ImGuiStyle& s = ImGui::GetStyle();
+    s = ImGuiStyle();
+    const float* n = theme().numbers;
+    ImGui::StyleColorsDark();
     s.WindowRounding = 0.0f;
-    s.ChildRounding = 10.0f;
-    s.FrameRounding = 6.0f;
-    s.GrabRounding = 6.0f;
-    s.PopupRounding = 8.0f;
+    s.ChildRounding = n[N_PANEL_ROUNDING];
+    s.FrameRounding = s.GrabRounding = n[N_CONTROL_ROUNDING];
+    s.PopupRounding = n[N_POPUP_ROUNDING];
+    s.ChildBorderSize = n[N_PANEL_BORDER];
     s.FramePadding = {10.0f, 6.0f};
     s.ItemSpacing = {10.0f, 8.0f};
     s.WindowPadding = {16.0f, 14.0f};
@@ -569,38 +643,44 @@ void style(float scale) {
     c[ImGuiCol_Text] = vec(INK);
     c[ImGuiCol_TextDisabled] = vec(DIM);
     c[ImGuiCol_WindowBg] = vec(BG);
-    c[ImGuiCol_ChildBg] = vec(PANEL);
+    c[ImGuiCol_ChildBg] = vec(PANEL, n[N_PANEL_OPACITY]);
     c[ImGuiCol_PopupBg] = vec(TILE);
-    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = vec(0x23252b);
+    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = vec(BUTTON);
     c[ImGuiCol_Border] = vec(EDGE);
     c[ImGuiCol_FrameBg] = vec(TRACK);
-    c[ImGuiCol_FrameBgHovered] = vec(0x2f3138);
-    c[ImGuiCol_FrameBgActive] = vec(0x383a42);
+    c[ImGuiCol_FrameBgHovered] = vec(HOVER);
+    c[ImGuiCol_FrameBgActive] = vec(PRESSED);
     c[ImGuiCol_SliderGrab] = vec(ACCENT);
     c[ImGuiCol_SliderGrabActive] = vec(BEAM[3]);
-    c[ImGuiCol_Button] = vec(0x23252b);
-    c[ImGuiCol_ButtonHovered] = vec(0x2f3138);
+    c[ImGuiCol_Button] = vec(BUTTON);
+    c[ImGuiCol_ButtonHovered] = vec(HOVER);
     c[ImGuiCol_ButtonActive] = vec(CORD);
-    c[ImGuiCol_Header] = vec(0x2a2c33);
-    c[ImGuiCol_HeaderHovered] = vec(0x34363e);
+    c[ImGuiCol_Header] = vec(ROW);
+    c[ImGuiCol_HeaderHovered] = vec(ROW_HOVER);
     c[ImGuiCol_HeaderActive] = vec(CORD);
-    c[ImGuiCol_Separator] = vec(0x2a2b31);
+    c[ImGuiCol_Separator] = vec(LINE);
     c[ImGuiCol_CheckMark] = vec(ACCENT);
     c[ImGuiCol_DragDropTarget] = vec(ACCENT);
     c[ImGuiCol_ScrollbarBg] = vec(PANEL);
     c[ImGuiCol_ScrollbarGrab] = vec(EDGE);
+    c[ImGuiCol_Tab] = vec(TAB);
+    c[ImGuiCol_Tab].w = 0.862f; // ImGui's own, which vec() would round down
+    c[ImGuiCol_TabSelected] = vec(TAB_SELECTED);
+    c[ImGuiCol_TabHovered] = vec(HIGHLIGHT, 0.8f);
+    c[ImGuiCol_TextSelectedBg] = vec(HIGHLIGHT, 0.35f);
+    c[ImGuiCol_NavCursor] = vec(HIGHLIGHT);
     s.ScaleAllSizes(scale);
     s.FontScaleDpi = scale;
-    s.FontSizeBase = FONT_PX;
+    s.FontSizeBase = n[N_FONT_SIZE];
 }
 
 /// A toggle that shows ON in `colour` and OFF dimmed; returns true when clicked.
 bool toggle(const char* id, bool on, std::uint32_t colour) {
-    ImGui::PushStyleColor(ImGuiCol_Button, on ? vec(colour) : vec(0x23252b));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? vec(colour, 0.85f) : vec(0x2f3138));
+    ImGui::PushStyleColor(ImGuiCol_Button, on ? vec(colour) : vec(BUTTON));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? vec(colour, 0.85f) : vec(HOVER));
     ImGui::PushStyleColor(ImGuiCol_Text, on ? vec(ON_ACCENT) : vec(DIM));
     ImGui::PushID(id);
-    const bool clicked = ImGui::Button(on ? " ON " : "OFF");
+    const bool clicked = lit_button(on ? " ON " : "OFF");
     ImGui::PopID();
     ImGui::PopStyleColor(3);
     return clicked;
@@ -608,9 +688,24 @@ bool toggle(const char* id, bool on, std::uint32_t colour) {
 
 /// A small dim heading in capitals.
 void heading(const char* text) {
-    ImGui::PushFont(nullptr, FONT_PX * 0.85f);
+    ImGui::PushFont(nullptr, theme().numbers[N_FONT_SIZE] * 0.85f);
     ImGui::TextColored(vec(DIM), "%s", text);
     ImGui::PopFont();
+}
+
+/// The same halo around lettering.
+void glow_text(ImDrawList* dl, ImFont* font, float size, ImVec2 p, const char* text, std::uint32_t col, float s) {
+    const float strength = theme().numbers[N_GLOW] * breath(p), reach = theme().numbers[N_GLOW_SIZE] * s;
+    if (strength <= 0.0f) return;
+    widen_clip(dl, reach);
+    float alpha = 0.0f; // of 255; what rounding leaves goes to the next copy, so the breathing has no steps
+    for (int k = GLOW_LAYERS; k > 0; --k)
+        for (int i = 0; i < GLOW_TEXT_WAYS; ++i) {
+            alpha = alpha - std::floor(alpha) + 255.0f * strength * GLOW_TEXT_ALPHA;
+            const float a = TWO_PI * float(i) / GLOW_TEXT_WAYS, d = reach * float(k) / GLOW_LAYERS;
+            dl->AddText(font, size, p + ImVec2(d * std::cos(a), d * std::sin(a)), (rgb(col) & ~IM_COL32_A_MASK) | ImU32(alpha) << IM_COL32_A_SHIFT, text);
+        }
+    dl->PopClipRect();
 }
 
 /// The tuner: the note in the title lettering, a cents scale in the beam colours with a cream needle, then cents and Hz.
@@ -635,7 +730,7 @@ bool tuner(Lab& lab, TunerView& t, ImFont* lettering, float s) {
     ImGui::SameLine();
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(ref).x - 2.0f * ImGui::GetStyle().FramePadding.x);
     ImGui::PushStyleColor(ImGuiCol_Text, t.a4 == TUNER_A4_HZ ? vec(DIM) : vec(ACCENT));
-    if (ImGui::SmallButton(ref)) ImGui::OpenPopup("reference");
+    if (lit_small_button(ref)) ImGui::OpenPopup("reference");
     ImGui::PopStyleColor();
     ImGui::SetNextWindowPos({ImGui::GetItemRectMax().x, ImGui::GetItemRectMax().y + 4.0f * s}, ImGuiCond_Appearing, {1.0f, 0.0f}); // under the button
     if (ImGui::BeginPopup("reference")) {
@@ -644,7 +739,7 @@ bool tuner(Lab& lab, TunerView& t, ImFont* lettering, float s) {
         for (float f : {432.0f, 440.0f, 442.0f, 444.0f}) {
             if (f != 432.0f) ImGui::SameLine();
             ImGui::PushID(int(f));
-            if (ImGui::Button(f == TUNER_A4_HZ ? "440 standard" : std::to_string(int(f)).c_str())) t.a4 = f, changed = true;
+            if (lit_button(f == TUNER_A4_HZ ? "440 standard" : std::to_string(int(f)).c_str())) t.a4 = f, changed = true;
             ImGui::PopID();
         }
         ImGui::TextColored(vec(DIM), "A4 = 440 Hz is the standard (ISO 16).\nRight-click the slider to go back to it.");
@@ -662,7 +757,10 @@ bool tuner(Lab& lab, TunerView& t, ImFont* lettering, float s) {
     ImGui::PopFont();
     const ImVec2 at = {p.x + 0.5f * (w - sz.x), p.y};
     const ImU32 col = !held ? rgb(DIM, 0.5f) : rgb(in_tune ? BEAM[3] : CREAM, live ? 1.0f : 0.5f);
-    dl->AddText(font, TUNER_NOTE_PX, at + ImVec2(2.5f * s, 3.0f * s), rgb(0x000000), note.c_str());
+    if (held) { // not under the waiting dash: a coloured shadow would split it in two
+        glow_text(dl, font, TUNER_NOTE_PX, at, note.c_str(), in_tune ? BEAM[3] : CREAM, s);
+        dl->AddText(font, TUNER_NOTE_PX, at + ImVec2(2.5f * s, 3.0f * s), rgb(SHADOW), note.c_str());
+    }
     dl->AddText(font, TUNER_NOTE_PX, at, col, note.c_str());
     dl->AddText({at.x + sz.x + 4.0f * s, at.y + sz.y - ImGui::GetFontSize() - 6.0f * s}, rgb(DIM, live ? 1.0f : 0.5f), octave.c_str());
     ImGui::Dummy({w, sz.y + 4.0f * s});
@@ -698,13 +796,14 @@ bool tuner(Lab& lab, TunerView& t, ImFont* lettering, float s) {
 
 /// The name in the concept's lettering: cream with a black outline and a hard black shadow.
 void title(const char* text, ImFont* lettering, float s) {
-    ImGui::PushFont(lettering, TITLE_PX);
+    ImGui::PushFont(lettering, theme().numbers[N_TITLE_SIZE]);
     const ImVec2 p = ImGui::GetCursorScreenPos();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImFont* font = ImGui::GetFont();
     const float fs = ImGui::GetFontSize(), o = 1.4f * s;
-    dl->AddText(font, fs, p + ImVec2(3.0f * s, 3.5f * s), rgb(0x000000), text);
-    for (ImVec2 d : {ImVec2(-o, 0), ImVec2(o, 0), ImVec2(0, -o), ImVec2(0, o)}) dl->AddText(font, fs, p + d, rgb(0x000000), text);
+    glow_text(dl, font, fs, p, text, ACCENT, s);
+    dl->AddText(font, fs, p + ImVec2(3.0f * s, 3.5f * s), rgb(SHADOW), text);
+    for (ImVec2 d : {ImVec2(-o, 0), ImVec2(o, 0), ImVec2(0, -o), ImVec2(0, o)}) dl->AddText(font, fs, p + d, rgb(SHADOW), text);
     dl->AddText(font, fs, p, rgb(CREAM), text);
     ImGui::Dummy(ImGui::CalcTextSize(text) + ImVec2(4.0f * s, 4.0f * s));
     ImGui::PopFont();
@@ -714,33 +813,46 @@ void title(const char* text, ImFont* lettering, float s) {
 void beam_band(ImVec2 p, float width, float s) {
     constexpr int ORDER[] = {0, 1, 2, 3, 2, 1, 0};
     ImDrawList* dl = ImGui::GetWindowDrawList();
+    glow_box(dl, p, {p.x + width, p.y + 7.0f * s}, 0.0f, BEAM[1], s);
     for (int i = 0; i < 7; ++i) dl->AddRectFilled({p.x, p.y + float(i) * s}, {p.x + width, p.y + float(i + 1) * s}, rgb(BEAM[ORDER[i]]));
 }
 
-/// One pedal of the chain: colour stripe (or filled when selected), number, name, category and its on/off light.
-void draw_tile(ImDrawList* dl, ImVec2 p, ImVec2 sz, std::size_t i, const EffectInfo& info, bool on, bool selected, ImVec2 led, float s) {
-    const std::uint32_t col = colour_of(info);
-    const float r = 8.0f * s, pad = 10.0f * s, a = on ? 1.0f : 0.45f;
-    dl->AddRectFilled(p, p + sz, selected ? rgb(col) : rgb(TILE), r);
-    if (!selected) {
-        dl->AddRect(p, p + sz, rgb(EDGE), r, ImDrawFlags_None, 1.2f * s);
-        dl->AddRectFilled(p, {p.x + sz.x, p.y + 6.0f * s}, rgb(col, a), r, ImDrawFlags_RoundCornersTop);
+/// One pedal of the chain: colour stripe (or filled when selected), or the theme's pictures; number, name, category and its
+/// on/off light.
+void draw_tile(ImDrawList* dl, const Look& look, ImVec2 p, ImVec2 sz, std::size_t i, const EffectInfo& info, bool on, bool selected, ImVec2 led, float s) {
+    const std::uint32_t col = category_colour(info.category);
+    const float r = theme().numbers[N_PEDAL_ROUNDING] * s, border = theme().numbers[N_PEDAL_BORDER] * s, pad = 10.0f * s, a = on ? 1.0f : 0.45f;
+    ImTextureData* picture = look.picture(F_PEDAL);
+    ImTextureData* light = look.picture(F_PEDAL_LIGHT);
+    const bool filled = selected && picture == nullptr; // the whole tile in its colour, so the ink on it changes
+    if (on) glow_box(dl, p, p + sz, r, col, s);
+    if (picture != nullptr) {
+        dl->AddImage(picture->GetTexRef(), p, p + sz);
+    } else {
+        dl->AddRectFilled(p, p + sz, selected ? rgb(col) : rgb(TILE), r);
+        if (!selected) {
+            if (border > 0.0f) dl->AddRect(p, p + sz, rgb(EDGE), r, ImDrawFlags_None, border);
+            dl->AddRectFilled(p, {p.x + sz.x, p.y + 6.0f * s}, rgb(col, a), r, ImDrawFlags_RoundCornersTop);
+        }
     }
-    const ImU32 ink = selected ? rgb(ON_ACCENT) : rgb(INK, a), dim = selected ? rgb(ON_ACCENT, 0.7f) : rgb(DIM, a);
+    if (light != nullptr) dl->AddImage(light->GetTexRef(), p, p + sz, {0, 0}, {1, 1}, rgb(col, a));
+    if (selected && picture != nullptr) dl->AddRect(p, p + sz, rgb(col), r, ImDrawFlags_None, 2.0f * s);
+    const ImU32 ink = filled ? rgb(ON_ACCENT) : rgb(INK, a), dim = filled ? rgb(ON_ACCENT, 0.7f) : rgb(DIM, a);
     ImFont* font = ImGui::GetFont();
     const float fs = ImGui::GetFontSize();
     dl->AddText(font, fs * 0.85f, {p.x + pad, p.y + pad + 2.0f * s}, dim, std::to_string(i + 1).c_str());
     dl->AddText(font, fs * 1.05f, {p.x + pad, p.y + pad + fs * 1.05f}, ink, info.name, nullptr, sz.x - 2.0f * pad);
     dl->AddText(font, fs * 0.8f, {p.x + pad, p.y + sz.y - pad - fs * 0.8f}, dim, info.category);
     const float lr = 6.0f * s;
-    if (on && !selected) dl->AddCircleFilled(led, lr * 2.0f, rgb(col, 0.22f));
-    dl->AddCircleFilled(led, lr, on ? (selected ? rgb(CREAM) : rgb(col)) : rgb(CORD));
-    dl->AddCircle(led, lr, rgb(0x000000, 0.7f), 0, 1.4f * s);
+    if (on) glow_box(dl, led - ImVec2(lr, lr), led + ImVec2(lr, lr), lr, col, s);
+    if (on && !filled) dl->AddCircleFilled(led, lr * 2.0f, rgb(col, 0.22f));
+    dl->AddCircleFilled(led, lr, on ? (filled ? rgb(CREAM) : rgb(col)) : rgb(CORD));
+    dl->AddCircle(led, lr, rgb(SHADOW, 0.7f), 0, 1.4f * s);
 }
 
 /// A cable along the given points, with a small arrow halfway along each horizontal run showing the signal's way.
 void draw_cable(ImDrawList* dl, std::vector<ImVec2> pts, float s) {
-    dl->AddPolyline(pts.data(), int(pts.size()), rgb(CORD), ImDrawFlags_None, 3.0f * s);
+    dl->AddPolyline(pts.data(), int(pts.size()), rgb(CORD), ImDrawFlags_None, theme().numbers[N_CABLE_WIDTH] * s);
     for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
         const ImVec2 a = pts[i], b = pts[i + 1];
         if (std::fabs(a.y - b.y) > 0.5f || std::fabs(a.x - b.x) < 24.0f * s) continue;
@@ -753,7 +865,7 @@ void draw_cable(ImDrawList* dl, std::vector<ImVec2> pts, float s) {
 void draw_jack(ImDrawList* dl, ImVec2 c, const char* label, float s) {
     dl->AddCircleFilled(c, 9.0f * s, rgb(TRACK));
     dl->AddCircle(c, 9.0f * s, rgb(INK2), 0, 2.0f * s);
-    dl->AddCircleFilled(c, 4.0f * s, rgb(0x000000));
+    dl->AddCircleFilled(c, 4.0f * s, rgb(SHADOW));
     const ImVec2 t = ImGui::CalcTextSize(label);
     dl->AddText({c.x - t.x / 2.0f, c.y - 14.0f * s - t.y}, rgb(DIM), label);
 }
@@ -905,6 +1017,7 @@ std::filesystem::path Screen::write_report(const std::string& words) {
     r << "\n--- Tuner ---\nA4 = " << tuner_view.a4 << " Hz, last note " << (tuner_view.midi >= 0 ? note_name(tuner_view.midi) : "-") << " at " << tuner_view.hz << " Hz\n"
       << "\n--- Settings ---\nconfig folder: " << tidy(config_dir().string()) << "\nblock " << BLOCK << " samples at " << SAMPLE_RATE
       << " Hz, " << MAX_SLOTS << " blocks per chain, spillover " << (SPILLOVER ? "on" : "off") << "\n"
+      << "theme: " << look->name() << (look->problem().empty() ? "" : " (" + look->problem() + ")") << "\n"
       << "\n--- Recent messages ---\n";
     for (const auto& [t, m] : history) r << "[" << int(t) << " s] " << m << "\n";
     const std::filesystem::path file = hooks.report_dir / (std::string(LAB_VERSION) + "_" + stamp + ".txt");
@@ -912,7 +1025,11 @@ std::filesystem::path Screen::write_report(const std::string& words) {
 }
 
 /// One frame: the keys, then every panel from the header down to the footer.
-void Screen::draw(ImFont* lettering, float s) {
+void Screen::draw(Look& window_look, float s) {
+    look = &window_look;
+    ImFont* const lettering = look->lettering();
+    if (theme_picked && !look->problem().empty()) say(look->problem());
+    theme_picked = false;
     ImGuiIO& io = ImGui::GetIO();
     bool rebuild = false;
     if (const unsigned g = lab.chain_gen.load(); g != chain_seen) { // the chain was replaced, e.g. by the DAW
@@ -947,13 +1064,22 @@ void Screen::draw(ImFont* lettering, float s) {
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("lab", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+    if (ImTextureData* back = look->picture(F_BACKGROUND)) { // fills the window; what does not fit is cut off both sides
+        const float fit = std::max(io.DisplaySize.x / float(back->Width), io.DisplaySize.y / float(back->Height));
+        const ImVec2 half(0.5f * io.DisplaySize.x / (fit * float(back->Width)), 0.5f * io.DisplaySize.y / (fit * float(back->Height)));
+        const ImVec2 uv = ImVec2(0.5f, 0.5f) - half, step = half * (2.0f / BACK_TILES), cell = io.DisplaySize / BACK_TILES;
+        for (int i = 0; i < BACK_TILES * BACK_TILES; ++i) {
+            const ImVec2 n(float(i % BACK_TILES), float(i / BACK_TILES)), m = n + ImVec2(1.0f, 1.0f);
+            ImGui::GetWindowDrawList()->AddImage(back->GetTexRef(), n * cell, m * cell, uv + n * step, uv + m * step);
+        }
+    }
     beam_band({0, 0}, io.DisplaySize.x, s);
     ImGui::Dummy({0, 2.0f * s});
     const float band_w = ImGui::GetContentRegionAvail().x, gap = ImGui::GetStyle().ItemSpacing.x;
     const float head_h = HEADER_H * s, left_w = band_w - (SPEC_W + TUNER_W + LOOP_W) * s - 3.0f * gap;
 
     // Top left: name, audio, input, volume, meters, CPU, presets.
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, vec(BG));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, vec(BG, look->picture(F_BACKGROUND) ? 0.0f : 1.0f)); // let a picture show
     ImGui::BeginChild("head", {left_w, head_h}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
     title(hooks.title, lettering, s);
     hooks.status(s);
@@ -968,7 +1094,7 @@ void Screen::draw(ImFont* lettering, float s) {
     const bool muted = lab.mute.load();
     ImGui::PushStyleColor(ImGuiCol_Button, muted ? vec(BAD) : ImGui::GetStyleColorVec4(ImGuiCol_Button));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, muted ? vec(BAD, 0.85f) : ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-    if (ImGui::Button(muted ? "MUTED" : "Mute")) lab.mute.store(!muted);
+    if (lit_button(muted ? "MUTED" : "Mute")) lab.mute.store(!muted);
     ImGui::PopStyleColor(2);
     ImGui::SetItemTooltip("Silences the output, e.g. while talking (key M). The tuner still listens");
 
@@ -986,8 +1112,9 @@ void Screen::draw(ImFont* lettering, float s) {
 
     ImGui::SetNextItemWidth(170.0f * s);
     const bool enter = ImGui::InputTextWithHint("##name", "preset name", preset, sizeof preset, ImGuiInputTextFlags_EnterReturnsTrue);
+    glow_control(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), HALO);
     ImGui::SameLine();
-    if ((ImGui::Button("Save") || enter) && *preset) {
+    if ((lit_button("Save") || enter) && *preset) {
         const std::string name = clean_name(preset);
         std::snprintf(preset, sizeof preset, "%s", name.c_str());
         say(presets.write(name, sim::chain_words(lab.sw->live())) ? "Saved preset \"" + name + "\" in " + presets.dir().string()
@@ -995,7 +1122,7 @@ void Screen::draw(ImFont* lettering, float s) {
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(150.0f * s);
-    if (ImGui::BeginCombo("##load", "Load", ImGuiComboFlags_HeightLarge)) {
+    if (lit_combo("##load", "Load", ImGuiComboFlags_HeightLarge)) {
         const std::vector<std::string> names = presets.names();
         for (const std::string& name : names)
             if (ImGui::Selectable(name.c_str(), name == loaded_now)) load_preset(name);
@@ -1010,13 +1137,13 @@ void Screen::draw(ImFont* lettering, float s) {
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Clear")) {
+    if (lit_button("Clear")) {
         load_chain(lab, "");
         cards.clear();
         sel = -1;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Send to pedal")) { // saves the chain on the pedal under the name in the box and plays it
+    if (lit_button("Send to pedal")) { // saves the chain on the pedal under the name in the box and plays it
         const std::string name = clean_name(*preset ? preset : PEDAL_DEFAULT_NAME), port = lab::find_pedal();
         const std::string err = port.empty() ? "no pedal found: connect it over USB" : lab::send_preset(port, name, sim::chain_words(lab.sw->live()));
         say(err.empty() ? "Sent \"" + name + "\" to the pedal on " + port : "Send to pedal: " + err);
@@ -1113,7 +1240,7 @@ void Screen::draw(ImFont* lettering, float s) {
     const bool can_add = !name.empty() && loop.size() < LOOP_MAX && std::find(loop.begin(), loop.end(), name) == loop.end() &&
                          presets.exists(name);
     ImGui::BeginDisabled(!can_add);
-    if (ImGui::Button(name.empty() ? "+ Add the current preset" : ("+ Add \"" + name + "\"").c_str())) {
+    if (lit_button(name.empty() ? "+ Add the current preset" : ("+ Add \"" + name + "\"").c_str())) {
         loop.push_back(name);
         save_loop();
     }
@@ -1133,7 +1260,7 @@ void Screen::draw(ImFont* lettering, float s) {
     ImGui::PushStyleColor(ImGuiCol_Button, vec(ACCENT));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, vec(BEAM[3]));
     ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
-    if (ImGui::Button("+ Add effect")) ImGui::OpenPopup("add");
+    if (lit_button("+ Add effect")) ImGui::OpenPopup("add");
     ImGui::PopStyleColor(3);
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -1148,7 +1275,7 @@ void Screen::draw(ImFont* lettering, float s) {
         if (ImGui::DragFloat("##bpm", &bpm, 0.25f, TEMPO.min, TEMPO.max, "%.1f BPM", ImGuiSliderFlags_AlwaysClamp)) lab.sw->live().tempo().set(bpm);
         ImGui::SetItemTooltip("Saved with the preset. Drag, double-click to type, or tap (key T)");
         ImGui::SameLine();
-        if (ImGui::Button("Tap")) tap();
+        if (lit_button("Tap")) tap();
     }
     if (ImGui::BeginPopup("add")) {
         std::vector<const char*> shown; // categories already in the menu
@@ -1156,7 +1283,7 @@ void Screen::draw(ImFont* lettering, float s) {
             const char* cat = REGISTRY[r].info->category;
             if (REGISTRY[r].info->hidden || std::any_of(shown.begin(), shown.end(), [&](const char* c) { return std::strcmp(c, cat) == 0; })) continue;
             shown.push_back(cat);
-            ImGui::PushStyleColor(ImGuiCol_Text, vec(colour_of(*REGISTRY[r].info)));
+            ImGui::PushStyleColor(ImGuiCol_Text, vec(category_colour(cat)));
             const bool open = ImGui::BeginMenu(cat);
             ImGui::PopStyleColor();
             if (!open) continue;
@@ -1237,7 +1364,7 @@ void Screen::draw(ImFont* lettering, float s) {
         if (ImGui::BeginDragDropSource()) {
             const int from = int(i);
             ImGui::SetDragDropPayload("SPIDOLA_PEDAL", &from, sizeof from);
-            ImGui::TextColored(vec(colour_of(info)), "%s", info.name);
+            ImGui::TextColored(vec(category_colour(info.category)), "%s", info.name);
             ImGui::EndDragDropSource();
         }
         if (ImGui::BeginPopupContextItem("menu")) {
@@ -1248,8 +1375,8 @@ void Screen::draw(ImFont* lettering, float s) {
             if (ImGui::MenuItem("Remove")) remove = int(i);
             ImGui::EndPopup();
         }
-        draw_tile(dl, p, {tw, th}, i, info, !c.bypass, int(i) == sel, led, s);
-        if (ImGui::IsItemHovered() && int(i) != sel) dl->AddRect(p, p + ImVec2(tw, th), rgb(INK2, 0.5f), 8.0f * s, ImDrawFlags_None, 1.5f * s);
+        draw_tile(dl, *look, p, {tw, th}, i, info, !c.bypass, int(i) == sel, led, s);
+        if (ImGui::IsItemHovered() && int(i) != sel) dl->AddRect(p, p + ImVec2(tw, th), rgb(INK2, 0.5f), theme().numbers[N_PEDAL_ROUNDING] * s, ImDrawFlags_None, 1.5f * s);
         ImGui::PopID();
     }
     if (const ImGuiPayload* dragged = ImGui::GetDragDropPayload(); dragged != nullptr && dragged->IsDataType("SPIDOLA_PEDAL") && n > 0) {
@@ -1261,7 +1388,7 @@ void Screen::draw(ImFont* lettering, float s) {
         const float bx = gap < last ? tile_pos(gap).x - cg / 2.0f : tile_pos(last - 1).x + tw + cg / 2.0f, by = lower ? y1 : y0;
         const int from = *static_cast<const int*>(dragged->Data);
         if (ImRect(o, o + area).Contains(io.MousePos) && int(gap) != from && int(gap) != from + 1) // a move, not its own place
-            dl->AddRectFilled({bx - 3.0f * s, by - 6.0f * s}, {bx + 3.0f * s, by + th + 6.0f * s}, rgb(ACCENT), 3.0f * s);
+            dl->AddRectFilled({bx - 3.0f * s, by - 6.0f * s}, {bx + 3.0f * s, by + th + 6.0f * s}, rgb(ACCENT), std::min(3.0f, theme().numbers[N_CONTROL_ROUNDING]) * s);
         if (ImGui::BeginDragDropTargetCustom(ImRect(o, o + area), ImGui::GetID("chain_drop"))) {
             if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("SPIDOLA_PEDAL", ImGuiDragDropFlags_AcceptNoDrawDefaultRect))
                 drag_from = *static_cast<const int*>(pl->Data), drag_to = int(gap);
@@ -1291,11 +1418,11 @@ void Screen::draw(ImFont* lettering, float s) {
     if (sel >= 0 && sel < int(cards.size()) && !rebuild) {
         Card& c = cards[std::size_t(sel)];
         const EffectInfo& info = *c.entry->info;
-        const std::uint32_t col = colour_of(info);
+        const std::uint32_t col = category_colour(info.category);
         const ImVec2 p = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(p, p + ImVec2(6.0f * s, ImGui::GetFrameHeight() * 1.25f), rgb(col), 3.0f * s);
+        ImGui::GetWindowDrawList()->AddRectFilled(p, p + ImVec2(6.0f * s, ImGui::GetFrameHeight() * 1.25f), rgb(col), std::min(3.0f, theme().numbers[N_CONTROL_ROUNDING]) * s);
         ImGui::Indent(16.0f * s);
-        ImGui::PushFont(nullptr, FONT_PX * 1.35f);
+        ImGui::PushFont(nullptr, theme().numbers[N_FONT_SIZE] * 1.35f);
         ImGui::Text("%s", info.name);
         ImGui::PopFont();
         ImGui::SameLine();
@@ -1308,7 +1435,7 @@ void Screen::draw(ImFont* lettering, float s) {
             touched_ = {info.id, "on"};
         }
         ImGui::SameLine();
-        const bool removing = ImGui::Button("Remove");
+        const bool removing = lit_button("Remove");
         ImGui::Unindent(16.0f * s);
         ImGui::Separator();
         const float avail = ImGui::GetContentRegionAvail().x;
@@ -1362,17 +1489,17 @@ void Screen::draw(ImFont* lettering, float s) {
         if (!notice.empty()) {
             ImGui::PushStyleColor(ImGuiCol_Button, vec(ACCENT));
             ImGui::PushStyleColor(ImGuiCol_Text, vec(BG));
-            if (ImGui::SmallButton(notice.c_str()) && hooks.open_url) hooks.open_url(RELEASES_PAGE + avail);
+            if (lit_small_button(notice.c_str()) && hooks.open_url) hooks.open_url(RELEASES_PAGE + avail);
             ImGui::PopStyleColor(2);
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Opens the download page");
             ImGui::SameLine();
         }
-        if (ImGui::SmallButton("Settings")) settings_wanted = true;
+        if (lit_small_button("Settings")) settings_wanted = true;
         ImGui::SetItemTooltip("Audio, MIDI, keys and updates (comma, or Ctrl+comma / Cmd+comma)");
         ImGui::SameLine();
         ImGui::TextColored(vec(DIM, 0.8f), LAB_VERSION);
         ImGui::SameLine();
-        if (ImGui::SmallButton("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear();
+        if (lit_small_button("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear();
     }
     // Settings: the program's tabs (audio, MIDI), then the keys and general settings.
     if (settings_wanted) ImGui::OpenPopup("Settings"), settings_wanted = false;
@@ -1400,13 +1527,28 @@ void Screen::draw(ImFont* lettering, float s) {
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("General")) {
+                ImGui::SetNextItemWidth(250.0f * s);
+                if (lit_combo("Theme", look->name().c_str())) {
+                    if (ImGui::IsWindowAppearing()) themes = theme_names();
+                    for (const std::string& n : themes)
+                        if (ImGui::Selectable(n.c_str(), n == look->name())) look->choose(n), theme_picked = true;
+                    ImGui::EndCombo();
+                }
+                if (hooks.open_folder && lit_button("Open the themes folder")) hooks.open_folder(utf8(themes_folder()));
+                ImGui::TextColored(vec(DIM), "A theme is a folder there: copy it, rename it and change it.");
+                if (!look->problem().empty()) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, vec(BAD));
+                    ImGui::TextWrapped("%s", look->problem().c_str());
+                    ImGui::PopStyleColor();
+                }
+                ImGui::Spacing();
                 bool on = updates.on();
                 if (ImGui::Checkbox("Look for new versions", &on)) updates.set_on(on);
                 ImGui::TextColored(vec(DIM), "On start, at most once a day, ask GitHub whether a newer version is out. It never updates by itself.");
                 ImGui::Spacing();
                 ImGui::TextColored(vec(INK2), "Settings, presets and the preset loop are kept in");
                 ImGui::TextWrapped("%s", config_dir().u8string().c_str());
-                if (hooks.open_folder && ImGui::Button("Open the folder")) hooks.open_folder(config_dir());
+                if (hooks.open_folder && lit_button("Open the folder")) hooks.open_folder(config_dir());
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();
@@ -1420,19 +1562,19 @@ void Screen::draw(ImFont* lettering, float s) {
                            "lab as it is now (chain, settings, presets, audio setup, version), so leave everything as it is.");
         ImGui::InputTextMultiline("##words", report_words, sizeof report_words, {-FLT_MIN, 200.0f * s});
         if (report_saved.empty()) {
-            if (ImGui::Button("Save report")) {
+            if (lit_button("Save report")) {
                 report_saved = write_report(report_words);
                 if (report_saved.empty()) say("Could not save the report");
                 else report_words[0] = 0, say("Bug report saved: " + report_saved.filename().string());
             }
             ImGui::SameLine();
-            if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+            if (lit_button("Cancel")) ImGui::CloseCurrentPopup();
         } else {
             ImGui::TextColored(vec(GOOD), "Saved. Send this file to the developer:");
             ImGui::TextWrapped("%s", report_saved.string().c_str());
-            if (hooks.open_folder && ImGui::Button("Open the folder")) hooks.open_folder(report_saved.parent_path());
+            if (hooks.open_folder && lit_button("Open the folder")) hooks.open_folder(report_saved.parent_path());
             if (hooks.open_folder) ImGui::SameLine();
-            if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
+            if (lit_button("Close")) ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }

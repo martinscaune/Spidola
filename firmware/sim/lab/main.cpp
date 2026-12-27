@@ -138,11 +138,11 @@ int main(int argc, char** argv) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
-    style(scale);
     const char* base = SDL_GetBasePath(); // the program's folder, where the build puts fonts/
     const std::string dir = base != nullptr ? base : "";
     if (std::filesystem::exists(utf8(dir + UI_FONT))) io.Fonts->AddFontFromFileTTF((dir + UI_FONT).c_str());
     ImFont* lettering = std::filesystem::exists(utf8(dir + TITLE_FONT)) ? io.Fonts->AddFontFromFileTTF((dir + TITLE_FONT).c_str()) : nullptr;
+    auto look = std::make_unique<Look>(lettering, scale); // the theme: colours, shapes, fonts and pictures
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
@@ -242,7 +242,7 @@ int main(int argc, char** argv) {
         ImGui::SetNextItemWidth(width);
         const std::string current = lab.use_file ? "File: " + std::filesystem::path(file_arg).filename().string()
                                                  : sound_ptr->input().empty() ? std::string("No input") : "Live: " + sound_ptr->input();
-        if (ImGui::BeginCombo("##input", current.c_str(), ImGuiComboFlags_HeightLarge)) {
+        if (lit_combo("##input", current.c_str(), ImGuiComboFlags_HeightLarge)) {
             heading("INPUT");
             for (const std::string& port : sound_ptr->inputs())
                 if (ImGui::Selectable(("Live: " + port).c_str(), !lab.use_file && port == sound_ptr->input())) {
@@ -306,7 +306,7 @@ int main(int argc, char** argv) {
             ImGui::TextColored(vec(INK), "%s", name.c_str());
             if (button == nullptr) return false;
             ImGui::SameLine(w - ImGui::CalcTextSize(button).x - 2.0f * ImGui::GetStyle().FramePadding.x);
-            return ImGui::Button(button);
+            return lit_button(button);
         };
         /// A tab that, when chosen, makes its amp the one that plays.
         auto amp_tab = [&](const char* label, AmpKind kind) {
@@ -346,7 +346,7 @@ int main(int argc, char** argv) {
                     ImGui::AlignTextToFramePadding();
                     ImGui::TextColored(vec(DIM, 0.8f), "Impulse response, %.0f ms", 1000.0 * double(ir_views.back()->n) / SAMPLE_RATE);
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Built-in")) {
+                    if (lit_small_button("Built-in")) {
                         lab.cab->use_ir(nullptr);
                         lab.cab_r->use_ir(nullptr);
                         ir_path.clear();
@@ -372,14 +372,15 @@ int main(int argc, char** argv) {
             const Looper::State st = lp.state();
             constexpr const char* STATE[] = {"Empty", "Recording", "Playing", "Overdubbing", "Stopped"};
             constexpr const char* NEXT[] = {"Record", "Play", "Overdub", "Play", "Play"};      // what the button does now
-            constexpr std::uint32_t STATE_COL[] = {DIM, BEAM[1], GOOD, BEAM[3], DIM};
-            constexpr std::uint32_t NEXT_COL[] = {BEAM[1], GOOD, BEAM[3], GOOD, GOOD};
+            constexpr Colour STATE_COL[] = {DIM, BEAM[1], GOOD, BEAM[3], DIM};
+            constexpr Colour NEXT_COL[] = {BEAM[1], GOOD, BEAM[3], GOOD, GOOD};
             const float len = lp.length_s(), pos = lp.position_s(), w = ImGui::GetContentRegionAvail().x, h = ImGui::GetFrameHeight();
             const float frac = st == Looper::RECORDING ? pos / lp.capacity_s() : len > 0.0f ? pos / len : 0.0f;
             const ImVec2 p = ImGui::GetCursorScreenPos();
             ImDrawList* ld = ImGui::GetWindowDrawList();
-            ld->AddRectFilled(p, p + ImVec2(w, h), rgb(TRACK), 6.0f * s);
-            if (frac > 0.0f) ld->AddRectFilled(p, p + ImVec2(w * std::min(frac, 1.0f), h), rgb(STATE_COL[st], 0.85f), 6.0f * s);
+            const float rounding = std::min(6.0f, theme().numbers[N_CONTROL_ROUNDING]) * s;
+            ld->AddRectFilled(p, p + ImVec2(w, h), rgb(TRACK), rounding);
+            if (frac > 0.0f) ld->AddRectFilled(p, p + ImVec2(w * std::min(frac, 1.0f), h), rgb(STATE_COL[st], 0.85f), rounding);
             char label[64];
             if (lab.metronome->counting()) std::snprintf(label, sizeof label, "Count-in: %d", lab.metronome->beats_left());
             else if (st == Looper::RECORDING) std::snprintf(label, sizeof label, "Recording  %.1f s of %.0f s", double(pos), double(lp.capacity_s()));
@@ -391,13 +392,13 @@ int main(int argc, char** argv) {
             ImGui::PushStyleColor(ImGuiCol_Button, vec(NEXT_COL[st]));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, vec(NEXT_COL[st], 0.85f));
             ImGui::PushStyleColor(ImGuiCol_Text, vec(ON_ACCENT));
-            if (ImGui::Button(lab.metronome->counting() ? "Cancel" : NEXT[st], {130.0f * s, 0})) loop_press();
+            if (lit_button(lab.metronome->counting() ? "Cancel" : NEXT[st], {130.0f * s, 0})) loop_press();
             ImGui::PopStyleColor(3);
             ImGui::SameLine();
             ImGui::BeginDisabled(st == Looper::EMPTY);
-            if (ImGui::Button(st == Looper::STOPPED ? "Start" : "Stop", {90.0f * s, 0})) loopers(lab, &Looper::stop);
+            if (lit_button(st == Looper::STOPPED ? "Start" : "Stop", {90.0f * s, 0})) loopers(lab, &Looper::stop);
             ImGui::SameLine();
-            if (ImGui::Button("Clear", {-FLT_MIN, 0})) loopers(lab, &Looper::clear);
+            if (lit_button("Clear", {-FLT_MIN, 0})) loopers(lab, &Looper::clear);
             ImGui::EndDisabled();
             ImGui::TextColored(vec(INK2), "Loop level");
             float lv = lp.level().get();
@@ -413,7 +414,7 @@ int main(int argc, char** argv) {
             ImGui::SameLine();
             constexpr const char* COUNTS[] = {"No count-in", "Count-in 1 bar", "Count-in 2 bars"};
             ImGui::SetNextItemWidth(150.0f * s);
-            if (ImGui::BeginCombo("##count", COUNTS[count_bars])) {
+            if (lit_combo("##count", COUNTS[count_bars])) {
                 for (int k = 0; k < 3; ++k)
                     if (ImGui::Selectable(COUNTS[k], k == count_bars)) count_bars = k;
                 ImGui::EndCombo();
@@ -422,7 +423,7 @@ int main(int argc, char** argv) {
             ImGui::SameLine();
             float cl = mt.level().get();
             ImGui::SetNextItemWidth(-FLT_MIN);
-            if (ImGui::SliderFloat("##clicklevel", &cl, Metronome::LEVEL.min, Metronome::LEVEL.max, "%.0f dB")) mt.level().set(cl);
+            if (lit_slider("##clicklevel", &cl, Metronome::LEVEL.min, Metronome::LEVEL.max, "%.0f dB")) mt.level().set(cl);
             ImGui::SetItemTooltip("Click level");
             ImGui::TextColored(vec(DIM, 0.8f), "Keys: L record / play / overdub · K stop / start · C click");
         }
@@ -446,7 +447,7 @@ int main(int argc, char** argv) {
                                    sound_ptr->buffer_size(), 1000.0 * sound_ptr->latency() / std::max(sound_ptr->sample_rate(), 1u));
             else ImGui::TextColored(vec(next_sound.valid() ? DIM : BAD), "%s", next_sound.valid() ? "Looking for an audio interface..." : sound_ptr->error().c_str());
             ImGui::BeginDisabled(next_sound.valid() || !screenshot.empty());
-            if (ImGui::Button("Look for interfaces again")) restart_audio();
+            if (lit_button("Look for interfaces again")) restart_audio();
             ImGui::EndDisabled();
             ImGui::TextColored(vec(DIM, 0.8f), "Without audio, the lab looks every %.0f s by itself. An interface plugged in later shows up here.", AUDIO_RETRY_S);
             ImGui::TextColored(vec(DIM, 0.8f), "macOS: an aggregate device (Audio MIDI Setup) joins two devices into one input and output.");
@@ -457,7 +458,7 @@ int main(int argc, char** argv) {
             ImGui::BeginDisabled(!MidiPort::available());
             ImGui::TextColored(vec(INK2), "Input port");
             ImGui::SetNextItemWidth(-FLT_MIN);
-            if (ImGui::BeginCombo("##midiport", midi_port.name().empty() ? "None" : midi_port.name().c_str())) {
+            if (lit_combo("##midiport", midi_port.name().empty() ? "None" : midi_port.name().c_str())) {
                 if (ImGui::Selectable("None", midi_port.name().empty())) midi_port.open("");
                 for (const std::string& n : midi_port.ports())
                     if (ImGui::Selectable(n.c_str(), n == midi_port.name()))
@@ -468,7 +469,7 @@ int main(int argc, char** argv) {
             ImGui::TextColored(vec(INK2), "Channel");
             ImGui::SameLine();
             ImGui::SetNextItemWidth(120.0f * s);
-            if (ImGui::BeginCombo("##midich", ch == 0 ? "Omni" : std::to_string(ch).c_str())) {
+            if (lit_combo("##midich", ch == 0 ? "Omni" : std::to_string(ch).c_str())) {
                 for (int k = 0; k <= 16; ++k)
                     if (ImGui::Selectable(k == 0 ? "Omni" : std::to_string(k).c_str(), k == ch)) midi.set_channel(k);
                 ImGui::EndCombo();
@@ -476,7 +477,7 @@ int main(int argc, char** argv) {
             ImGui::Checkbox("Program change plays preset loop entry 1, 2, 3...", &midi_programs);
             ImGui::Checkbox("Follow the MIDI clock (tempo of delays, LFOs and the click)", &midi_clock);
             ImGui::Separator();
-            if (ImGui::Button(midi_learning ? "Cancel learn" : "Learn")) midi_learning = !midi_learning;
+            if (lit_button(midi_learning ? "Cancel learn" : "Learn")) midi_learning = !midi_learning;
             ImGui::SameLine();
             ImGui::AlignTextToFramePadding();
             if (midi_learning && shown->touched().effect.empty()) ImGui::TextColored(vec(ACCENT), "Move a knob in the lab, then a control on the MIDI device");
@@ -484,7 +485,7 @@ int main(int argc, char** argv) {
             else ImGui::TextColored(vec(DIM), "A control moves the knob in the first pedal of that type");
             for (std::size_t k = 0; k < midi_map.size(); ++k) {
                 ImGui::PushID(int(k));
-                if (ImGui::SmallButton("Remove")) {
+                if (lit_small_button("Remove")) {
                     midi_map.erase(midi_map.begin() + long(k));
                     ImGui::PopID();
                     break;
@@ -635,8 +636,9 @@ int main(int argc, char** argv) {
         if (const float bpm = midi_clock ? midi.tempo(midi_now()) : 0.0f; bpm > 0.0f) lab.sw->live().tempo().set(bpm);
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
+        look->begin_frame();
         ImGui::NewFrame();
-        screen.draw(lettering, scale);
+        screen.draw(*look, scale);
         if (screenshot.empty() && ImGui::GetTime() > autosave_at) { // a cheap check; writes only when something changed
             const std::string words = sim::chain_words(lab.sw->live());
             if (words != autosaved && write_file(autosave, words)) autosaved = words;
@@ -645,7 +647,8 @@ int main(int argc, char** argv) {
             autosave_at = ImGui::GetTime() + AUTOSAVE_S;
         }
         ImGui::Render();
-        SDL_SetRenderDrawColorFloat(renderer, 0.051f, 0.055f, 0.067f, 1.0f);
+        const ImVec4 bg = vec(BG);
+        SDL_SetRenderDrawColorFloat(renderer, bg.x, bg.y, bg.z, bg.w);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         if (!screenshot.empty() && frame == 3) {
@@ -660,6 +663,7 @@ int main(int argc, char** argv) {
     if (screenshot.empty()) write_file(autosave, sim::chain_words(lab.sw->live()));
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
+    look.reset();
     ImGui::DestroyContext();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

@@ -1,0 +1,83 @@
+# Neon: old Japanese neon signs at night. To change it, copy this whole folder, give the copy another name and change
+# the copy: this one is written again by the program. Guide: docs/themes.md on github.com/martinscaune/Spidola
+# Its pictures are made by tools/neon_theme.py.
+
+# Surfaces
+background     = 07060d
+panel          = 0b0914
+tile           = 120f1e
+edge           = 2b5f78
+track          = 1d1a2c
+cord           = 4a5f78
+button         = 262039
+hover          = 382e52
+pressed        = 4a3c6a
+row            = 2a2440
+row_hover      = 3a3158
+line           = 332b4c
+shadow         = 8a0a1c
+
+# Text
+ink            = f6eef6
+ink_2          = d2c8dc
+dim            = c2b9d2
+on_accent      = 12060c
+
+# Accents
+accent         = ff4a78
+cream          = ffe4dc
+good           = 3fe08c
+bad            = ff5038
+amp            = ffa64a
+halo           = 5a7cff
+tab            = 1f3f66
+tab_selected   = 2a6aa8
+highlight      = 3cc8f0
+
+# The beams: the band at the top, the spectrum and the tuner, from the ends to the core
+beam_1         = 3a1ea8
+beam_2         = ff2f8e
+beam_3         = b46cff
+beam_4         = 8cf4ff
+
+# Pedals, by category
+utility        = 40d8d0
+dynamics       = ffd23c
+overdrive      = ff3a2a
+distortion     = ff4a96
+fuzz           = b45cff
+octave         = dc96ff
+filter         = 96e63c
+chorus         = 3cacff
+flanger        = 7a7cff
+phaser         = 2ee6a0
+tremolo        = ffa0c8
+delay          = ff8a28
+rotary         = e6b06a
+reverb         = 9ce8ff
+
+# Shapes, in pixels
+title_size       = 52
+panel_rounding   = 12
+control_rounding = 8
+popup_rounding   = 10
+pedal_rounding   = 10
+panel_border     = 1.5
+pedal_border     = 0
+cable_width      = 4
+
+# 0.35: the signs shine through
+panel_opacity    = 0.35
+
+glow             = 0.75
+glow_size        = 24
+control_glow     = 0.6
+
+# The tubes breathe slowly
+breathe          = 0.25
+breathe_time     = 5
+
+title_font          = TiltNeon.ttf
+background_picture  = night.jpg
+pedal_picture       = pedal.png
+pedal_light_picture = light.png

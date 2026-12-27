@@ -79,7 +79,6 @@ public:
         ImGui::SetCurrentContext(ctx_);
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;
-        style(scale_);
         ImFontConfig cfg;
         cfg.FontDataOwnedByAtlas = false; // the arrays are part of the program
         auto font = [&](const char* name) {
@@ -87,7 +86,7 @@ public:
             return io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(f->data), int(f->size), 0.0f, &cfg);
         };
         font("Roboto-Regular.ttf");
-        lettering_ = font("ClimateCrisis-2015.ttf");
+        look_.reset(new Look(font("ClimateCrisis-2015.ttf"), scale_));
         ImGui_ImplOpenGL2_Init();
 
         Hooks hooks;
@@ -125,6 +124,7 @@ public:
     ~SpidolaUI() override {
         ImGui::SetCurrentContext(ctx_);
         ImGui_ImplOpenGL2_Shutdown();
+        look_.reset();
         ImGui::DestroyContext(ctx_);
     }
 
@@ -141,11 +141,13 @@ protected:
         last_ = now;
         io.DisplaySize = {float(getWidth()), float(getHeight())};
         ImGui_ImplOpenGL2_NewFrame();
+        look_->begin_frame();
         ImGui::NewFrame();
-        screen_->draw(lettering_, scale_);
+        screen_->draw(*look_, scale_);
         ImGui::Render();
         glViewport(0, 0, GLsizei(getWidth()), GLsizei(getHeight()));
-        glClearColor(0.051f, 0.055f, 0.067f, 1.0f);
+        const ImVec4 bg = vec(BG);
+        glClearColor(bg.x, bg.y, bg.z, bg.w);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
     }
@@ -202,7 +204,7 @@ private:
     }
 
     ImGuiContext* ctx_;
-    ImFont* lettering_ = nullptr;
+    std::unique_ptr<Look> look_;
     float scale_ = 1.0f;
     std::unique_ptr<Screen> screen_;
     std::chrono::steady_clock::time_point last_;

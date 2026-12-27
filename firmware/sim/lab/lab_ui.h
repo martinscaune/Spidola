@@ -16,6 +16,7 @@
 #define IMGUI_DEFINE_MATH_OPERATORS // ImVec2 arithmetic
 #endif
 #include "imgui.h"
+#include "sim/lab/theme.h"
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -29,20 +30,19 @@
 namespace spidola::lab {
 
 constexpr float WINDOW_W = 1500.0f, WINDOW_H = 860.0f; // px before display scaling
-constexpr float FONT_PX = 17.0f;                        // px: body text
-constexpr float TITLE_PX = 46.0f;                       // px: the name at the top
 constexpr float LOOPER_W = 400.0f;                      // px: the looper panel beside the settings
 constexpr float AMP_W = 360.0f;                         // px: the amp panel between the settings and the looper
-constexpr std::uint32_t AMP_COLOUR = 0xc0874f;          // the amp panel's accent: tolex brown
+constexpr Colour AMP_COLOUR{C_AMP};                     // the amp panel's accent
 constexpr bool LOOPER_AFTER_CHAIN = true; // true: the loop keeps the tone it was played with (like Kemper's "post"); false: before the chain
 constexpr std::size_t SCOPE_N = 4096;     // samples per spectrum: 85 ms, 11.7 Hz per bin
 constexpr float MUTE_FADE_MS = 5.0f;      // ms: mute fades in and out this fast, so it does not click
 
-// Colours of the concept art's screen (0xRRGGBB).
-constexpr std::uint32_t BG = 0x0d0e11, PANEL = 0x141519, TILE = 0x1a1b20, EDGE = 0x2c2e35, TRACK = 0x25272d,
-                        CORD = 0x3a3c44, INK = 0xf3ede2, INK2 = 0xcfc8bc, DIM = 0x9a958c, ACCENT = 0xff7b0f,
-                        ON_ACCENT = 0x140806, CREAM = 0xfff1d2, GOOD = 0x6fd46f, BAD = 0xec3a1e;
-constexpr std::uint32_t BEAM[4] = {0xa5141c, 0xec3a1e, 0xff7a14, 0xffc21f}; // the top-face beams: deep red → yellow core
+// The screen's colours by role; the theme in use gives each its value.
+constexpr Colour BG{C_BG}, PANEL{C_PANEL}, TILE{C_TILE}, EDGE{C_EDGE}, TRACK{C_TRACK}, CORD{C_CORD}, INK{C_INK}, INK2{C_INK2},
+    DIM{C_DIM}, ACCENT{C_ACCENT}, ON_ACCENT{C_ON_ACCENT}, CREAM{C_CREAM}, GOOD{C_GOOD}, BAD{C_BAD}, SHADOW{C_SHADOW},
+    BUTTON{C_BUTTON}, HOVER{C_HOVER}, PRESSED{C_PRESSED}, ROW{C_ROW}, ROW_HOVER{C_ROW_HOVER}, LINE{C_LINE}, TAB{C_TAB},
+    TAB_SELECTED{C_TAB_SELECTED}, HIGHLIGHT{C_HIGHLIGHT}, HALO{C_HALO};
+constexpr Colour BEAM[4] = {{C_BEAM1}, {C_BEAM2}, {C_BEAM3}, {C_BEAM4}}; // the top-face beams: the ends to the core
 
 /// A 0xRRGGBB colour with alpha as ImGui's packed colour.
 constexpr ImU32 rgb(std::uint32_t c, float a = 1.0f) {
@@ -129,6 +129,11 @@ inline std::filesystem::path utf8(const std::string& s) { return std::filesystem
 void style(float scale);
 /// A small dim heading in capitals.
 void heading(const char* text);
+/// ImGui's own controls with the theme's halo around them.
+bool lit_button(const char* label, ImVec2 size = {});
+bool lit_small_button(const char* label);
+bool lit_combo(const char* label, const char* preview, ImGuiComboFlags flags = 0);
+bool lit_slider(const char* label, float* v, float min, float max, const char* format, ImGuiSliderFlags flags = 0);
 /// A toggle that shows ON in `colour` and OFF dimmed; true when clicked.
 bool toggle(const char* id, bool on, std::uint32_t colour);
 /// A slider plus a box to type an exact value; right-click resets. True if `v` changed.
@@ -181,7 +186,7 @@ public:
     /// Installs the factory presets on a first start, then reads the chain, the preset loop and the tuner's pitch.
     Screen(Lab& lab, Hooks hooks);
     /// Draws one frame into the current ImGui context, filling the whole display.
-    void draw(ImFont* lettering, float s);
+    void draw(Look& look, float s);
     /// Shows a message in the footer for a few seconds.
     void say(const std::string& m);
     /// Plays a preset file from anywhere and saves it among the presets, under a new name if one is taken.
@@ -226,6 +231,9 @@ private:
     KnobRef touched_;                // the last knob moved by hand
     bool settings_wanted = false;    // open the Settings window at the next frame
     UpdateCheck updates; // the footer's notice of a newer release
+    Look* look = nullptr;            // the window's theme, set by draw()
+    std::vector<std::string> themes; // Settings' theme list, read when it opens
+    bool theme_picked = false;       // say what is wrong with the new theme at the next frame
 };
 
 } // namespace spidola::lab

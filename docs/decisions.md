@@ -131,3 +131,4 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-12-27 | **Website gets a sound showcase and a board render.** Clean guitar recorded by the owner; the processed clips are rendered in advance and played on click. | owner |
 | 2026-12-27 | **Passives as in the Passives sheet** of `parts-list.xlsx` (41 JLCPCB parts), with X5R instead of X7R at C3, C6, C7, C9 and C10: TI allows both, and it saves three extended types. | owner; selection by the developer |
 | 2026-12-27 | **Op-amps U8–U12 stay OPA1678IDR in SOIC-8** although JLCPCB has none in stock; no change to the VSSOP-8 version. | owner |
+| 2026-12-27 | **Three built-in themes to start with:** Spidola, Neon (approved) and a white marble one, sculpture-like, clean and hopeful, with plant green as accent. Replaces the two themes decided earlier this day. | owner |

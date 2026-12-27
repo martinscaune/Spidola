@@ -10,8 +10,8 @@ The owner's six goals, as phases. Open tasks only; finished ones are in [roadmap
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ███████████████████▉░░░░░░░░░░┃░░░░░░░░░░┃  66 % of v1 (112/169 tasks)
-Software     ████████████████████▉░░░░░░░░░┃░░░░░░░░░░┃  69 % of v1 (41/59 tasks)
+Overall      ████████████████████▏░░░░░░░░░┃░░░░░░░░░░┃  67 % of v1 (114/170 tasks)
+Software     █████████████████████▌░░░░░░░░┃░░░░░░░░░░┃  72 % of v1 (43/60 tasks)
 Hardware     █████████████████████░░░░░░░░░┃░░░░░░░░░░┃  70 % of v1 (44/63 tasks)
 Enclosure    ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (13/19 tasks)
 Open source  ████████████████▌░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (11/20 tasks)
@@ -76,8 +76,7 @@ In order; the first three block the PCB.
 - [ ] `fw` Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
 - [ ] `fw` `[owner]` Try the Windows lab with ASIO on the owner's PC: round trip shown, by ear against the plugin in Ableton
 - [ ] `fw` Spidola plugin on macOS: VST3, CLAP and AU turned on in CI (2026-12-09); tick when a Mac user has run it
-- [ ] `fw` Themes for the lab and plugin: the whole look (colours, shapes, fonts, pictures, glow) from a theme folder that anyone can make and share, without a rebuild; today's look is the first theme
-- [ ] `fw` Second theme in the style of old Japanese neon signs: glow, halation, neon colours
+- [ ] `fw` Third built-in theme: white marble like a sculpture, clean and hopeful, plant green accent, a vine as ornament
 - [ ] `fw` Dev board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI
 - [ ] `fw` UI simulator on the PC: the same UI code (LVGL) in a desktop window, knobs on mouse and keys. The controls settle once the real buttons, footswitches and knobs are in hand (owner, 2026-12-04)

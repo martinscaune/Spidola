@@ -2781,6 +2781,17 @@
 				)
 			)
 		)
+		(property "MPN" "USB4105-GF-A"
+			(at 50.8 121.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "A1"
 			(uuid "8c0d0b87-2bca-465b-8c98-0d26158061f9")
 		)
@@ -2907,7 +2918,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C23186"
+			(at 96.52 106.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "0603WAF5101T5E"
 			(at 96.52 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -2999,7 +3021,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C23186"
+			(at 114.3 106.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "0603WAF5101T5E"
 			(at 114.3 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -3092,6 +3125,17 @@
 			)
 		)
 		(property "LCSC" "C7519"
+			(at 101.6 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "USBLC6-2SC6"
 			(at 101.6 152.4 0)
 			(hide yes)
 			(show_name no)
@@ -3423,7 +3467,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C368502"
 			(at 162.56 111.76 0)
 			(hide yes)
 			(show_name no)

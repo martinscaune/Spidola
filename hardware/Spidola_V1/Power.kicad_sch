@@ -4069,6 +4069,17 @@
 				)
 			)
 		)
+		(property "MPN" "1812L075/33DR"
+			(at 45.72 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "5326d5b9-4ad8-427b-881f-9ee85ecb2416")
 		)
@@ -4149,6 +4160,17 @@
 			)
 		)
 		(property "LCSC" "C15155"
+			(at 71.12 53.34 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "AO3407A"
 			(at 71.12 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -4243,7 +4265,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C19077410"
+			(at 81.28 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "BZT52C12"
 			(at 81.28 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4335,7 +4368,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C25803"
+			(at 91.44 67.31 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "0603WAF1003T5E"
 			(at 91.44 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -4526,6 +4570,17 @@
 				)
 			)
 		)
+		(property "MPN" "SMAJ18A"
+			(at 101.6 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "9a50b396-bf0b-488c-a57b-ca47ecec0059")
 		)
@@ -4695,7 +4750,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C72480"
+			(at 114.3 54.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "RVT1H101M0810"
 			(at 114.3 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -4873,7 +4939,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C21519"
+			(at 33.02 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "MPZ2012S601AT000"
 			(at 33.02 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -4986,7 +5063,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C13585"
+			(at 45.72 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CL31A106KBHNNNE"
 			(at 45.72 105.41 0)
 			(hide yes)
 			(show_name no)
@@ -5166,7 +5254,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C14663"
+			(at 63.5 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 63.5 105.41 0)
 			(hide yes)
 			(show_name no)
@@ -5345,6 +5444,17 @@
 			)
 		)
 		(property "LCSC" "C5219261"
+			(at 91.44 104.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "LMR51430YFDDCR"
 			(at 91.44 104.14 0)
 			(hide yes)
 			(show_name no)
@@ -5536,7 +5646,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C14663"
+			(at 109.22 100.33 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 109.22 100.33 0)
 			(hide yes)
 			(show_name no)
@@ -5729,7 +5850,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C25803"
+			(at 140.97 107.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "0603WAF1003T5E"
 			(at 140.97 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -5821,7 +5953,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C137768"
+			(at 140.97 119.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "RC0603FR-0722K1L"
 			(at 140.97 119.38 0)
 			(hide yes)
 			(show_name no)
@@ -6001,7 +6144,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15850"
+			(at 154.94 107.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CL21A106KAYNNNE"
 			(at 154.94 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -6181,7 +6335,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15850"
+			(at 172.72 107.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CL21A106KAYNNNE"
 			(at 172.72 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -6359,7 +6524,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C21519"
+			(at 33.02 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "MPZ2012S601AT000"
 			(at 33.02 152.4 0)
 			(hide yes)
 			(show_name no)
@@ -6472,7 +6648,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C282682"
+			(at 45.72 156.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "TCC0603X7R334K500CT"
 			(at 45.72 156.21 0)
 			(hide yes)
 			(show_name no)
@@ -6661,6 +6848,17 @@
 				)
 			)
 		)
+		(property "MPN" "L78L05ACUTR"
+			(at 71.12 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "49c768fd-4b7e-44e9-8c47-d4bd9e200060")
 		)
@@ -6833,7 +7031,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15849"
+			(at 88.9 156.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CL10A105KB8NNNC"
 			(at 88.9 156.21 0)
 			(hide yes)
 			(show_name no)
@@ -7012,6 +7221,17 @@
 			)
 		)
 		(property "LCSC" "C2862740"
+			(at 116.84 154.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "TPS7A2033PDBVR"
 			(at 116.84 154.94 0)
 			(hide yes)
 			(show_name no)
@@ -7204,7 +7424,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15849"
+			(at 132.08 156.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CL10A105KB8NNNC"
 			(at 132.08 156.21 0)
 			(hide yes)
 			(show_name no)
@@ -7382,7 +7613,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C21519"
+			(at 177.8 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "MPZ2012S601AT000"
 			(at 177.8 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -7585,7 +7827,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C72499"
+			(at 208.28 54.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "RVT1H221M1010"
 			(at 208.28 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -7765,7 +8018,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C14663"
+			(at 223.52 54.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 223.52 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -7943,7 +8207,18 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C21519"
+			(at 177.8 88.9 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "MPZ2012S601AT000"
 			(at 177.8 88.9 0)
 			(hide yes)
 			(show_name no)

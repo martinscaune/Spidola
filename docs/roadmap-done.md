@@ -77,6 +77,8 @@ Tasks moved here from the [roadmap](roadmap.md) when they were done; the progres
 - [x] `hw` JLCPCB design rules, net classes, track and via presets (2026-12-22)
 - [x] `hw` Check script: `tools/check.py` runs ERC, DRC with parity and the firmware tests in one command (2026-12-27); the 3D render stays in `tools/assembly.py`
 - [x] `hw` Datasheet for the v1 SDRAM (IS42S16320F-7TL, Rev. B) in `hardware/datasheets/`; all 54 pins match the Memory page (2026-12-27)
+- [x] `hw` Exact part numbers (MPN) and LCSC numbers in the symbols and the board, from `parts-list.xlsx` (2026-12-27)
+- [x] `hw` KiCad's own footprints for the parts that had SnapEDA ones: AO3407A, SMAJ18A, LMR51430 (2026-12-27)
 
 ## Phase 4: firmware (can start now)
 - [x] `fw` CMake skeleton: the host build (core + effects + simulator + tests). The firmware build is added with the dev board (2026-12-02)

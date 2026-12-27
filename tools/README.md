@@ -8,6 +8,7 @@ Python helpers: measurement scripts (latency, frequency response, noise, CPU loa
 - `fit_amp.py`: fits the modelled amp and cabinet (`firmware/core/tube_amp.h`) to a `.nam` capture, plays both through `spidola-sim` and draws the comparison in `docs/figures/amp/`. About 2–15 minutes; `--check` compares the built C++ instead.
 - `kicad_parts.py`: generates the project's KiCad symbol, footprints and STEP models in `hardware/lib/` (about 2 s).
 - `passives.py`: matches every resistor, capacitor, ferrite and D2 of the schematic to a JLCPCB part, checks value, package and stock live, and writes the Passives sheet of `hardware/parts-list.xlsx` (about 50 s). Run it again before an order.
+- `part_fields.py`: copies the part numbers and LCSC numbers from `hardware/parts-list.xlsx` into the schematic and the board (about 1 s, KiCad closed). Run it after changing a part in the list.
 - `neon_theme.py`: makes the font and pictures of the Neon theme in `firmware/sim/lab/themes/Neon/` (about 10 s).
 - `lab_shot.py`: draws the lab's window without a screen, with a chosen theme if wanted, and compares it with an earlier picture (about 1 s, after `check.py fw --full`).
 - `check.py`: builds and tests the firmware in `build/check/` and runs KiCad's ERC and DRC, with a short result ending in `OK` or `FAILED`; `fw` or `hw` runs one part, `--full` adds the plugins and the lab (under 10 s without `--full`).

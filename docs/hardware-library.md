@@ -63,7 +63,7 @@ Checks run:
 - 3D render: every model sits on its pads and holes; the display, raised 6 mm, has its folded FPC ending over the FH28.
 
 ## Stock footprints checked against datasheets
-- **LMR51430 (DDC, both rails):** KiCad's `SOT-23-6` and `TSOT-23-6` have identical pads (1.325 × 0.6 mm at ±1.14 mm). TI's DDC land is 1.1 × 0.6 mm at ±1.35 mm (p. 31); KiCad's pads cover it. Use `TSOT-23-6` for the right 3D height (1.1 mm, not 1.45 mm). The schematic still has `SOT-23-6`.
+- **LMR51430 (DDC, both rails):** KiCad's `SOT-23-6` and `TSOT-23-6` have identical pads (1.325 × 0.6 mm at ±1.14 mm). TI's DDC land is 1.1 × 0.6 mm at ±1.35 mm (p. 31); KiCad's pads cover it. Use `TSOT-23-6` for the right 3D height (1.1 mm, not 1.45 mm). The schematic uses it.
 - **B3F-4055:** `SW_SPST_Omron_B3F-40xx` has the B3F 12 × 12 mm pin grid, 12.5 × 5.0 mm.
 - Not yet checked one by one: the remaining stock footprints in the parts list (roadmap, Phase 3).
 

@@ -10,9 +10,9 @@ The owner's six goals, as phases. Open tasks only; finished ones are in [roadmap
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████████▏░░░░░░░░░┃░░░░░░░░░░┃  67 % of v1 (114/170 tasks)
+Overall      ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (116/170 tasks)
 Software     █████████████████████▌░░░░░░░░┃░░░░░░░░░░┃  72 % of v1 (43/60 tasks)
-Hardware     █████████████████████░░░░░░░░░┃░░░░░░░░░░┃  70 % of v1 (44/63 tasks)
+Hardware     █████████████████████▉░░░░░░░░┃░░░░░░░░░░┃  73 % of v1 (46/63 tasks)
 Enclosure    ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (13/19 tasks)
 Open source  ████████████████▌░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (11/20 tasks)
 ```
@@ -27,7 +27,7 @@ Open source  ████████████████▌░░░░░�
 ## Now
 In order; the first three block the PCB.
 1. `[owner]` Review the wired schematic (8 pages) in KiCad, including the fixes from the datasheet review (2026-12-27, [decisions.md](decisions.md)), and settle its open points ([issues.md](issues.md#board-from-the-schematic-review-of-2026-12-27)).
-2. Exact part numbers, footprints and LCSC numbers in every symbol (from `parts-list.xlsx`, confirmed by the owner).
+2. `[owner]` Decide where the parts JLCPCB lacks come from: codec, 64 MB SDRAM, op-amps ([issues.md](issues.md#board-from-the-schematic-review-of-2026-12-27)).
 3. `[owner]` Get the parts that set the geometry: 2–3 footswitch samples, 2 IN/OUT jacks (REAN NYS229) and a 1590XX. They confirm the stack-up and the light pipe ([hardware-library.md](hardware-library.md#still-missing-needs-the-owner)).
 4. `[owner]` Review the routed board in KiCad ([hardware.md](hardware.md) §3.7).
 5. `[owner]` Buy a dev board: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (same MCU, no codec). Six firmware tasks wait for it.
@@ -49,14 +49,12 @@ In order; the first three block the PCB.
   - [x] MCU, Memory, USB_Debug, Audio, Display and Controls wired; whole-schematic ERC 1 error (VCAP, see issues), netlist matches the intent (2026-12-22)
   - [ ] `[owner]` Review all 8 pages
   - [x] LCSC numbers for the passives (capacitors, resistors, ferrites, gate Zener D2): Passives sheet of `parts-list.xlsx`, confirmed by the owner (2026-12-27)
-- [ ] `hw` `[owner]` Symbol values set to exact part numbers
 - [ ] `hw` `[owner]` Footprint allocation: confirm the proposals and assign them in the schematic; check the remaining stock footprints against their datasheets
 - [ ] `hw` `[owner]` Install KiCad's 3D models (`sudo dnf install kicad-packages3d`), so stock parts show in the 3D view
 - [ ] `hw` Footswitch footprint and 3D model, once PBS24B4 samples are measured (wires to pads, connector, or board-mounted)
 - [ ] `hw` Light pipe: pick the Bivar PLP2 length (or another) once the panel-to-board distance is known; then LED footprint position and model
 - [ ] `mech` `[owner]` Confirm the stack-up with the footswitch samples and a real 1590XX (is the logo inside the lid raised, do the usual DC plugs reach)
 - [ ] `hw` Fab-output script (gerbers, drill, BOM, CPL) with `kicad-cli`, for JLCPCB and the GitHub Release
-- [ ] `hw` `[owner]` Use KiCad's own footprints for the parts that had SnapEDA ones: AO3407A → `Package_TO_SOT_SMD:SOT-23` and the TVS (now SMAJ18A) → `Diode_SMD:D_SMA` are in the schematic; LMR51430 (DDC) → `Package_TO_SOT_SMD:TSOT-23-6` (checked against TI's DDC land 2026-12-22; the schematic still has SOT-23-6)
 - [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down. Pages checked against the datasheets, fixes applied, ERC clean, budget updated (2026-12-27); open: the stock footprints, and the pin map once the pedal firmware exists
 - [ ] `hw` `[owner]` Review the routed board (2026-12-27)
 - [ ] `mech` `[owner]` Print the support frame and the port seal (`mechanical/parts/support-frame.step`, `port-seal.step`) once the panel-to-board distance is confirmed; buy M3 × 5.7 mm heat-set inserts and M3 × 6 screws

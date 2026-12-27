@@ -67,8 +67,8 @@ A digital multi-effect pedal that is also a playground:
 | U3 | Large colour screen as the main control surface: chain view, parameters, tuner | Must | Owner, 2026-11-28: 3.5" IPS, 320 × 480 |
 | U4 | Computer editor (chain, parameters, presets) over USB | Should | |
 | U5 | Wireless phone control | Won't (v1) | Owner, 2026-11-28: no radio in v1, USB-C only (§5.3) |
-| U6 | Expression pedal input (TRS jack) | Should | Old concept; one jack + one ADC pin |
-| U7 | MIDI in (TRS or USB) for preset changes | Could | |
+| U6 | Expression pedal input (TRS jack) | Should | The jack is on the v1 board; its software comes later (owner, 2026-12-04) |
+| U7 | MIDI in (TRS or USB) for preset changes | Won't (v1) | Moved to v2 (owner, 2026-12-04). The lab on the computer has MIDI |
 
 ### Physical and power
 | ID | Feature | Priority | Notes |

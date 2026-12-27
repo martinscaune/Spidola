@@ -61,7 +61,7 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
 - **2026-12-02**
   - Added `docs/versions.md`: v1 at a glance, its CPU, latency and memory budgets, neural amp models (what fits on v1, what needs v2), one code base for pedal, PC and plugin, and the v1/v2 feature list.
   - Owner decisions: full-size neural amp models are v2, small ones stay a Could in v1 (C8); new requirement P7, a VST3/CLAP plugin build of the effects. New Q16 (v2 processor).
-  - Firmware infrastructure (Phase 4), see [docs/firmware.md](docs/firmware.md):
+  - Firmware infrastructure (Phase 4), see [docs/firmware.md](firmware.md):
     - CMake host build, `.clang-format`.
     - Core: effect API, parameters (atomic targets, 20 ms smoothing), slot arena, chain engine (8 slots, 5 ms bypass crossfade, master volume), FX loop block.
     - Registry generated from one CMake list; `gain` as the reference effect.
@@ -80,7 +80,7 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
   - Owner found ≈ 64 ms of delay in `spidola-lab`: PipeWire's default 1024-frame cycle (3 × 21.3 ms). The lab now asks PipeWire for 64-frame cycles while it runs.
   - New effects: `reverb` (Freeverb structure, public domain: decay 0.7 s to over 6 s, tone, mix, pre-delay) and `gate` (default threshold −72 dBFS, 40 dB range). Checked: a −60 dBFS note passes the gate unchanged, hiss after a note drops by ≈ 37 dB. CPU on the development PC: 0.36 and 0.13 µs per block.
   - Owner request: EQ bands narrowed to ±6 dB for finer steps; the test bench has a box beside every slider for typing exact values.
-  - Owner request: a library of effects that imitate well-known pedals, two per kind, 27 in all (table in [docs/firmware.md](docs/firmware.md) §5): compressors (Dyna Comp, LA-2A style), overdrives (TS808 plus GoldenDrive and Centaur), distortions (RAT, DS-1), fuzzes (Fuzz Face, Big Muff), octaves (Octavia, OC-2), filters (Cry Baby, Mu-Tron III), choruses (CE-2, Small Clone), flangers (A/DA, Electric Mistress), phasers (Phase 90, Uni-Vibe), tremolos (opto, harmonic), delays (BBD, tape), reverbs (room, spring, Dattorro plate). Shared parts added to `core/dsp.h`: delay line, all-pass, state-variable filter, envelope follower, LFO phase.
+  - Owner request: a library of effects that imitate well-known pedals, two per kind, 27 in all (table in [docs/firmware.md](firmware.md) §5): compressors (Dyna Comp, LA-2A style), overdrives (TS808 plus GoldenDrive and Centaur), distortions (RAT, DS-1), fuzzes (Fuzz Face, Big Muff), octaves (Octavia, OC-2), filters (Cry Baby, Mu-Tron III), choruses (CE-2, Small Clone), flangers (A/DA, Electric Mistress), phasers (Phase 90, Uni-Vibe), tremolos (opto, harmonic), delays (BBD, tape), reverbs (room, spring, Dattorro plate). Shared parts added to `core/dsp.h`: delay line, all-pass, state-variable filter, envelope follower, LFO phase.
   - Placeholders `drive`, `tremolo`, `delay`, `filter` deleted; `gain` hidden from menus as the template (`EffectInfo::hidden`). The Freeverb effect is now shown as "Room".
   - Default levels set so that each effect matches the input level within ±0.5 dB on plucked notes; THD, octaves, echo times, RT60, compression and the wah sweep measured (firmware.md §5). CPU on the development PC: at most 2.3 µs per block (0.35 %, Vibe).
   - Test bench: presets (save, load, clear) as text files in `~/.config/spidola/`, and an autosave that restores the last session. The chain parser takes `bypass=1`, and `Engine::snap()` now also jumps bypass fades.
@@ -215,3 +215,8 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
     - Ribbon on 2.54 mm headers: keyed box header J10 on the main part (moved to x 82.5, clear of the VALUE encoder), plain 2 × 8 pin header J11 on the I/O part; standard 16-way IDC cable, pin n to pin n.
     - DRC with schematic parity: 0 parity issues, 0 courtyard or clearance errors; left: the 4 USB4105 hole-clearance notes, silkscreen and unrouted. Every part sits on the part of the board that matches its sheet.
     - `tools/assembly.py` reads the one board; renders and concept-art images redone.
+- **2026-12-27**
+  - Board file repaired: the In2.Cu layer was missing and KiCad could not open the board ([issues.md](issues.md)).
+  - Roadmap split: open tasks in `docs/roadmap.md`, finished ones in `docs/roadmap-done.md`; `tools/roadmap_progress.py` counts both. Eleven tasks that were already done are now ticked, and the **Now** list is rewritten.
+  - New `tools/check.py` (under 10 s): builds and tests the firmware, runs ERC and DRC with schematic parity, and prints a short result. Known exceptions are listed at its top; a board that KiCad cannot open fails.
+  - Out-of-date statements corrected in the requirements (U6, U7), hardware notes, quick start, third-party list, README and folder READMEs; 8 broken links fixed.

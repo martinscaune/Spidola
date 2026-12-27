@@ -4,7 +4,7 @@ Pedal firmware, the PC simulator and the plugins, in C++17. Architecture, the ef
 
 - `core/`: effect API, parameters, chain engine, FX loop block. No hardware code.
 - `effects/<name>/`: one folder per effect. `effects/CMakeLists.txt` is the one place they are registered.
-- `platform/host/`: PC helpers. `platform/plugin/`: every effect as a VST3, CLAP and LV2 plugin (DPF). `platform/<board>/`: later, the dev board and the pedal.
+- `platform/host/`: PC helpers. `platform/plugin/`: the Spidola plugin (VST3 and CLAP, on macOS also AU; DPF); `-DSPIDOLA_EFFECT_PLUGINS=ON` adds one plugin per effect. `platform/<board>/`: later, the dev board and the pedal.
 - `sim/`: `spidola-sim` runs a WAV file through a chain, block by block as the pedal does. `sim/lab/`: `spidola-lab`, the graphical test bench with live audio through PipeWire/JACK.
 - `tests/`: host tests for the core and for every registered effect.
 

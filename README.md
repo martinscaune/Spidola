@@ -29,7 +29,7 @@ An open-source multi-effect pedal for guitar that you can reprogram. Up to 12 ef
 | Audio | TI TAC5242, 24-bit at 48 kHz; about 1.6 ms from input to output (expected) |
 | Jacks | In, Out, FX Send and Return, expression pedal, 9 V DC (centre-negative), USB-C |
 | Controls | 3.5″ screen, three endless knobs, two buttons, two footswitches |
-| Enclosure | Hammond 1590XX, 145 × 121 × 39 mm (proposed) |
+| Enclosure | Hammond 1590XX, 145 × 121 × 39 mm |
 
 More: [hardware design](docs/hardware.md), [KiCad library status](docs/hardware-library.md), [what v1 can do and what waits for v2](docs/versions.md), [requirements](docs/requirements.md). The KiCad project is in [hardware/](hardware/): one board, `Spidola_V1`, with a break-off I/O part for the back-wall connectors. A 3D model of the whole pedal is drawn by `tools/assembly.py`:
 

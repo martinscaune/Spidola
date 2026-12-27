@@ -9,7 +9,7 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-11-28 | Firmware in C++17 (embedded); measurement tools in Python. | owner |
 | 2026-11-28 | Open source, but must stop others from selling it as their own; the license is still open (Q1). | owner |
 | 2026-11-28 | v1 phases: features → hardware/parts → PCB → firmware (in parallel) → assemble/test → website/release. | owner |
-| 2026-11-28 | **License: copyleft.** GPL-3.0-or-later for code, CERN-OHL-S-2.0 for hardware and mechanical, CC BY-SA 4.0 for docs (see [LICENSE](LICENSE)). Replaces "the license is still open" above. | owner |
+| 2026-11-28 | **License: copyleft.** GPL-3.0-or-later for code, CERN-OHL-S-2.0 for hardware and mechanical, CC BY-SA 4.0 for docs (see [LICENSE](../LICENSE)). Replaces "the license is still open" above. | owner |
 | 2026-11-28 | No patent. The patent draft in `old/` was a course exercise, so publishing is fine. | owner |
 | 2026-11-28 | The aim is the product and open collaboration, not profit. Maybe a donation option later, but only if the owner likes the product. | owner |
 | 2026-11-28 | The repo stays local for now. Push to GitHub once there is something worth publishing ("later this year"). | owner |
@@ -20,8 +20,8 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-11-28 | **Hardware: one PCB, chip-down, no DSP module.** The only module allowed is a pre-certified radio. The Daisy Seed is a reference design only. The aim is to get it really good the first time. Replaces the earlier proposal of a Daisy Seed3 on a carrier PCB. | owner |
 | 2026-11-28 | **No radio in v1** (no BLE, no WiFi). USB-C only, for the editor and firmware updates. Replaces Q4 and the proposed ESP32 module footprint; wireless (U5) becomes Won't (v1). | owner |
 | 2026-11-28 | **Controls:** a large control screen with several buttons and knobs beside it for quick control. **Two footswitches:** FS1 cycles through the presets, FS2 returns to the main configuration. | owner |
-| 2026-11-28 | **MCU and memory (Q11):** the chips in [docs/hardware.md](docs/hardware.md) are the basis for the schematic: STM32H743ZIT6 + 16-bit SDRAM + QSPI flash, and the TAC5242 codec. | owner ("I like what I saw") |
-| 2026-11-28 | The parts list for the schematic is a spreadsheet, split into a Power sheet and a Signal sheet: [hardware/parts-list.xlsx](hardware/parts-list.xlsx). The owner picks the footprints. Replaces the planned "BOM v0 as CSV". | owner |
+| 2026-11-28 | **MCU and memory (Q11):** the chips in [docs/hardware.md](hardware.md) are the basis for the schematic: STM32H743ZIT6 + 16-bit SDRAM + QSPI flash, and the TAC5242 codec. | owner ("I like what I saw") |
+| 2026-11-28 | The parts list for the schematic is a spreadsheet, split into a Power sheet and a Signal sheet: [hardware/parts-list.xlsx](../hardware/parts-list.xlsx). The owner picks the footprints. Replaces the planned "BOM v0 as CSV". | owner |
 | 2026-11-28 | **No stereo in v1 (Q6):** one codec. The pedal goes straight into an amp; stereo may come in v2. | owner |
 | 2026-11-28 | **Display (Q13):** 3.5" IPS, 320 × 480, 800 cd/m² (Focus LCDs E35RM-I-XS800-N), driven directly by the MCU. | owner |
 | 2026-11-28 | **Footswitches:** FS1 cycles through the presets, FS2 switches to the selected one. Replaces "FS2 returns to the main configuration" above. | owner |
@@ -36,7 +36,7 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-11-29 | **SDRAM:** 32 MB W9825G6KH-6I for v1; the 64 MB IS42S16320F-7TL (same footprint) is for v2. Replaces "choose at order time". | owner |
 | 2026-11-29 | **Schematic pages:** root block diagram + 7 pages grouped by job: Power (includes the analogue rails), MCU, Memory, USB_Debug, Audio (codec, inputs, outputs, VREF, bypass, audio jacks), Display, Controls. Replaces the 11-page split. | owner |
 | 2026-12-02 | **Neural amp models:** v1 runs only small models (GRU size 8–10 or NAM nano-class, ≈ 40 % CPU) and keeps them a Could (C8); full-size models move to v2. | owner ("if it's not in scope, add it to v2") |
-| 2026-12-02 | **Plugin build (P7):** the effects also build as a VST3/CLAP plugin from the same code, for testing before the hardware exists. **Version file:** [docs/versions.md](docs/versions.md) tracks what v1 can do and what waits for v2. | owner |
+| 2026-12-02 | **Plugin build (P7):** the effects also build as a VST3/CLAP plugin from the same code, for testing before the hardware exists. **Version file:** [docs/versions.md](versions.md) tracks what v1 can do and what waits for v2. | owner |
 | 2026-12-03 | **Effect library:** model two well-known pedals per kind of effect (not functions such as the gate or tuner). The placeholder effects `drive`, `tremolo`, `delay` and `filter` are deleted; `gain` stays as the hidden template. | owner |
 | 2026-12-03 | **Test bench presets and autosave:** the lab restores the last session on start. | owner |
 | 2026-12-03 | **Test bench interface:** the concept art's colours, one colour per effect category; pedals selected by click and moved by drag; one or two balanced rows joined by a cable; a preset loop (keys 1–9, Space for the last two); a live spectrum; Add menu by category. Effect names include the kind of effect (e.g. "Screamer Drive", like "GoldenDrive"). Replaces the card layout. | owner |

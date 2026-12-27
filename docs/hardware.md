@@ -201,7 +201,7 @@ What this means for us:
 | USB | USB-C 2.0 device: firmware updates through the STM32 ROM DFU bootloader, the editor protocol, later USB-MIDI. Not a power input. ESD array (USBLC6-2SC6) and 5.1 kΩ CC resistors |
 | Debug | 2 × 5 1.27 mm SWD header, or a Tag-Connect footprint |
 | Storage | QSPI NOR flash for presets and data. microSD: **Could** |
-| MIDI | TRS type A in + optocoupler: **Could** |
+| MIDI | Not in v1 (owner, 2026-12-04). For v2: TRS type A in + optocoupler |
 | Wireless | None in v1 (owner decision) |
 
 ### 3.6 Pin map
@@ -299,7 +299,7 @@ What this means for us:
   - Alternative: a NUCLEO-H743ZI2. It has the exact MCU and a built-in debugger, but no codec and no SDRAM.
 
 ## 5. Next steps
-1. Owner: finish the schematic in KiCad 10.0 (`hardware/Spidola_V1/`, 7 pages) from `parts-list.xlsx` and `pinmap.csv`: place the TAC5242 (symbol and footprint now in `hardware/lib/`, [hardware-library.md](hardware-library.md)), then wire the pages. The display is wired for both SPI and 8-bit parallel (owner, Q14).
+1. Owner: review the wired schematic in KiCad 10.0 (`hardware/Spidola_V1/`, root + 8 pages; all wired 2026-12-22). The display is wired for both SPI and 8-bit parallel (owner, Q14).
 2. Owner: set every symbol's value to the exact part number, then check and assign every footprint against its datasheet, before layout.
 3. Review the schematic against the datasheets.
 

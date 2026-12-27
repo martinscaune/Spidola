@@ -316,7 +316,7 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 - The input must be 48 kHz (convert with `sox in.wav -r 48000 out.wav`); the output is mono 32-bit float.
 - The simulator prints the peak level and the CPU time per block on this PC.
 
-**In a DAW: the Spidola plugin** (`build/bin/spidola.vst3` or `spidola.clap`; owner, 2026-12-04):
+**In a DAW: the Spidola plugin** (`build/bin/spidola.vst3` or `spidola.clap`, on macOS also `spidola.component`; owner, 2026-12-04):
 1. Point the DAW at `build/bin`, or link the bundle into `~/.vst3` or `~/.clap`. Use the DAW's own download, not a Flatpak (README, "Build from source").
 2. Set the project to 48 kHz. At another rate the window says so in red.
    - **Short cycles:** with JACK on PipeWire the DAW gets PipeWire's default cycle of 1024 frames (21.3 ms), about 40–60 ms in and out. Start the DAW as the lab starts itself: `PIPEWIRE_QUANTUM=64/48000 /opt/REAPER/reaper` (1.3 ms cycles; use 128 if it crackles).

@@ -4,12 +4,29 @@ What is new in each release of the Spīdola Lab and plugin, newest first. Each s
 
 ## 1.4.0
 
+This release is about looks. The effects, the amps and the sound are the same as in 1.3.0.
+
 ### New
-- **Themes:** change the whole look in **Settings → General → Theme**. Built in: **Spidola**, the look you know; **Neon**, old Japanese neon signs at night; and **Marble**, a city carved in white marble with green vines.
-- **Make your own theme** with a text editor: copy a theme's folder, change colours, shapes, fonts and pictures, and share it as a zip. The [guide](themes.md) lists every setting.
+- **Themes:** change the whole look of the lab and the plugin in **Settings → General → Theme**. Three are built in:
+  - **Spidola:** the dark look you know, still the default;
+  - **Neon:** old Japanese neon signs over a wet street at night, with a slowly breathing glow;
+  - **Marble:** a light theme, a city carved in white marble with green vines.
+- **Make your own theme** with a text editor, no programming needed. Press **Open the themes folder** in **Settings → General**, copy a theme and change its colours, corners, glow, fonts and pictures. The [themes guide](themes.md) lists every setting.
+- **Share a theme** by zipping its folder. A mistake in a theme does no harm: that setting falls back to the built-in look, and Settings shows what is wrong.
+- **Report a bug** now also writes down which theme you use.
+
+### The pedal
+Not part of this download, but this is where the hardware stands:
+- The circuit board is drawn and routed, and sized for a Hammond 1590XX enclosure. No board has been made yet.
+- The first firmware for the pedal's own processor compiles. It has not run on real hardware yet.
 
 ### Known issues
-- A damaged font file in a theme can close the program.
+- Themes have been tried in the lab on Linux only, not yet on Windows, on a Mac or in the plugin inside a DAW.
+- A damaged font file in a theme can close the program, and in the plugin the DAW with it. Use fonts from a source you trust.
+- The macOS lab and plugin have not yet been tried on a Mac. Reports are very welcome (the **Report a bug** button writes a file to attach).
+- MIDI has not yet been tried with a real controller or drum machine.
+- Impulse responses must be 48 kHz WAV files; longer ones are cut to 43 ms.
+- Windows SmartScreen and macOS warn about an unsigned app; the [quick start](lab-quickstart.md#start-it) shows how to open it anyway.
 
 ## 1.3.0
 

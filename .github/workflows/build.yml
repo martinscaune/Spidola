@@ -110,7 +110,7 @@ jobs:
             echo
             echo "**Download** the file for your system, unpack it and start \`spidola-lab\`. First steps, DAW setup and the security prompts on Windows and macOS: [quick start]($base/docs/lab-quickstart.md)."
             echo
-            sed "s|(lab-quickstart.md|($base/docs/lab-quickstart.md|g" notes.md
+            sed "s|(\([a-z-]*\.md\)|($base/docs/\1|g" notes.md
             echo
             echo "**Every change, day by day:** [changelog]($base/docs/changelog.md)."
           } > body.md

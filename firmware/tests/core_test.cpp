@@ -362,6 +362,7 @@ struct RamFlash {
     std::vector<std::uint8_t> data = std::vector<std::uint8_t>(std::size_t(BLOCK_BYTES) * BLOCKS, 0xFF);
     long progs_left = -1; // < 0: no cut
     std::size_t progs = 0, erases = 0;
+    int bad_reads = 0; // this many reads fail with a bus error, then all is well
 
     /// The device functions for littlefs.
     lfs_config config() {
@@ -369,7 +370,7 @@ struct RamFlash {
         c.context = this;
         c.read = [](const lfs_config* c, lfs_block_t b, lfs_off_t off, void* dst, lfs_size_t n) {
             auto& f = *static_cast<RamFlash*>(c->context);
-            if (f.progs_left == 0) return int(LFS_ERR_IO);
+            if (f.progs_left == 0 || (f.bad_reads > 0 && f.bad_reads--)) return int(LFS_ERR_IO);
             std::memcpy(dst, &f.data[std::size_t(b) * BLOCK_BYTES + off], n);
             return 0;
         };
@@ -429,6 +430,13 @@ void test_presets() {
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         std::printf("presets: 100 saves of %zu B: %zu KB of flash, %zu block erases, %.2f ms on this PC\n", a.size(), again.used_bytes() / 1024,
                     flash.erases - erases0, ms);
+    }
+    {
+        LfsPresets s(flash.config());
+        std::string t;
+        flash.bad_reads = 1;
+        CHECK(!s.mount(), "a bus error must not mount");
+        CHECK(s.mount() && s.read("Fuzz", t) && t == b, "a bus error at the mount must not erase the presets");
     }
     // Power cut at every program step of one save of a 3 KB preset (12 pages): it is then the old or the new text.
     const std::string c = std::string(3000, 'c') + a;

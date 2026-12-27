@@ -35,11 +35,14 @@ Open points that need a part choice, a measurement or a layout decision:
 - **J3, 1271WVS-2X5P (C56446092):** its listing has no drawing. Compare the pads (2.4 × 0.74 mm at ±1.95 mm) with the maker's drawing before the order.
 - **R1 is not pulse-rated** (no pulse-rated 10 Ω in 2010 found at JLCPCB). Its datasheet allows about 4.7 W for 5 s and gives no pulse curve. Plug-in on 9 V is 8.1 W peak, 8.9 mJ, about 2 ms: expected to be fine. A wrong 18 V adapter gives 32 W peak: not proven.
 - **Codec input overload:** the input protection may start to conduct near +11 dBu (not confirmed; measure on the first board or ask TI).
+- **SDRAM read margin:** about 1.1 ns of the 10 ns clock at 100 MHz (chip 5.4 ns, processor setup 3 ns, tracks about 0.5 ns; estimate). If the start-up test fails on a board (2 blinks), slow the SDRAM to 67 MHz: `MEM_R = 3` in `clocks.cpp`, which also slows the QSPI flash to 33 MHz, and set 67 instead of 100 in `REFRESH` in `memory.cpp`.
 - **Expression pedals** wired tip = wiper (e.g. Yamaha FC7) do not work; to be stated in the manual.
 
 ## Fixed
 
 ### Our files
+- **2026-12-27:** the preset store formatted the flash on any mount error, so one bus error at start would have erased all presets. A bus error now only fails the mount.
+- **2026-12-27:** `pinmap.csv` named the net of pin 32 (VREF+) `3V3_A_MCU`; on the board it is `VREFP_MCU`, joined to that supply through the 0 Ω star link.
 - **2026-12-27:** the support frame had deep, sharp grooves where its arms met the round bosses, and nothing placed it in the box. It is now a ring that fills the box from wall to wall, with conical boss feet.
 - **2026-12-27:** the board did not fit the real 1590XX. Hammond's drawing shows a screw post in every corner over the full height; both back corners of the board, the RETURN jack, hole H3 and a corner of the display ran into them. The earlier walls and the 3 mm lid (really 2.25 mm) were estimated from the 1590J. Parts moved and the corners notched ([hardware.md](hardware.md) §3.7).
 - **2026-12-27:** nothing connected the box to GND. The IN and OUT jacks (REAN NYS229) now do, through their metal bushings.

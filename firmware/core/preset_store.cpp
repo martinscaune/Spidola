@@ -25,10 +25,11 @@ LfsPresets::~LfsPresets() {
     if (mounted_) lfs_unmount(&fs_);
 }
 
-/// Formats only when mounting fails: on the first start, or if the flash holds something else.
+/// Formats only if the flash holds no presets file system (first start); a bus error must not erase the presets.
 bool LfsPresets::mount() noexcept {
     if (mounted_) return true;
-    if (lfs_mount(&fs_, &cfg_) != 0 && (lfs_format(&fs_, &cfg_) != 0 || lfs_mount(&fs_, &cfg_) != 0)) return false;
+    const int err = lfs_mount(&fs_, &cfg_);
+    if (err == LFS_ERR_IO || (err != 0 && (lfs_format(&fs_, &cfg_) != 0 || lfs_mount(&fs_, &cfg_) != 0))) return false;
     const int dir = lfs_mkdir(&fs_, PRESET_DIR);
     mounted_ = dir == 0 || dir == LFS_ERR_EXIST;
     if (!mounted_) lfs_unmount(&fs_);

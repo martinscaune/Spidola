@@ -207,11 +207,12 @@ What this means for us:
 | Wireless | None in v1 (owner decision) |
 
 ### 3.6 Pin map
-- **File:** [hardware/Spidola_V1/pinmap.csv](../hardware/Spidola_V1/pinmap.csv). It lists all 144 pins with the net name, function, alternate-function (AF) number, direction, block and notes. The firmware will mirror it.
+- **File:** [hardware/Spidola_V1/pinmap.csv](../hardware/Spidola_V1/pinmap.csv). It lists all 144 pins with the net name, function, alternate-function (AF) number, direction, block and notes. The firmware's pin header is generated from it.
 - **Source:** ST's machine-readable pin data for the STM32H743ZITx (LQFP-144), the same data STM32CubeMX uses ([STM32_open_pin_data](https://github.com/STMicroelectronics/STM32_open_pin_data)). A script checked three things:
   - every function exists on its pin;
   - no pin or net is used twice;
   - every switch input has its own interrupt line.
+- **Check against the board:** `tools/pinmap.py check` compares it with the schematic's netlist and ST's data, and follows the 49 memory and codec signals to the pins of the other chips: 0 differences on 144 pins (2026-12-27).
 - **Result:** 101 of the 114 I/O pins are assigned. That includes 7 reserved pins and the 8 for the display's parallel option. 13 are spare.
 
 | Block | Pins | Peripheral | Notes |

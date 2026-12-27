@@ -10,8 +10,8 @@ The owner's six goals, as phases. Open tasks only; finished ones are in [roadmap
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████████▎░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (117/173 tasks)
-Software     █████████████████████▎░░░░░░░░┃░░░░░░░░░░┃  71 % of v1 (44/62 tasks)
+Overall      ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (118/173 tasks)
+Software     █████████████████████▊░░░░░░░░┃░░░░░░░░░░┃  73 % of v1 (45/62 tasks)
 Hardware     █████████████████████▌░░░░░░░░┃░░░░░░░░░░┃  72 % of v1 (46/64 tasks)
 Enclosure    ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (13/19 tasks)
 Open source  ████████████████▌░░░░░░░░░░░░░┃░░░░░░░░░░┃  55 % of v1 (11/20 tasks)
@@ -73,7 +73,6 @@ In order. 1–4 must be done before the board order.
 - [ ] `fw` Port the old effects to the API, with tests: boost, overdrive, distortion, fuzz, hiss roll-off, reverb. Port only code the owner wrote, since `old/` was a group project.
 - [ ] `fw` `[owner]` Try the Windows lab with ASIO on the owner's PC: round trip shown, by ear against the plugin in Ableton
 - [ ] `fw` Spidola plugin on macOS: VST3, CLAP and AU turned on in CI (2026-12-09); tick when a Mac user has run it
-- [ ] `fw` Pedal platform for the STM32H743 that compiles: clocks, SAI, SDRAM, QSPI, pins from `pinmap.csv`; every pin and its function checked against the board and the datasheet before the order
 - [ ] `fw` Board test firmware: checks SDRAM, flash, codec, display, knobs and buttons, and reports over USB; needed on the day the boards arrive
 - [ ] `fw` First board: audio pass-through; measure latency against block size
 - [ ] `fw` Controls and display UI

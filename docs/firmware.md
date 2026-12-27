@@ -9,7 +9,7 @@ How the code is organised, how to add an effect, and how to run effects on the P
 | `firmware/effects/<name>/` | one folder per effect, plus `CMakeLists.txt`, the one place effects are registered | no |
 | `firmware/platform/host/` | PC helpers (denormal flushing) | PC only |
 | `firmware/platform/plugin/` | DPF wrapper: the Spidola plugin (the lab's screen and chain in a DAW); optionally every effect as its own plugin | PC only |
-| `firmware/platform/<board>/` | later: the pedal (audio driver, controls, display, USB) | yes |
+| `firmware/platform/pedal/` | the pedal: clocks, memory, flash and audio driver (§7); later the controls, display and USB | yes |
 | `firmware/sim/` | `spidola-sim`, the WAV simulator, and the shared chain parser | PC only |
 | `firmware/sim/lab/` | `spidola-lab`, the graphical test bench with live audio; its screen (`lab_ui.*`) is shared with the plugin | PC only |
 | `firmware/tests/` | host tests: the core, and every registered effect | PC only |
@@ -333,9 +333,64 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 - **PC CPU numbers are not the pedal's.** Measure on the first board.
 - **Keep the DAW at 48 kHz.** At other rates the effect runs, but time-based settings are off by the rate ratio.
 
-## 7. Still to come
+## 7. The pedal's firmware
+`firmware/platform/pedal/` compiles for the STM32H743ZIT6 but **has not run on hardware yet**; the first board is the test.
+
+### Build
+```
+cmake -S firmware -B build/pedal -G Ninja --toolchain platform/pedal/toolchain.cmake
+cmake --build build/pedal
+```
+- **Compiler:** Arm GNU Toolchain 14.3.Rel1 (`arm-none-eabi`), on the `PATH` or unpacked in `~/.local/share/arm-gnu-toolchain/`.
+- **Output:** `spidola.elf`, `.bin` and `.hex` in `build/pedal/platform/pedal/`.
+- **Linker warnings:** six lines like `_close is not implemented` are expected; the pedal has no files or console.
+
+### Files
+| File | Job |
+|---|---|
+| `main.cpp` | start-up, the order chain → amp → looper, fault codes |
+| `clocks.cpp` | crystal, voltage, PLLs |
+| `memory.cpp` | memory protection, SDRAM, caches, SDRAM test |
+| `flash.cpp` | QSPI flash under littlefs, polled |
+| `audio.cpp` | SAI and DMA to the codec, float conversion |
+| `gpio.*`, `pins.h` | pins; `pins.h` is generated in the build from `pinmap.csv` by `tools/pinmap.py` |
+
+### Clocks
+All from the 16 MHz crystal:
+| Clock | Frequency |
+|---|---|
+| CPU | 480 MHz (needs chip revision V) |
+| Bus / peripherals | 240 / 120 MHz |
+| SDRAM | 100 MHz |
+| QSPI flash | 50 MHz |
+| Codec BCLK / FSYNC | 3.072 MHz / 48 kHz |
+| USB | 48 MHz |
+
+### Memory
+| Memory | Size | Holds |
+|---|---|---|
+| Flash | 2 MB | program |
+| DTCM | 128 KB | stack |
+| AXI SRAM | 512 KB | variables, heap |
+| D2 SRAM | 32 KB used, uncached | audio DMA buffers |
+| SDRAM | 64 MB, cached | effect memory of both engines, looper, amp |
+
+### Audio
+- The codec's data ride on SAI1: block A sends and makes the clocks, block B receives in step with it.
+- DMA fills one half (32 frames) while the interrupt processes the other. In → out through the buffers is 64 samples (1.33 ms), plus the codec's filters.
+
+### Fault codes
+If the start fails, or the audio or the program stops later, the relay goes to bypass and the FS1 LED blinks a code, again and again:
+| Blinks | Meaning |
+|---|---|
+| 1 | clocks: no crystal, or an old chip revision |
+| 2 | SDRAM |
+| 3 | QSPI flash or its file system |
+| 4 | audio interface |
+| 5 | crash (HardFault) |
+
+## 8. Still to come
 In roadmap order:
-- the QSPI flash driver under the preset file system;
 - the UI simulator (LVGL);
-- the dev-board build, the first `platform/<board>/`, with the USB serial port for the control protocol;
+- the pedal's knobs, footswitches and display, and its USB serial port for the control protocol;
 - the amp on the pedal: CPU measured on the first board, models from flash.

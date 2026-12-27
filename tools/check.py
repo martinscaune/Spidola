@@ -22,7 +22,7 @@ KNOWN = {  # (check, type): accepted number of errors
     ("ERC", "pin_to_pin"): 1,      # KiCad's STM32H743 symbol: both VCAP pins are power outputs (docs/issues.md)
     ("DRC", "hole_clearance"): 4,  # KiCad's USB4105 footprint (docs/issues.md)
 }
-ALLOW_UNROUTED = True  # until the layout is routed
+ALLOW_UNROUTED = False
 LOG_LINES = 30         # lines of a failed build or test log that are shown
 SHOWN = 3              # unexpected errors printed per type, so that the output stays short
 ERROR_LINES = 10       # lines printed per unexpected error

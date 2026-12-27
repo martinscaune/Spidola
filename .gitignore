@@ -8,6 +8,7 @@ old/
 
 # builds and binaries
 build/
+mechanical/viewer/spidola.glb
 *.o
 *.elf
 *.bin

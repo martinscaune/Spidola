@@ -8737,7 +8737,7 @@
 		)
 		(uuid "e56d5bf6-2533-4298-a310-99a07c3afaf9")
 	)
-	(text "VIN_JACK: DC jack on the I/O board, through the ribbon (USB_Debug page)"
+	(text "VIN_JACK: DC jack on the IO page"
 		(exclude_from_sim no)
 		(at 20.32 40.64 0)
 		(effects

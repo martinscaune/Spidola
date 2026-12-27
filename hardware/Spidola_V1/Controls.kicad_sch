@@ -2039,7 +2039,7 @@
 		)
 		(uuid "a346b989-054f-4256-8905-52e8ed5c8677")
 	)
-	(text "The EXP jack is on the I/O board; EXP_TIP, EXP_RING and EXP_SN come through the ribbon"
+	(text "The EXP jack is on the IO page (EXP_TIP, EXP_RING, EXP_SN)"
 		(exclude_from_sim no)
 		(at 25.4 205.74 0)
 		(effects

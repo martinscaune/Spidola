@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LIB = ROOT / "hardware" / "lib"
 PRETTY = LIB / "Spidola.pretty"
 SHAPES = LIB / "Spidola.3dshapes"
+LOGO_FONT = ROOT / "firmware" / "sim" / "lab" / "fonts" / "ClimateCrisis-2015.ttf"  # the concept art's lettering
+LOGO_W = 29.0  # mm: width of the logo on the board
 MODEL_URI = "${KIPRJMOD}/../lib/Spidola.3dshapes"  # project-relative, so the board opens on any machine
 FP_VERSION = 20260206  # KiCad 10.0 footprint file format
 SYM_VERSION = 20251024  # KiCad 10.0 symbol file format
@@ -81,17 +83,17 @@ def text_prop(key, val, y, layer, hide=False):
     return f'(property "{key}" "{val}" (at 0 {n(y)} 0) (layer "{layer}"){h} (effects (font (size 1 1) (thickness 0.15))))'
 
 
-def write_footprint(name, descr, tags, attr, ref_y, val_y, items, model=True):
-    """Write one .kicad_mod with its 3D model reference (model=False: none)."""
+def write_footprint(name, descr, tags, attr, ref_y, val_y, items, part=True):
+    """Write one .kicad_mod with its 3D model reference; part=False: a drawing, with hidden texts and no model."""
     body = [
         f'(footprint "{name}"', f"(version {FP_VERSION})", '(generator "spidola_kicad_parts")', '(layer "F.Cu")',
         f'(descr "{descr}")', f'(tags "{tags}")',
-        text_prop("Reference", "REF**", ref_y, "F.SilkS"), text_prop("Value", name, val_y, "F.Fab"),
-        '(fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab") (effects (font (size 0.5 0.5) (thickness 0.08))))',
+        text_prop("Reference", "REF**", ref_y, "F.SilkS", not part), text_prop("Value", name, val_y, "F.Fab", not part),
+        '(fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab") (effects (font (size 0.5 0.5) (thickness 0.08))))' if part else "",
         f"(attr {attr})", *items,
-        *([f'(model "{MODEL_URI}/{name}.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))'] if model else []), ")",
+        f'(model "{MODEL_URI}/{name}.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))' if part else "", ")",
     ]
-    (PRETTY / f"{name}.kicad_mod").write_text("\n".join(body) + "\n")
+    (PRETTY / f"{name}.kicad_mod").write_text("\n".join(filter(None, body)) + "\n")
 
 
 # ---------- 3D models (footprint coordinates: x right, y down; the model flips y) ----------
@@ -301,16 +303,6 @@ def wire_pads_jack_ts():
     write_step(name, [cyl(x, 0, 0.6, -0.5, 4.0) for x in (0, pitch)])   # wire ends, soldered from the top
 
 
-def mouse_bites(holes=5, drill=0.6, pitch=1.0):
-    """Row of non-plated holes across a breakaway tab (JLCPCB mouse-bite guide: 5-8 holes of 0.6 mm, 0.35-0.4 mm apart)."""
-    name = f"MouseBites_{holes}x{n(drill)}mm_P{n(pitch)}mm"
-    xs = [(i - (holes - 1) / 2) * pitch for i in range(holes)]
-    items = [f'(pad "" np_thru_hole circle (at {n(x)} 0) (size {n(drill)} {n(drill)}) (drill {n(drill)}) (layers "*.Cu" "*.Mask"))' for x in xs]
-    items.append(line(xs[0] - drill, 0, xs[-1] + drill, 0, "F.Fab", FAB_W))
-    write_footprint(name, "Mouse-bite holes for a breakaway tab; place on the board edge where the tab joins", "panel breakaway tab mouse bites",
-                    "board_only exclude_from_pos_files exclude_from_bom allow_missing_courtyard", -1.5, 1.5, items, model=False)
-
-
 # ---------- models for stock footprints that the KiCad 3D library lacks (kicad-packages3D, 2026-12) ----------
 
 def neutrik_nmj(name, pins):
@@ -340,6 +332,22 @@ def xkb_ts_1187a():
 def fuse_1812():
     """1812 (4532 metric) SMD fuse, rough: 4.5 x 3.2 x 1.2 mm with end terminals."""
     write_step("Fuse_1812_4532Metric", [box(-1.6, -1.6, 1.6, 1.6, 0, 1.2), box(-2.25, -1.6, -1.6, 1.6, 0, 1.2), box(1.6, -1.6, 2.25, 1.6, 0, 1.2)])
+
+
+def logo():
+    """The SPĪDOLA lettering as silkscreen polygons; a hole in a letter is joined to its outline by a zero-width cut."""
+    ordered = lambda wire: [(p.x, -p.y) for e in wire.Edges() for p in e.positions([i / 8 for i in range(8)] if e.geomType() != "LINE" else [0])]
+    faces = cq.Workplane().text("SPĪDOLA", 10, 1, fontPath=str(LOGO_FONT)).faces("<Z").vals()
+    box = cq.Compound.makeCompound(faces).BoundingBox()
+    k, cx, cy = LOGO_W / box.xlen, box.center.x, -box.center.y
+    items = []
+    for f in faces:
+        ring = ordered(f.outerWire())
+        for hole in map(ordered, f.innerWires()):
+            i, j = min(((i, j) for i in range(len(ring)) for j in range(len(hole))), key=lambda t: math.dist(ring[t[0]], hole[t[1]]))
+            ring = ring[:i + 1] + hole[j:] + hole[:j + 1] + ring[i:]
+        items.append(poly([((x - cx) * k, (y - cy) * k) for x, y in ring], "F.SilkS", 0, True))
+    write_footprint("Logo_Spidola", "SPIDOLA lettering, silkscreen only", "logo", "board_only exclude_from_pos_files exclude_from_bom allow_missing_courtyard", 0, 0, items, part=False)
 
 
 # ---------- symbol ----------
@@ -412,6 +420,6 @@ if __name__ == "__main__":
     omron_b3f_40xx()
     xkb_ts_1187a()
     fuse_1812()
-    mouse_bites()
+    logo()
     for f in sorted(SHAPES.glob("*.step")) + [LIB / "Spidola.kicad_sym"]:
         print(f"{f.relative_to(ROOT)}: {f.stat().st_size / 1024:.0f} KiB")

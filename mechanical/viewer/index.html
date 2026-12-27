@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Interactive 3D view of the pedal with an animated assembly; the model spidola.glb comes from tools/assembly.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spīdola 3D assembly</title>
+<meta name="description" content="Interactive 3D model of the Spīdola guitar pedal. Plays the assembly step by step: the circuit board, its parts, the jacks, the screen, the printed support frame, fitting it all into the enclosure, knobs, footswitches and the bottom cover. Parts can be hidden, pulled apart or seen through the case.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.1.0/600.css">
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#f0b42f, #2b1110);
+  --ink: light-dark(#2a110d, #f7e6c4);
+  --soft: light-dark(#5b2f14, #d3ae86);
+  --line: light-dark(#2a110d40, #f7e6c433);
+  --strong: light-dark(#a5231a, #f0b42f);
+  --on-strong: light-dark(#fff6e2, #2b1110);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+h1, h2, legend, .head { font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; font-weight: 600; line-height: 1.1; margin: 0; }
+h1 { font-size: 26px; }
+h2 { font-size: 32px; margin-top: 4px; text-wrap: balance; }
+p { margin: 8px 0 0; }
+.soft { color: var(--soft); font-size: 15px; }
+#app { display: grid; min-height: 100dvh; grid-template: "stage side" minmax(0, 1fr) "bar bar" auto / minmax(0, 1fr) 320px; height: 100dvh; }
+#stage { grid-area: stage; position: relative; min-height: 0; overflow: hidden; }
+#stage canvas { display: block; position: absolute; inset: 0; touch-action: none; cursor: grab; }
+#stage canvas:active { cursor: grabbing; }
+#load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
+progress { width: 220px; accent-color: var(--strong); }
+#side { grid-area: side; overflow-y: auto; scrollbar-color: var(--soft) transparent; padding: 20px 24px 16px 8px; }
+#text { min-height: 196px; margin-top: 12px; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 12px 0 0; padding: 10px 0 0; min-width: 0; }
+legend { font-size: 20px; padding: 0; float: left; width: 100%; margin-bottom: 4px; }
+legend + * { clear: both; }
+.views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 4px; }
+button { font: inherit; color: inherit; min-height: 44px; padding: 0 12px; background: none; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+#play { background: var(--strong); color: var(--on-strong); border-color: transparent; font-weight: 600; min-width: 168px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+input[type=checkbox] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--strong); }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--strong); cursor: pointer; }
+.stack { display: block; padding-top: 6px; }
+#bar { grid-area: bar; display: flex; gap: 8px; align-items: center; padding: 8px 24px 12px; border-top: 1px solid var(--line); }
+#track { flex: 1; min-width: 0; margin-left: 12px; }
+#ticks { position: relative; height: 8px; margin: 0 8px -10px; }
+#ticks i { position: absolute; width: 2px; margin-left: -1px; height: 8px; background: var(--soft); }
+#count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (pointer: fine) { label { min-height: 30px; } #side input[type=range] { height: 30px; } .views button { min-height: 36px; } }
+@media (max-width: 800px) {
+  #app { height: auto; grid-template: "stage" 50dvh "bar" auto "side" auto / minmax(0, 1fr); }
+  #bar { flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  #play { flex: 1; min-width: 0; }
+  #track { flex: 1 0 100%; margin: 4px 0 0; order: 1; }
+  #count { display: none; }
+  #side { padding: 16px; overflow: visible; }
+  #text { min-height: 190px; margin-top: 12px; }
+}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<main id="app">
+  <section id="stage" aria-label="3D model of the pedal">
+    <div id="load"><span class="head" style="font-size:24px" id="loadtext">Loading the 3D model</span><progress id="loadbar" max="1" value="0" aria-label="Loading the 3D model"></progress></div>
+  </section>
+  <aside id="side">
+    <h1>Spīdola</h1>
+    <div id="text"><p class="soft" id="count2">Assembly</p><h2 id="title">The finished pedal</h2><p id="body">Press play to build it from the bare board, or drag the model to look around.</p></div>
+    <fieldset><legend>View</legend>
+      <div class="views" id="views"></div>
+      <label><input type="checkbox" id="ghost">See through the case</label>
+      <label class="stack" for="explode">Pull apart</label>
+      <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+    </fieldset>
+    <fieldset id="parts"><legend>Parts</legend></fieldset>
+  </aside>
+  <nav id="bar" aria-label="Assembly steps">
+    <button id="prev" disabled>Back</button>
+    <button id="play" disabled>Play assembly</button>
+    <button id="next" disabled>Next</button>
+    <div id="track"><div id="ticks" aria-hidden="true"></div><input type="range" id="time" min="0" max="1" step="0.01" value="1" disabled aria-label="Position in the assembly"></div>
+    <span id="count" class="soft"></span>
+  </nav>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+
+// Steps: name, text, length in s, camera [azimuth deg from the footswitch side, elevation deg, radius to show in mm, height of the picture centre in mm]
+const STEPS = [
+  ["Bare circuit board", "One solid board, 135 × 86.8 mm. The notches at the back leave room for the screw posts of the box.", 2.5, [-25, 48, 85, 0]],
+  ["Small parts on the underside", "The factory places these on one side only. The processor and memory sit in the middle, under the screen.", 5, [-20, 50, 85, 6]],
+  ["Jacks along the back edge", "Return, send, expression and power are soldered by hand, next to the USB-C port.", 4.5, [-28, 36, 90, 10]],
+  ["Encoders, buttons and LEDs", "Turn the board over. Three encoders, two buttons, two footswitch LEDs and the screen connector go on top.", 5, [-28, 40, 92, 18]],
+  ["Screen", "It lies on the board. Its flat cable folds under and plugs into the connector.", 4, [-25, 44, 90, 14]],
+  ["Support frame into the box", "The box lies upside down. A 3D-printed ring with threaded inserts goes in with epoxy: pushed down onto the lid, the walls and screw posts put it in the right place.", 7, [-24, 50, 112, 14]],
+  ["Board into the box", "Once the glue is hard, the board goes in 3 mm towards the footswitches, then slides back until the jacks sit in their holes. Three M3 screws hold it to the frame.", 9, [-24, 44, 122, 22]],
+  ["Nuts, caps and knobs", "Turn it over. Encoder nuts and jack ferrules first, then light pipes, button caps and knobs, all from outside.", 7, [-28, 38, 104, 10]],
+  ["Footswitches and side jacks", "From the open bottom. The input and output jacks slide out through the side walls. All four are wired to pads on the board (wires not drawn).", 8, [-24, 46, 112, 14]],
+  ["Bottom cover", "Four countersunk screws close the box.", 4.5, [-24, 42, 110, 12]],
+  ["The finished pedal", "145 × 121 × 39 mm, without knobs and footswitches. Drag to look around, or pull it apart with the slider.", 4, [-28, 36, 99, 0]],
+];
+const START = STEPS.map((_, i) => STEPS.slice(0, i).reduce((s, x) => s + x[2], 0));
+const END = START.map((s, i) => s + STEPS[i][2]);
+const TOTAL = END.at(-1);
+const at = (step, f) => START[step - 1] + f * STEPS[step - 1][2];   // time at fraction f of a step (counted from 1)
+
+// Movements: group -> keyframes [time, x, y, z] in mm from the final place (x right, y up, z towards the footswitches); shown from the first one
+const drop = (step, a, b, x, y, z) => [[at(step, a), x, y, z], [at(step, b), 0, 0, 0]];
+const KEYS = {
+  pcb: [[0, 0, 0, 0]],
+  smd: drop(2, .3, .85, 0, -45, 0),
+  jacks: drop(3, .1, .8, 0, -50, 0),
+  controls: drop(4, .35, .9, 0, 45, 0),
+  display: drop(5, .1, .8, 0, 50, 0),
+  frame: drop(6, .5, .88, 0, -70, 0),
+  screws: drop(7, .8, .97, 0, -50, 0),
+  case: drop(6, .1, .32, 0, 70, 0),
+  nuts: drop(8, .22, .45, 0, 40, 0),
+  ferrules: drop(8, .28, .5, 0, 0, -45),
+  pipes: drop(8, .4, .62, 0, 40, 0),
+  caps: drop(8, .5, .7, 0, 40, 0),
+  knobs: drop(8, .65, .95, 0, 50, 0),
+  switches: drop(9, .2, .45, 0, -70, 0),
+  switchnuts: drop(9, .45, .62, 0, 45, 0),
+  injack: [[at(9, .5), -8.5, -70, 0], [at(9, .72), -8.5, 0, 0], [at(9, .8), 0, 0, 0]],
+  outjack: [[at(9, .5), 8.5, -70, 0], [at(9, .72), 8.5, 0, 0], [at(9, .8), 0, 0, 0]],
+  innut: drop(9, .78, .96, 40, 0, 0),
+  outnut: drop(9, .78, .96, -40, 0, 0),
+  cover: drop(10, .05, .5, 0, -60, 0),
+  coverscrews: drop(10, .5, .95, 0, -45, 0),
+};
+const BOARD = ["pcb", "smd", "jacks", "controls", "display"];
+const CARRY = [[at(6, 0), 0, 0, 0], [at(6, .2), 400, 0, 0], [at(7, 0), 400, -95, 3], [at(7, .22), 0, -95, 3], [at(7, .6), 0, 0, 3], [at(7, .74), 0, 0, 0]];   // board aside while the frame is glued, then into the box
+const FLIP = [[0, 0], [at(2, 0), 0], [at(2, .3), 1], [at(4, 0), 1], [at(4, .35), 0], [at(6, 0), 0], [at(6, .25), 1], [at(8, 0), 1], [at(8, .22), 0],
+  [at(9, 0), 0], [at(9, .2), 1], [at(11, 0), 1], [at(11, .7), 0]];   // 1 = upside down
+const APART = { knobs: [0, 62, 0], nuts: [0, 42, 0], switchnuts: [0, 42, 0], pipes: [0, 32, 0], caps: [0, 32, 0], frame: [0, -45, 0], display: [0, -68, 0], controls: [0, -92, 0],
+  pcb: [0, -108, 0], smd: [0, -124, 0], jacks: [0, -138, 0], screws: [0, -165, 0], switches: [0, -62, 0], injack: [30, 0, 0], outjack: [-30, 0, 0], innut: [45, 0, 0], outnut: [-45, 0, 0],
+  ferrules: [0, 0, -35], cover: [0, -195, 0], coverscrews: [0, -220, 0] };   // mm at full "pull apart"
+const TOGGLES = { "Box": ["case"], "Bottom cover": ["cover", "coverscrews"], "Knobs, caps and nuts": ["knobs", "caps", "nuts", "pipes"], "Footswitches": ["switches", "switchnuts"],
+  "Side and back jacks": ["injack", "outjack", "innut", "outnut", "ferrules", "jacks"], "Screen": ["display"], "Support frame": ["frame", "screws"], "Circuit board": ["pcb", "smd", "controls"] };
+const VIEWS = { "Angle": null, "Top": [0, 89], "Front": [0, 4], "Back": [180, 12], "Side": [90, 4], "Below": [-20, -50] };   // azimuth and elevation on the pedal, deg; null = the step's own camera
+const CENTRE = [72.5, -18, 60.5];   // mm: middle of the box, also the axis it is turned about
+const FADE = 0.4;                   // s: a new part fades in
+const GHOST = 0.2;                  // opacity of the see-through case
+
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const ease = f => f * f * (3 - 2 * f);
+function sample(keys, t) {   // eased value of a keyframe list at time t
+  let i = keys.findIndex(k => k[0] > t);
+  if (i === 0) return keys[0].slice(1);
+  if (i < 0) return keys.at(-1).slice(1);
+  const a = keys[i - 1], b = keys[i], f = ease((t - a[0]) / (b[0] - a[0]));
+  return a.slice(1).map((v, k) => v + (b[k + 1] - v) * f);
+}
+
+let t = TOTAL, stopAt = null, follow = true, dirty = true;
+const stepAt = time => { const i = END.findIndex(e => time <= e + 1e-6); return i < 0 ? STEPS.length - 1 : i; };
+
+function showText() {   // step text, slider and buttons for the current time
+  const i = stepAt(t), n = `Step ${i + 1} of ${STEPS.length}`;
+  if ($("title").textContent !== STEPS[i][0] || $("count").textContent !== n) {
+    $("title").textContent = STEPS[i][0];
+    $("body").textContent = STEPS[i][1];
+    $("count").textContent = $("count2").textContent = n;
+  }
+  $("time").value = t;
+  $("time").setAttribute("aria-valuetext", `${n}: ${STEPS[i][0]}`);
+  $("prev").disabled = t <= 0;
+  $("next").disabled = t >= TOTAL;
+  $("play").textContent = stopAt !== null ? "Pause" : t > 0 && t < TOTAL ? "Continue" : "Play assembly";
+}
+function go(time, until = null) {   // jump to a time and optionally play on
+  t = Math.min(TOTAL, Math.max(0, time));
+  stopAt = until;
+  follow = dirty = true;
+  showText();
+}
+
+for (const s of END.slice(0, -1)) $("ticks").append(Object.assign(document.createElement("i"), { style: `left:${s / TOTAL * 100}%` }));
+const hidden = new Set();
+for (const [name, groups] of Object.entries(TOGGLES)) {
+  const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: true, id: "part-" + groups[0] });
+  box.onchange = () => { groups.forEach(g => box.checked ? hidden.delete(g) : hidden.add(g)); dirty = true; };
+  const label = document.createElement("label");
+  label.append(box, name);
+  $("parts").append(label);
+}
+$("time").max = TOTAL;
+$("ghost").onchange = () => { dirty = true; };
+$("explode").oninput = () => { dirty = true; };
+$("time").oninput = e => go(+e.target.value);
+$("play").onclick = () => stopAt !== null ? go(t) : go(t >= TOTAL ? 0 : t, TOTAL);
+$("prev").onclick = () => { const i = stepAt(t); go(t - START[i] > 0.6 && t < END[i] ? START[i] : i ? START[i] : 0); };
+$("next").onclick = () => {   // plays the next step, or finishes the running one
+  const i = stepAt(t), k = t >= END[i] - 1e-6 ? i + 1 : t === 0 ? 0 : stopAt !== null ? Math.min(i + 1, STEPS.length - 1) : i;
+  go(still.matches ? END[k] : Math.max(t, START[k]), still.matches ? null : END[k]);
+};
+
+function fail(text) {
+  $("loadtext").textContent = text;
+  $("loadbar").hidden = true;
+}
+
+async function download(url) {   // model file with real progress (its length is in the glTF header)
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  const chunks = [], reader = r.body.getReader();
+  let got = 0, size = 0;
+  for (let part; !(part = await reader.read()).done;) {
+    chunks.push(part.value);
+    got += part.value.length;
+    if (!size && chunks[0].length >= 12) size = new DataView(chunks[0].buffer, chunks[0].byteOffset).getUint32(8, true);
+    if (size) $("loadbar").value = got / size;
+  }
+  return new Blob(chunks).arrayBuffer();
+}
+
+async function main() {
+  const model = download("spidola.glb");
+  model.catch(() => {});
+  const [THREE, { OrbitControls }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([import("three"), import("three/addons/controls/OrbitControls.js"),
+    import("three/addons/loaders/GLTFLoader.js"), import("three/addons/environments/RoomEnvironment.js")]);
+  const stage = $("stage"), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  const scene = new THREE.Scene(), rig = new THREE.Group(), camera = new THREE.PerspectiveCamera(28, 1, 20, 3000);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.5;
+  const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+  sun.position.set(-150, 300, 200);
+  camera.add(new THREE.DirectionalLight(0xffffff, 0.35));
+  scene.add(rig, sun, camera);
+
+  const gltf = await new GLTFLoader().parseAsync(await model, "");
+  const inner = new THREE.Group();
+  inner.position.set(...CENTRE.map(v => -v));
+  rig.add(inner);
+  const groups = {};
+  for (const node of [...gltf.scene.children]) {
+    const materials = [];
+    node.traverse(o => {
+      if (!o.isMesh) return;
+      const m = o.material = o.material.clone();
+      if (node.name === "pcb") m.opacity = 1;                            // mask and silkscreen: opaque
+      if (Math.abs(m.metalness - 0.3) < 0.01) m.metalness = 0.85;        // the panel hardware is real metal here, there is an environment to reflect
+      m.userData.opacity = m.opacity;
+      materials.push(m);
+    });
+    groups[node.name] = { node, materials };
+    inner.add(node);
+  }
+
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.minDistance = 60;
+  orbit.maxDistance = 1400;
+  orbit.addEventListener("start", () => { follow = false; });
+  orbit.addEventListener("change", () => { dirty = true; });
+  const now = { az: -28, el: 36, r: 99, y: 0 };
+  let view = null;   // a view button overrides the step's camera
+  for (const [name, angles] of Object.entries(VIEWS)) {
+    const b = Object.assign(document.createElement("button"), { textContent: name, id: "view-" + name.toLowerCase() });
+    b.onclick = () => { view = angles; follow = dirty = true; };
+    $("views").append(b);
+  }
+  const forget = () => { view = null; };
+  ["time", "play", "prev", "next"].forEach(id => $(id).addEventListener(id === "time" ? "input" : "click", forget));
+
+  function place() {   // every part, from the time and the sliders only
+    const apart = +$("explode").value, carry = sample(CARRY, t);
+    rig.rotation.x = Math.PI * sample(FLIP, t)[0];
+    for (const [name, { node, materials }] of Object.entries(groups)) {
+      const keys = KEYS[name], p = sample(keys, t), a = APART[name] ?? [0, 0, 0], c = BOARD.includes(name) ? carry : [0, 0, 0];
+      node.position.set(...p.map((v, k) => v + c[k] + a[k] * apart));
+      node.visible = !hidden.has(name) && t >= keys[0][0];
+      const fade = name === "pcb" || still.matches ? 1 : Math.min(1, (t - keys[0][0]) / FADE);
+      const ghost = $("ghost").checked && (name === "case" || name === "cover") ? GHOST : 1;
+      for (const m of materials) {
+        const o = m.userData.opacity * fade * ghost, clear = o < 1;
+        if (m.transparent !== clear) { m.transparent = clear; m.needsUpdate = true; }
+        m.depthWrite = ghost === 1;
+        m.opacity = o;
+      }
+    }
+  }
+  function aim(dt) {   // move the camera towards the step's (or the chosen) view
+    const i = stepAt(t), apart = +$("explode").value, c = STEPS[i][3], before = STEPS[Math.max(0, i - 1)][3];
+    const f = ease(Math.min(1, (t - START[i]) / (0.35 * STEPS[i][2])));
+    const [az, el, r, y] = c.map((v, k) => before[k] + (v - before[k]) * f);
+    const over = Math.cos(rig.rotation.x) < 0;   // upside down: the same side of the pedal is seen from the opposite direction
+    const want = { az: view ? (over ? 180 - view[0] : view[0]) : az, el: view ? (over ? -view[1] : view[1]) : el, r: r + 112 * apart, y: y - 72 * apart * Math.cos(rig.rotation.x) };
+    const k = still.matches ? 1 : 1 - Math.exp(-dt * 7);
+    let left = 0;
+    for (const key in want) {
+      let d = want[key] - now[key];
+      if (key === "az") d = ((d + 540) % 360 + 360) % 360 - 180;
+      now[key] += Math.abs(d) < 0.02 ? d : d * k;
+      left = Math.max(left, Math.abs(d));
+    }
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect)), dist = now.r / Math.sin(half);
+    orbit.target.set(0, now.y, 0);
+    camera.position.setFromSphericalCoords(dist, (90 - now.el) * Math.PI / 180, now.az * Math.PI / 180).add(orbit.target);
+    orbit.update();
+    return left > 0.02;
+  }
+  function takeOver() {   // continue from where the user left the camera
+    const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+    Object.assign(now, { az: s.theta * 180 / Math.PI, el: 90 - s.phi * 180 / Math.PI, r: s.radius * Math.sin(half), y: orbit.target.y });
+  }
+  new ResizeObserver(() => {
+    const { clientWidth: w, clientHeight: h } = stage;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    dirty = true;
+  }).observe(stage);
+
+  let last = 0, followed = true;
+  function frame(ms) {
+    const dt = Math.min(0.05, (ms - last) / 1000);
+    last = ms;
+    if (stopAt !== null) {
+      if (still.matches) { t = stopAt; stopAt = null; }
+      else if ((t += dt) >= stopAt) { t = stopAt; stopAt = null; }
+      dirty = true;
+      showText();
+    }
+    if (dirty) {
+      dirty = false;
+      place();
+      if (follow) {
+        if (!followed) takeOver();
+        if (aim(dt)) dirty = true;
+      }
+      followed = follow;
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(frame);
+  }
+  stage.append(renderer.domElement);
+  $("load").hidden = true;
+  ["play", "time"].forEach(id => { $(id).disabled = false; });
+  showText();
+  if (still.matches) $("play").hidden = true;   // no motion wanted: Back and Next jump between the finished steps
+  requestAnimationFrame(frame);
+}
+main().catch(e => { console.error(e); fail("The 3D model did not load. Reload the page to try again."); });
+</script>
+</body>
+</html>

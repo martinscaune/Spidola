@@ -545,21 +545,21 @@
       },
       {
         "bus_width": 12,
-        "clearance": 0.2,
+        "clearance": 0.15,
         "diff_pair_gap": 0.25,
         "diff_pair_via_gap": 0.25,
         "diff_pair_width": 0.2,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
-        "name": "Audio",
+        "name": "Plane",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 1,
+        "priority": 0,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.2,
+        "track_width": 0.3,
         "tuning_profile": "",
-        "via_diameter": 0.6,
-        "via_drill": 0.3,
+        "via_diameter": 0.45,
+        "via_drill": 0.25,
         "wire_width": 6
       },
       {
@@ -573,12 +573,69 @@
         "microvia_drill": 0.1,
         "name": "Power",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 0,
+        "priority": 1,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.5,
         "tuning_profile": "",
-        "via_diameter": 0.8,
-        "via_drill": 0.4,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Fine",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.3,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Digital",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.15,
+        "tuning_profile": "",
+        "via_diameter": 0.45,
+        "via_drill": 0.25,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Audio",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 3,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
         "wire_width": 6
       }
     ],
@@ -589,20 +646,40 @@
     "netclass_assignments": {},
     "netclass_patterns": [
       {
-        "netclass": "Power",
+        "netclass": "Fine",
+        "pattern": "/MCU/VCAP"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "3V3_A_CODEC"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "3V3_A_MCU"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/Audio/CODEC_DREG"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/Audio/CODEC_VREF*"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "VBUS"
+      },
+      {
+        "netclass": "Plane",
         "pattern": "GND"
       },
       {
-        "netclass": "Power",
-        "pattern": "3V3_*"
+        "netclass": "Plane",
+        "pattern": "3V3_D"
       },
       {
         "netclass": "Power",
         "pattern": "9V_A"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "VBUS"
       },
       {
         "netclass": "Power",
@@ -629,28 +706,100 @@
         "pattern": "/Display/LED_*"
       },
       {
-        "netclass": "Power",
-        "pattern": "/MCU/VCAP"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/IO/IO_GND"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/IO/IO_VBUS"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/IO/IO_VIN_JACK"
-      },
-      {
         "netclass": "Audio",
         "pattern": "/Audio/*"
       },
       {
         "netclass": "Audio",
         "pattern": "VREF"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "SDRAM_*"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "Net-(U6-CLK)"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "QSPI_*"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "SAI_*"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "USB_D?"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "/MCU/HSE_*"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "LCD_*"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "SWDIO"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "SWCLK"
+      },
+      {
+        "netclass": "Digital",
+        "pattern": "SWO"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "SEND_TIP"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "IN2_J"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(U8*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(U9*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(U10*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(U11*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(U12*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(C4*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(C5*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(C6*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(C7*"
+      },
+      {
+        "netclass": "Audio",
+        "pattern": "Net-(K1*"
       }
     ]
   },

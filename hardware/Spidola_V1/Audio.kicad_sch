@@ -4558,7 +4558,7 @@
 		)
 		(uuid "7abfee2b-80e9-431e-8286-63015a248b2a")
 	)
-	(text "Sleeve = GND. SEND and RETURN: I/O board"
+	(text "Sleeve = GND. SEND and RETURN: IO page"
 		(exclude_from_sim no)
 		(at 335.28 160.02 0)
 		(effects

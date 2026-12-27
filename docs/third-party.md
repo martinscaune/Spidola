@@ -16,7 +16,10 @@ What the project uses that others made, and under which licence. All are compati
 - **RtMidi** 6.0.0 (MIT-style licence with a non-binding request to send changes upstream, Gary P. Scavone): MIDI input in the lab, `firmware/sim/lab/midi_port.cpp`. Fetched at configure time; not stored in the repo.
 - **numpy, scipy, matplotlib** (BSD-3-Clause; matplotlib's own BSD-style licence): `tools/fit_amp.py`.
 - **CadQuery** (Apache-2.0) with OCP / Open CASCADE (Apache-2.0 / LGPL-2.1 with an exception): builds the STEP models in `tools/kicad_parts.py` and the mechanical parts in `tools/assembly.py`. A tool only; nothing of it is shipped.
-- **VTK** (BSD-3-Clause): renders the pedal and writes the glTF scene in `tools/assembly.py`. The renders include KiCad's 3D models (see `hardware/lib/` above).
+- **VTK** (BSD-3-Clause): renders the pedal and helps to build the viewer's model in `tools/assembly.py`. The renders include KiCad's 3D models (see `hardware/lib/` above).
+- **Freerouting** 2.6.0 (GPL-3.0): routed most of the board `hardware/Spidola_V1/`. A tool only; nothing of it is stored in the repo.
+- **Climate Crisis** (OFL 1.1, see above): also the logo in the board's silkscreen, `Logo_Spidola` from `tools/kicad_parts.py`.
+- **three.js** 0.170.0 (MIT) and the font **Barlow Condensed** (OFL-1.1): the 3D viewer `mechanical/viewer/index.html`. Loaded from cdn.jsdelivr.net; not stored in the repo. Its model, built locally, includes KiCad's 3D models.
 - **Neutrik NMJ4HCD2 STEP model** (neutrik.com): used only to measure the jack (nose, axis height, body) for our own rough model in `tools/kicad_parts.py`; the file is not stored or shipped.
 - **Amp capture "Dumble Steel String Singer — Full Rig"** (TONE3000): the modelled amp's numbers in `core/tube_amp.h` are fitted to how this capture sounds. The capture itself is not stored or shipped. "Dumble" is a trademark of its owner; the lab calls the voicing "Steel Clean".
 - Firmware candidates: libDaisy and DaisySP (MIT), STM32CubeH7 (BSD-3), LVGL (MIT). Neural amp models run on our own code (`firmware/core/wavenet.cpp`), without RTNeural or NeuralAmpModelerCore. All are compatible with our licenses.

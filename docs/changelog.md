@@ -226,3 +226,17 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
     - Power budget recalculated: ≈ 200 mA typical, ≈ 336 mA busy at full brightness, ≈ 418 mA with everything at its maximum.
     - Parts list, pin map and `hardware.md` follow the changes.
   - Exact JLCPCB parts for F1, D1, Q2, R1 and the yellow footswitch LEDs in the schematic, board and parts list; current limit raised to 500 mA (H2); no ESD parts at the jacks.
+  - **One solid board** (owner): break-off part, tabs, mouse bites, J10, J11 and the ribbon removed from the schematic, board, `tools/assembly.py` and `tools/kicad_parts.py`. The netlist is otherwise unchanged; SEND and RETURN sleeves are now on GND.
+    - All parts placed anew. Straight-line connection length without GND and 3V3_D: 5.63 m → 4.03 m. Decoupling distance: 15.3 → 3.5 mm on average, 48.3 → 8.8 mm at most. USB (all its nets): 113 → 50 mm. SDRAM clock: 26 → 2.7 mm.
+    - ERC and DRC show only the known exceptions, 0 parity errors, 0 overlapping parts. Not routed.
+    - Fitting checked on the 3D model with estimated walls: it goes in with 2.5 mm of sideways travel if the encoder holes are slots.
+    - Renders and `mechanical/parts/` redone.
+  - **Board fitted to the real 1590XX** (Hammond's drawing): RETURN, SEND, H3 and the display moved clear of the lid's screw posts, the back connectors 1.5 mm outwards, both back corners notched. ERC and DRC show only the known exceptions.
+    - Parts list: NYS229 for IN and OUT (S25), two NMJ4HCD2 instead of four.
+    - `tools/assembly.py` now models the drawing's walls, posts and cover, the NYS229 jacks and the encoder slots; new part `support-frame.step`. Panel template, renders and STEP files redone.
+    - Smallest clearances in the model: board to post 0.7 mm, board to support frame 1.0 mm, IN/OUT jacks to board 1.3 mm and to the cover 1.0 mm. The board goes in with 3 mm of travel.
+  - **Edge gap, rounded corners, tolerance** (owner): 31 parts along the front edge moved in by up to 1.7 mm and R3, R4 turned; nothing but the back connectors is now closer than 2.5 mm to the edge (LEDs 2.3 mm). Notches and support frame rounded, H1–H3 3.5 mm, 0.1 mm per side added to the tight fits. ERC and DRC show only the known exceptions.
+  - **3D viewer** `mechanical/viewer/`: the pedal in the browser with an animated assembly in 11 steps. `tools/assembly.py` writes its model and runs in 13 s (was 40 s).
+  - **Support frame** (owner): now a ring from wall to wall that places itself, 10.9 cm³, chamfered, smooth boss feet. STEP, renders and viewer redone.
+  - **Logo** (owner): SPĪDOLA in the silkscreen on the bottom side; new footprint `Logo_Spidola` from `tools/kicad_parts.py`.
+  - **Board routed** (owner): 5.31 m of track, 897 vias, new net classes and layer stack-up ([hardware.md](hardware.md) §3.7). DRC: 0 unrouted, 0 unexpected errors; `tools/check.py` now fails on unrouted connections.

@@ -24,21 +24,22 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 - **KiCad library, `Diode:BAV99`:** pin 1 is named "K" and pin 2 "A", but pin 1 is the anode of the lower diode and pin 2 the cathode of the upper one (Nexperia BAV99 datasheet, pinning). The graphic and the numbering are right; only the names mislead. Wired by number: 1 → GND, 2 → rail, 3 → signal.
 - **KiCad library, `USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal`:** the GND pads A1/B12 and A12/B1 sit 0.19 mm from the footprint's own locating holes, below KiCad's default 0.25 mm hole clearance, so DRC reports 4 errors. JLCPCB asks for 0.2 mm from a non-plated hole to copper (capabilities page, 2026-12-22), so the footprint is 6 µm short. Ask JLC or widen the locating holes' clearance before ordering; otherwise exclude the 4 errors.
 - **KiCad library, `MCU_ST_STM32H7:STM32H743ZITx`:** both VCAP pins are "power output", so joining them as the datasheet asks (Table 15) gives an ERC pin-to-pin error. The connection is right; exclude the error in KiCad.
-- **KiCad's DRC list stops at 499 unrouted items,** so that number from `tools/check.py` is not the true count.
 
 ### Board, from the schematic review of 2026-12-27
 Open points that need a part choice, a measurement or a layout decision:
 - **L1:** the saturation current is not confirmed.
 - **R1 is not pulse-rated** (no pulse-rated 10 Ω in 2010 found at JLCPCB). Its datasheet allows about 4.7 W for 5 s and gives no pulse curve. Plug-in on 9 V is 8.1 W peak, 8.9 mJ, about 2 ms: expected to be fine. A wrong 18 V adapter gives 32 W peak: not proven.
-- **Ribbon header J11 has no key,** and F1 sits after the ribbon: a socket plugged in reversed or one column off shorts the 9 V input. A short ribbon prevents the reversal, not the shift. Fix without a layout change: cut J11 pin 4 (GND, also on 3, 6 and 9) and plug that hole of the socket.
-- **Ribbon length:** J10 and J11 are 10.4 mm apart sideways, so a very short flat cable does not lie straight. Line them up in the layout, or use a cable of about 60 mm.
-- **Enclosure ground:** nothing on the board connects the box to GND. The IN/OUT panel jacks must be open-frame metal ones (bushing = sleeve), on bare metal inside the box; the SEND, RETURN and EXP jacks have plastic noses and nuts.
 - **Codec input overload:** the input protection may start to conduct near +11 dBu (not confirmed; measure on the first board or ask TI).
 - **Expression pedals** wired tip = wiper (e.g. Yamaha FC7) do not work; to be stated in the manual.
 
 ## Fixed
 
 ### Our files
+- **2026-12-27:** the support frame had deep, sharp grooves where its arms met the round bosses, and nothing placed it in the box. It is now a ring that fills the box from wall to wall, with conical boss feet.
+- **2026-12-27:** the board did not fit the real 1590XX. Hammond's drawing shows a screw post in every corner over the full height; both back corners of the board, the RETURN jack, hole H3 and a corner of the display ran into them. The earlier walls and the 3 mm lid (really 2.25 mm) were estimated from the 1590J. Parts moved and the corners notched ([hardware.md](hardware.md) §3.7).
+- **2026-12-27:** nothing connected the box to GND. The IN and OUT jacks (REAN NYS229) now do, through their metal bushings.
+- **2026-12-27:** the IN jack sat right under the VALUE encoder's pins. It moved to y 52, between the encoder and button pins.
+- **2026-12-27:** ribbon header J11 without a key and the sideways offset of J10 and J11: gone, the board is one piece without a ribbon.
 - **2026-12-27:** the LCSC number of the display connector in `parts-list.xlsx` (C424678) was the FH28-50S, not the FH28D-50S-0.5SH(05). Now C3195311.
 - **2026-12-27:** `hardware.md` gave +11.2 dBu as the op-amps' output limit, which assumed a 4.5 V reference. With 3.75 V it is +8.6 dBu guaranteed and +10.7 dBu ideal, still above the codec's +8.2 dBu.
 - **2026-12-27:** the pin map gave PA9 the function `USB_OTG_FS_VBUS`. The 47k / 100k divider is meant for a plain input (AN4879 §2.6.1); row corrected.

@@ -40,6 +40,7 @@ constexpr float TUNER_IN_CENTS = 2.0f;                  // cents: within this th
 constexpr double TUNER_HOLD_S = 0.6;                    // s: the last note stays this long after the string fades
 constexpr float TUNER_SMOOTH = 0.35f;                   // per frame: needle smoothing, ≈ 50 ms at 60 fps
 constexpr float TUNER_NOTE_PX = 66.0f;                  // px: the note name, in the title lettering
+constexpr float CORNER_IN = 12.0f;                      // px: from the edges of the theme's corner picture to the panel's corner
 constexpr int BACK_TILES = 4;                           // per side: SDL's software renderer drops a window-sized textured triangle
 constexpr std::pair<float, float> GLOW_FALL[] = {{0.0f, 0.9f}, {0.12f, 0.5f}, {0.4f, 0.16f}, {1.0f, 0.0f}}; // a halo: part of its reach, opacity there
 constexpr float BREATH_WAVE = 0.006f;                   // radians per px: the breathing drifts across the window
@@ -629,7 +630,8 @@ void style(float scale) {
     ImGuiStyle& s = ImGui::GetStyle();
     s = ImGuiStyle();
     const float* n = theme().numbers;
-    ImGui::StyleColorsDark();
+    if ((BG >> 8 & 0xff) > 127) ImGui::StyleColorsLight(); // the few colours a theme does not set
+    else ImGui::StyleColorsDark();
     s.WindowRounding = 0.0f;
     s.ChildRounding = n[N_PANEL_ROUNDING];
     s.FrameRounding = s.GrabRounding = n[N_CONTROL_ROUNDING];
@@ -1064,15 +1066,21 @@ void Screen::draw(Look& window_look, float s) {
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("lab", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+    ImVec2 uv, uv_px; // the background picture's coordinates at the window's corner, and per px
     if (ImTextureData* back = look->picture(F_BACKGROUND)) { // fills the window; what does not fit is cut off both sides
         const float fit = std::max(io.DisplaySize.x / float(back->Width), io.DisplaySize.y / float(back->Height));
-        const ImVec2 half(0.5f * io.DisplaySize.x / (fit * float(back->Width)), 0.5f * io.DisplaySize.y / (fit * float(back->Height)));
-        const ImVec2 uv = ImVec2(0.5f, 0.5f) - half, step = half * (2.0f / BACK_TILES), cell = io.DisplaySize / BACK_TILES;
+        uv_px = ImVec2(1.0f / (fit * float(back->Width)), 1.0f / (fit * float(back->Height)));
+        uv = ImVec2(0.5f, 0.5f) - io.DisplaySize * uv_px * 0.5f;
+        const ImVec2 cell = io.DisplaySize / BACK_TILES, step = cell * uv_px;
         for (int i = 0; i < BACK_TILES * BACK_TILES; ++i) {
             const ImVec2 n(float(i % BACK_TILES), float(i / BACK_TILES)), m = n + ImVec2(1.0f, 1.0f);
             ImGui::GetWindowDrawList()->AddImage(back->GetTexRef(), n * cell, m * cell, uv + n * step, uv + m * step);
         }
     }
+    ImDrawList* below = ImGui::GetWindowDrawList();
+    ImDrawListSplitter layers; // 0: the frost, drawn last, when the panels' places are known; 1: everything else
+    layers.Split(below, 2);
+    layers.SetCurrentChannel(below, 1);
     beam_band({0, 0}, io.DisplaySize.x, s);
     ImGui::Dummy({0, 2.0f * s});
     const float band_w = ImGui::GetContentRegionAvail().x, gap = ImGui::GetStyle().ItemSpacing.x;
@@ -1253,7 +1261,10 @@ void Screen::draw(Look& window_look, float s) {
     ImGui::Spacing();
     const float footer = ImGui::GetTextLineHeightWithSpacing() * 1.6f;
     const float chain_h = (2.0f * TILE_H + ROW_GAP + 76.0f) * s;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, vec(PANEL, theme().numbers[N_CHAIN_OPACITY]));
     ImGui::BeginChild("chain", {0, chain_h}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleColor();
+    const ImGuiWindow* chain = ImGui::GetCurrentWindow();
     heading("CHAIN");
     ImGui::SameLine();
     ImGui::BeginDisabled(cards.size() >= MAX_SLOTS);
@@ -1465,6 +1476,24 @@ void Screen::draw(Look& window_look, float s) {
     if (hooks.side) { // the program's panels beside the settings
         ImGui::SameLine(0.0f, gap);
         hooks.side(s, bottom_h);
+    }
+    layers.SetCurrentChannel(below, 0);
+    if (ImTextureData* frost = look->frost()) // behind the panels with text
+        for (const ImGuiWindow* w : ImGui::GetCurrentWindow()->DC.ChildWindows)
+            if ((w->ChildFlags & ImGuiChildFlags_Borders) && w != chain)
+                below->AddImageRounded(frost->GetTexRef(), w->Pos, w->Pos + w->Size, uv + w->Pos * uv_px, uv + (w->Pos + w->Size) * uv_px,
+                                       IM_COL32_WHITE, w->WindowRounding);
+    layers.Merge(below);
+    if (ImTextureData* corner = look->picture(F_CORNER)) { // over the top left corner of every panel, turned half round at the bottom right
+        const ImVec2 in = ImVec2(CORNER_IN, CORNER_IN) * s, size = ImVec2(float(corner->Width), float(corner->Height)) * (0.5f * s);
+        for (ImGuiWindow* w : ImGui::GetCurrentWindow()->DC.ChildWindows) {
+            if (!(w->ChildFlags & ImGuiChildFlags_Borders)) continue;
+            const ImVec2 a = w->Pos - in, b = w->Pos + w->Size + in;
+            w->DrawList->PushClipRect(a, b); // the leaves reach over the border
+            w->DrawList->AddImage(corner->GetTexRef(), a, a + size);
+            w->DrawList->AddImage(corner->GetTexRef(), b - size, b, {1, 1}, {0, 0});
+            w->DrawList->PopClipRect();
+        }
     }
     if (rebuild) {
         write_chain(lab, cards);

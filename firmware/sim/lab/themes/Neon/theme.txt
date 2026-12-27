@@ -66,8 +66,10 @@ panel_border     = 1.5
 pedal_border     = 0
 cable_width      = 4
 
-# 0.35: the signs shine through
-panel_opacity    = 0.35
+# The signs shine through the chain's panel; behind the other panels they are blurred and dimmed, for the text
+panel_opacity    = 0.7
+panel_blur       = 14
+chain_opacity    = 0.35
 
 glow             = 0.75
 glow_size        = 24

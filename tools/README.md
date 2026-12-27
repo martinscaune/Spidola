@@ -10,6 +10,7 @@ Python helpers: measurement scripts (latency, frequency response, noise, CPU loa
 - `passives.py`: matches every resistor, capacitor, ferrite and D2 of the schematic to a JLCPCB part, checks value, package and stock live, and writes the Passives sheet of `hardware/parts-list.xlsx` (about 50 s). Run it again before an order.
 - `part_fields.py`: copies the part numbers and LCSC numbers from `hardware/parts-list.xlsx` into the schematic and the board (about 1 s, KiCad closed). Run it after changing a part in the list.
 - `neon_theme.py`: makes the font and pictures of the Neon theme in `firmware/sim/lab/themes/Neon/` (about 10 s).
+- `marble_theme.py`: makes the fonts and pictures of the Marble theme in `firmware/sim/lab/themes/Marble/` (about 6 s).
 - `lab_shot.py`: draws the lab's window without a screen, with a chosen theme if wanted, and compares it with an earlier picture (about 1 s, after `check.py fw --full`).
 - `check.py`: builds and tests the firmware in `build/check/` and runs KiCad's ERC and DRC, with a short result ending in `OK` or `FAILED`; `fw` or `hw` runs one part, `--full` adds the plugins and the lab (under 10 s without `--full`).
 - `assembly.py`: 3D model of the whole pedal: exports the board with `kicad-cli`, builds the enclosure and panel hardware, writes `mechanical/parts/*.step`, renders `docs/figures/mechanical/assembly-*.png` and `mechanical/viewer/spidola.glb` (for the 3D viewer) (about 13 s; needs KiCad's 3D library, `kicad-packages3d`).

@@ -143,6 +143,7 @@ Tasks moved here from the [roadmap](roadmap.md) when they were done; the progres
 - [x] `fw` Update notice: at most once a day the lab and the plugin ask GitHub for the latest release and show "x.y.z is available" with a link; an off switch; needs the repo to be public (2026-12-09)
 - [x] `fw` Themes for the lab and plugin: colours, shapes, fonts, pictures and glow from a theme folder, chosen in Settings without a rebuild; today's look is the first theme: [themes.md](themes.md) (2026-12-27)
 - [x] `fw` Second built-in theme, Neon: old Japanese neon signs with glow, halation and slow breathing (2026-12-27)
+- [x] `fw` Third built-in theme, Marble: a city carved in white marble, plant green accent, vines on the panels (2026-12-27)
 
 ### Connecting to GitHub
 1. On github.com, open Settings → Emails. Tick **Keep my email addresses private** and copy your `…@users.noreply.github.com` address, so your real email never appears in commits.

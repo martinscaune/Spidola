@@ -4,7 +4,7 @@ A theme is a folder with a text file, `theme.txt`, and, if you like, a few fonts
 
 ## Make your own in five steps
 1. In the lab or the plugin open **Settings → General** and press **Open the themes folder**.
-2. Copy the folder of a built-in theme, for example `Spidola` (colours only) or `Neon` (with a font and pictures). Do not change the built-in folders themselves: the program writes them again, so changes there are lost.
+2. Copy the folder of a built-in theme, for example `Spidola` (colours only), `Neon` (dark, with a font and pictures) or `Marble` (light, with fonts and pictures). Do not change the built-in folders themselves: the program writes them again, so changes there are lost.
 3. Rename the copy, for example to `Night`.
 4. Open `theme.txt` in the copy with a text editor, change some values and save.
 5. In **Settings → General**, pick `Night` in **Theme**. Pick it again after every change to reload it.
@@ -48,7 +48,9 @@ Sizes are in pixels of the window at its normal size. A value outside its range 
 | `panel_rounding`, `control_rounding`, `popup_rounding`, `pedal_rounding` | corners of panels, buttons, pop-ups and pedals; 0 is square | 0 to 30 |
 | `panel_border`, `pedal_border` | border width; 0 is none | 0 to 4 |
 | `cable_width` | thickness of the cables | 1 to 8 |
-| `panel_opacity` | 1 is solid; lower lets the background picture show through | 0 to 1 |
+| `panel_opacity` | the panels with text: 1 is solid; lower lets the background picture show through | 0 to 1 |
+| `panel_blur` | blurs the background picture behind those panels, so the text stays readable; 0 is sharp | 0 to 40 |
+| `chain_opacity` | the same as `panel_opacity`, for the panel with the pedals; it is never blurred | 0 to 1 |
 | `glow` | strength of the halo around pedals that are on, their lights, the band at the top, the name and the tuner's note; 0 is off | 0 to 1 |
 | `glow_size` | how far every halo reaches | 0 to 40 |
 | `control_glow` | strength of the halo around buttons, fields and sliders; 0 is off | 0 to 1 |
@@ -65,6 +67,7 @@ Put the file in the theme's folder and write its name after the `=`. Only the na
 | `background_picture` | .png or .jpg | fills the window; the sides that do not fit are cut off equally |
 | `pedal_picture` | .png or .jpg | a whole pedal, instead of its box and stripe. A pedal is 150 x 96 px; draw it at 300 x 192 |
 | `pedal_light_picture` | .png | drawn over the pedal in its category's colour: paint it white on a transparent background, 300 x 192. It is faint when the pedal is off |
+| `panel_corner_picture` | .png | an ornament over the top left corner of every panel, and turned half round at the bottom right. Draw it at twice its size; the panel's corner lies 24 px in from the picture's left and top edges |
 
 Pictures may be up to 4096 px wide and high, and each file up to 32 MB.
 

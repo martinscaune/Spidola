@@ -27,6 +27,8 @@ namespace {
 
 constexpr const char* THEME_TXT = "theme.txt"; // in a theme's folder; in config_dir() it holds the chosen theme's name
 constexpr int REMEMBER_FRAMES = 60;            // about 1 s: a theme whose font crashes the program is not picked again at the next start
+constexpr float BLUR_WIDTH = 1500.0f;          // px: panel_blur is meant for a window this wide, the size the lab opens with
+constexpr int BLUR_PASSES = 4;                 // of 1-2-1 smoothing on cells of blur / sqrt(BLUR_PASSES / 2) px
 constexpr std::size_t QUOTE_MAX = 32;          // bytes of a bad line shown back, so a message stays one line
 
 constexpr const char* COLOUR_KEYS[] = {
@@ -44,11 +46,13 @@ struct NumberKey {
 constexpr NumberKey NUMBER_KEYS[] = {
     {"font_size", 13, 20},    {"title_size", 30, 60},     {"panel_rounding", 0, 30}, {"control_rounding", 0, 30},
     {"popup_rounding", 0, 30}, {"pedal_rounding", 0, 30}, {"panel_border", 0, 4},    {"pedal_border", 0, 4},
-    {"cable_width", 1, 8},    {"panel_opacity", 0, 1},    {"glow", 0, 1},            {"glow_size", 0, 40},
-    {"control_glow", 0, 1},   {"breathe", 0, 1},          {"breathe_time", 1, 30}};
+    {"cable_width", 1, 8},    {"panel_opacity", 0, 1},    {"panel_blur", 0, 40},     {"chain_opacity", 0, 1},
+    {"glow", 0, 1},           {"glow_size", 0, 40},       {"control_glow", 0, 1},  {"breathe", 0, 1},
+    {"breathe_time", 1, 30}};
 static_assert(std::size(NUMBER_KEYS) == N_COUNT);
 
-constexpr const char* FILE_KEYS[] = {"font", "title_font", "background_picture", "pedal_picture", "pedal_light_picture"};
+constexpr const char* FILE_KEYS[] = {"font", "title_font", "background_picture", "pedal_picture", "pedal_light_picture",
+                                      "panel_corner_picture"};
 static_assert(std::size(FILE_KEYS) == F_COUNT);
 
 const Theme* current = nullptr; // the theme of the window being drawn
@@ -118,6 +122,42 @@ std::string apply_line(const std::string& key, const std::string& value, Theme& 
         return "";
     }
     return "unknown name \"" + key.substr(0, QUOTE_MAX) + "\"";
+}
+
+/// The picture blurred by `blur` px of a BLUR_WIDTH window: averaged into cells and smoothed, so it is small.
+Picture blurred(const Picture& p, float blur) {
+    const float cell = std::max(1.0f, blur / std::sqrt(0.5f * BLUR_PASSES) * float(p.w) / BLUR_WIDTH);
+    Picture out;
+    out.w = std::max(1, int(float(p.w) / cell)), out.h = std::max(1, int(float(p.h) / cell));
+    const std::size_t w = std::size_t(out.w), h = std::size_t(out.h);
+    std::vector<float> sum(w * h * 4), count(w * h);
+    for (std::size_t i = 0; i < p.rgba.size() / 4; ++i) {
+        const std::size_t x = i % std::size_t(p.w) * w / std::size_t(p.w), y = i / std::size_t(p.w) * h / std::size_t(p.h);
+        for (std::size_t c = 0; c < 4; ++c) sum[(y * w + x) * 4 + c] += float(p.rgba[i * 4 + c]);
+        count[y * w + x] += 1.0f;
+    }
+    for (std::size_t i = 0; i < sum.size(); ++i) sum[i] /= count[i / 4];
+    for (int pass = 0; pass < 2 * BLUR_PASSES; ++pass) { // across, then down
+        const std::vector<float> from = sum;
+        const std::size_t step = pass % 2 == 0 ? 4 : 4 * w, n = pass % 2 == 0 ? w : h;
+        for (std::size_t i = 0; i < sum.size(); ++i) {
+            const std::size_t at = i / step % n; // along the line; its ends repeat
+            sum[i] = 0.25f * (from[at > 0 ? i - step : i] + 2.0f * from[i] + from[at + 1 < n ? i + step : i]);
+        }
+    }
+    for (float v : sum) out.rgba.push_back(static_cast<unsigned char>(v + 0.5f));
+    return out;
+}
+
+/// Hands a picture to the renderer.
+ImTextureData* texture(const Picture& p) {
+    ImTextureData* tex = IM_NEW(ImTextureData)();
+    tex->Create(ImTextureFormat_RGBA32, p.w, p.h);
+    std::memcpy(tex->GetPixels(), p.rgba.data(), p.rgba.size());
+    tex->UseColors = true;
+    tex->SetStatus(ImTextureStatus_WantCreate);
+    ImGui::RegisterUserTexture(tex);
+    return tex;
 }
 
 /// Marks a picture for the renderer to free; it stays in `old` until that is done.
@@ -239,6 +279,7 @@ Look::Look(ImFont* lettering, float scale) : scale_(scale), own_lettering_(lette
 
 Look::~Look() {
     for (ImTextureData*& p : pictures_) retire(p, old_);
+    retire(frost_, old_);
     for (ImTextureData* t : old_) {
         ImGui::UnregisterUserTexture(t);
         IM_DELETE(t);
@@ -306,7 +347,8 @@ void Look::load(const std::string& name) {
     io.FontDefault = theme_text_ != nullptr ? theme_text_ : own_text_;
     lettering_ = theme_title_ != nullptr ? theme_title_ : own_lettering_;
 
-    for (FileIndex f : {F_BACKGROUND, F_PEDAL, F_PEDAL_LIGHT}) {
+    retire(frost_, old_);
+    for (FileIndex f : {F_BACKGROUND, F_PEDAL, F_PEDAL_LIGHT, F_CORNER}) {
         retire(pictures_[f], old_);
         std::string bytes;
         if (!file(f, bytes)) continue;
@@ -315,13 +357,8 @@ void Look::load(const std::string& name) {
             report(std::string(FILE_KEYS[f]) + " \"" + theme_.files[f] + "\" is not a PNG or JPEG of at most " + std::to_string(THEME_PICTURE_MAX) + " px");
             continue;
         }
-        ImTextureData* tex = IM_NEW(ImTextureData)();
-        tex->Create(ImTextureFormat_RGBA32, p.w, p.h);
-        std::memcpy(tex->GetPixels(), p.rgba.data(), p.rgba.size());
-        tex->UseColors = true;
-        tex->SetStatus(ImTextureStatus_WantCreate);
-        ImGui::RegisterUserTexture(tex);
-        pictures_[f] = tex;
+        pictures_[f] = texture(p);
+        if (f == F_BACKGROUND && theme_.numbers[N_PANEL_BLUR] > 0.0f) frost_ = texture(blurred(p, theme_.numbers[N_PANEL_BLUR]));
     }
     style(scale_);
 }

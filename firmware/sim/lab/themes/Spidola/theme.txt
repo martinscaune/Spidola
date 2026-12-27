@@ -70,6 +70,8 @@ cable_width      = 3
 
 # 1: solid panels; lower lets the background picture show through
 panel_opacity    = 1
+panel_blur       = 0
+chain_opacity    = 1
 
 # Glow around lit pedals, their lights, the band at the top, the name and the tuner's note: strength 0 to 1, reach in pixels
 glow             = 0
@@ -83,8 +85,9 @@ breathe          = 0
 breathe_time     = 5
 
 # Files in this folder, or nothing. Fonts: .ttf or .otf; pictures: .png or .jpg
-font                =
-title_font          =
-background_picture  =
-pedal_picture       =
-pedal_light_picture =
+font                 =
+title_font           =
+background_picture   =
+pedal_picture        =
+pedal_light_picture  =
+panel_corner_picture =

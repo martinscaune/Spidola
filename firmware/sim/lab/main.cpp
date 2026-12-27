@@ -491,7 +491,7 @@ int main(int argc, char** argv) {
                     break;
                 }
                 ImGui::SameLine();
-                ImGui::TextColored(vec(INK), "CC %d  →  %s %s", midi_map[k].first, midi_map[k].second.effect.c_str(), midi_map[k].second.param.c_str());
+                ImGui::TextColored(vec(INK), "CC %d:  %s %s", midi_map[k].first, midi_map[k].second.effect.c_str(), midi_map[k].second.param.c_str());
                 ImGui::PopID();
             }
             ImGui::Separator();

@@ -1,0 +1,88 @@
+# Marble: a city of the future carved in white marble, with green vines growing over it. To change it, copy this whole
+# folder, give the copy another name and change the copy: this one is written again by the program. Guide: docs/themes.md
+# on github.com/martinscaune/Spidola
+# Its pictures are made by tools/marble_theme.py.
+
+# Surfaces
+background     = f3f2ee
+panel          = fbfaf7
+tile           = fbfaf7
+edge           = 8fa58f
+track          = dcdfd9
+cord           = a9b5a8
+button         = fdfcfa
+hover          = e6eee3
+pressed        = d3e2d0
+row            = dce9d9
+row_hover      = cbdfc8
+line           = cdd5ca
+shadow         = d5d2c8
+
+# Text
+ink            = 18241c
+ink_2          = 36443a
+dim            = 38463c
+on_accent      = ffffff
+
+# Accents
+accent         = 2f7d4a
+cream          = 74561a
+good           = 4f9d5c
+bad            = b3392c
+amp            = 8a6420
+halo           = 7f8f80
+tab            = d9e2d6
+tab_selected   = b4d1b2
+highlight      = 7fb98a
+
+# The beams: the band at the top, the spectrum and the tuner, from the ends to the core
+beam_1         = c3d6be
+beam_2         = 8dbb8c
+beam_3         = 519a63
+beam_4         = 1f7a43
+
+# Pedals, by category: the coloured stones of the inlay
+utility        = 1d7b82
+dynamics       = 8c6a08
+overdrive      = b23427
+distortion     = b43468
+fuzz           = 7540b0
+octave         = 9450ac
+filter         = 4f7a1a
+chorus         = 246ca8
+flanger        = 4a54b0
+phaser         = 1b7f5a
+tremolo        = ad5272
+delay          = ac5716
+rotary         = 865e32
+reverb         = 55707e
+
+# Shapes, in pixels
+font_size        = 16
+title_size       = 54
+panel_rounding   = 10
+control_rounding = 8
+popup_rounding   = 10
+pedal_rounding   = 12
+panel_border     = 2
+pedal_border     = 0
+cable_width      = 5
+
+# The relief shows through the chain's panel; behind the other panels it is blurred and faint, for the text
+panel_opacity    = 0.7
+panel_blur       = 14
+chain_opacity    = 0.35
+
+# On white stone a dark halo is a soft shadow, so the buttons stand out like carved ones
+glow             = 0.4
+glow_size        = 14
+control_glow     = 0.35
+breathe          = 0
+breathe_time     = 5
+
+font                 = Jost.ttf
+title_font           = MarbleTitle.ttf
+background_picture   = city.jpg
+pedal_picture        = pedal.png
+pedal_light_picture  = inlay.png
+panel_corner_picture = vine.png

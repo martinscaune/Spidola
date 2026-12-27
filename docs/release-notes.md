@@ -5,7 +5,7 @@ What is new in each release of the Spīdola Lab and plugin, newest first. Each s
 ## 1.4.0
 
 ### New
-- **Themes:** change the whole look in **Settings → General → Theme**. Built in: **Spidola**, the look you know, and **Neon**, old Japanese neon signs at night.
+- **Themes:** change the whole look in **Settings → General → Theme**. Built in: **Spidola**, the look you know; **Neon**, old Japanese neon signs at night; and **Marble**, a city carved in white marble with green vines.
 - **Make your own theme** with a text editor: copy a theme's folder, change colours, shapes, fonts and pictures, and share it as a zip. The [guide](themes.md) lists every setting.
 
 ### Known issues

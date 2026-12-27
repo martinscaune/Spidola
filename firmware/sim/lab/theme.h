@@ -25,11 +25,11 @@ enum ColourIndex : std::uint8_t {
 /// The numbers of a theme; their names, ranges and order in theme.txt are NUMBER_KEYS in theme.cpp.
 enum NumberIndex : std::uint8_t {
     N_FONT_SIZE, N_TITLE_SIZE, N_PANEL_ROUNDING, N_CONTROL_ROUNDING, N_POPUP_ROUNDING, N_PEDAL_ROUNDING, N_PANEL_BORDER,
-    N_PEDAL_BORDER, N_CABLE_WIDTH, N_PANEL_OPACITY, N_GLOW, N_GLOW_SIZE, N_CONTROL_GLOW, N_BREATHE, N_BREATHE_TIME, N_COUNT
+    N_PEDAL_BORDER, N_CABLE_WIDTH, N_PANEL_OPACITY, N_PANEL_BLUR, N_CHAIN_OPACITY, N_GLOW, N_GLOW_SIZE, N_CONTROL_GLOW, N_BREATHE, N_BREATHE_TIME, N_COUNT
 };
 
 /// The files a theme may bring, each a plain file name in its folder; "" for none.
-enum FileIndex : std::uint8_t { F_FONT, F_TITLE_FONT, F_BACKGROUND, F_PEDAL, F_PEDAL_LIGHT, F_COUNT };
+enum FileIndex : std::uint8_t { F_FONT, F_TITLE_FONT, F_BACKGROUND, F_PEDAL, F_PEDAL_LIGHT, F_CORNER, F_COUNT };
 
 /// One theme as its theme.txt says it.
 struct Theme {
@@ -85,8 +85,10 @@ public:
     /// What was wrong with the theme's files, for the user; "" if nothing.
     const std::string& problem() const { return problem_; }
     ImFont* lettering() const { return lettering_; }
-    /// The picture for F_BACKGROUND, F_PEDAL or F_PEDAL_LIGHT, or null.
+    /// The picture for F_BACKGROUND, F_PEDAL, F_PEDAL_LIGHT or F_CORNER, or null.
     ImTextureData* picture(FileIndex f) const { return pictures_[f]; }
+    /// The background picture blurred, to lie behind the panels with text; null without a picture or blur.
+    ImTextureData* frost() const { return frost_; }
 
 private:
     void load(const std::string& name);
@@ -98,6 +100,7 @@ private:
     ImFont *own_text_, *own_lettering_, *lettering_;
     ImFont *theme_text_ = nullptr, *theme_title_ = nullptr; // from the theme's files
     ImTextureData* pictures_[F_COUNT] = {};
+    ImTextureData* frost_ = nullptr;
     std::vector<ImTextureData*> old_; // replaced pictures the renderer still has to free
 };
 

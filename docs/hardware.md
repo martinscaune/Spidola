@@ -249,6 +249,8 @@ What this means for us:
 ### 3.7 PCB: outline, mounting and design rules
 - **Board:** one solid board, one KiCad project (owner, 2026-12-27). 4 layers, 1.6 mm, 135 × 86.8 mm (panel x 5–140, y 4.2–91 mm from the lid's top-left corner), 3 mm corner radius at the front, 6.2 mm notches with 2 mm rounded corners around the lid's screw posts at the back, under the display, knobs and buttons of the 1590XX lid.
 - **Logo:** SPĪDOLA, 29 × 4.1 mm, in the silkscreen of the bottom side at panel (21.5, 76), next to the OUT jack; it shows when the bottom cover is off (owner, 2026-12-27).
+- **Part names in the silkscreen** (owner, 2026-12-27): each sits next to its own part, clear of pads, outlines and other names, at 1.0 mm (the smallest JLCPCB prints well). ICs, connectors, diodes, transistors, test points and all other larger parts have one. 30 resistors and capacitors in the dense areas have none; their names are on the B.Fab layer.
+  - Remaining DRC warnings, all harmless: 6 × the stock jack outlines (J6, J7, J8) run past the board edge, where the fab cuts them off; 10 × "footprint does not match" (D1, electrolytic capacitors), 0.02 µm of rounding on the drawing layer from turning the parts to the bottom.
 - **Edge gap** (owner, 2026-12-27): every part except the back connectors is at least 2.5 mm from the board edge (pads and body), the footswitch LEDs 2.3 mm.
 - **Sides:** all machine-placed parts on the bottom, so JLCPCB's Economic assembly (one side only) is enough. On top only parts that are easy to solder by hand: the FH28 display connector and the footswitch LEDs (0805), besides the encoders and buttons.
   - Assembly prices (JLCPCB price page, read 2026-12-27): Economic $9.71 per order for setup and stencil; Standard $33.77 for one side, $67.54 for both, plus a handling fee from $14.93. Extended parts cost $3.07 per type (Economic) or $1.53 (Standard).
@@ -260,6 +262,9 @@ What this means for us:
   - Decoupling capacitors at their pins: 3.5 mm on average, 8.8 mm at most, pad centre to pad centre.
 - **Back wall** (IO sheet of `Spidola_V1`), bottom side: RETURN J7 (x 21), SEND J6 (x 41.4), EXP J8 (x 72), USB-C J2 (x 87.5), DC J1 (x 101). The jack shoulders sit at y 3.2, about 0.5 mm behind the wall.
   - Wall openings: 12.2 mm for the three jacks and the DC plug, 13 × 7 mm for USB-C, so that the plug bodies go in. The DC jack's sleeve contact is 7.4 mm behind its face and the face 2.7 mm inside the box: with a tight hole a 9.5 mm plug might not reach it. Try the usual plugs on the first box.
+  - **Port seal** (owner, 2026-12-27): one 3D-printed part, 27.2 × 17 mm, 0.45 cm³ ([STEP](../mechanical/parts/port-seal.step)), closes the gaps around USB-C and DC. It fills the USB-C opening up to a slot 0.2 mm larger than the connector on each side, and closes the DC hole around the jack body.
+    - Push it onto the two connectors before the board goes into the box; the wall and the board edge then hold it, without glue. Print it with the back face down, no supports, in the frame's material.
+    - It ends 1.5 mm in front of the USB-C connector; a fully inserted plug stays 1.85 mm away (GCT drawing). Smallest gap to the connectors and the board 0.1 mm, to the wall 0.2 mm.
   - USB-C and DC are 13.5 mm apart, so a USB plug with the largest allowed overmold (12.35 mm wide) fits beside the DC plug.
   - The sleeves of SEND and RETURN join the common ground plane. The supply and USB return through the solid ground plane under their own tracks.
   - With nothing plugged into RETURN, its switch contact connects it to SEND, so an unused FX loop passes the signal.
@@ -272,7 +277,7 @@ What this means for us:
 - **IN and OUT:** REAN NYS229 panel jacks (6.35 mm mono, open frame) on the side walls, 10.2 mm holes at y 52, 23.2 mm under the top face, wired to 2.54 mm pads: IN J4 at (111, 71), OUT J5 at (39, 66).
   - Their brass bushing is the sleeve and connects the box to GND: scrape paint off the inside around the hole.
   - They sit between the encoder pins and the button pins, with the tip spring towards the footswitches. Clearances: 1.2 mm to the board, 1.0 mm to the cover's lip, 5.5 mm from an inserted plug to the encoder pins.
-- **Stack-up (proposal):** board top 8.6 mm under the lid inside: the display glass (6 mm folded FPC + 2.5 mm module) stays 0.1 mm off the lid, and the PEC11R keeps 5.6 mm of thread for the 2.25 mm lid, washer and nut. Under the top face: back jack axes 20.6 mm (Neutrik: 8.14 mm under the board, measured on Neutrik's STEP model), DC 18.9 mm, USB-C 14.1 mm. To be confirmed with the footswitch samples.
+- **Stack-up (proposal):** board top 8.6 mm under the lid inside: the display glass (6 mm folded FPC + 2.5 mm module) stays 0.1 mm off the lid, and the PEC11R keeps 5.6 mm of thread for the 2.25 mm lid, washer and nut. Under the top face: back jack axes 20.6 mm (Neutrik: 8.14 mm under the board, measured on Neutrik's STEP model), DC 18.9 mm, USB-C 14.2 mm (GCT drawing). To be confirmed with the footswitch samples.
 - **Mounting:**
   - The encoder nuts, the three jack ferrules and the support frame hold the board. Tighten them all with the board in place, so nothing is bent.
   - Footswitch stomps go into the lid through the footswitch nut, not into the board. The tact buttons push the board down a little; the encoders 22 mm away take that.

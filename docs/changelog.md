@@ -240,3 +240,5 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
   - **Support frame** (owner): now a ring from wall to wall that places itself, 10.9 cm³, chamfered, smooth boss feet. STEP, renders and viewer redone.
   - **Logo** (owner): SPĪDOLA in the silkscreen on the bottom side; new footprint `Logo_Spidola` from `tools/kicad_parts.py`.
   - **Board routed** (owner): 5.31 m of track, 897 vias, new net classes and layer stack-up ([hardware.md](hardware.md) §3.7). DRC: 0 unrouted, 0 unexpected errors; `tools/check.py` now fails on unrouted connections.
+  - **Port seal** (owner): new printed part `port-seal.step` closes the gaps around USB-C and DC; USB-C axis corrected by 0.1 mm to GCT's drawing. STEP, renders and viewer redone.
+  - **Silkscreen tidied** (owner): 225 part names placed anew, 30 hidden; outline of the DC jack ends at the board edge. Silkscreen warnings 309 → 6. Tracks, pads, planes and placement unchanged.

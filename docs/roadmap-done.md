@@ -65,6 +65,8 @@ Tasks moved here from the [roadmap](roadmap.md) when they were done; the progres
 - [x] `hw` IN/OUT panel jacks chosen: REAN NYS229 (2026-12-27)
 - [x] `mech` Encoder slots in the panel template (owner) and a printed support frame (owner's idea) in `tools/assembly.py` (2026-12-27)
 - [x] `hw` Layout: all connections routed, planes, filled areas, net classes and the logo (2026-12-27)
+- [x] `hw` Silkscreen: part names placed clear of pads and each other (2026-12-27)
+- [x] `mech` Printed seal around the USB-C and DC connectors (2026-12-27)
 - [x] `hw` Layer stackup JLC04161H-7628 in the board file (2026-12-27)
 - [x] `hw` Mounting holes moved to the corners: front-left, front-right, back-right (owner, 2026-12-22)
 - [x] `hw` 3D model on every footprint: rough models for the 5 stock parts KiCad's 3D library lacks (2026-12-22)

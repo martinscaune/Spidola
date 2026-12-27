@@ -173,8 +173,9 @@ def cliff_fc68148():
     items = [tht(1, 0, 0, pw, ph, slot, "rect"), tht(3, p3, 0, pw, ph, slot, "oval"), tht(2, p2, p2y, ph, pw, slot[::-1], "oval"),
              rect(rear, -w / 2, front, w / 2, "F.Fab", FAB_W)]
     s, yb = SILK_GAP, w / 2 + SILK_GAP
-    items += [line(rear - s, yb, front + s, yb, "F.SilkS", SILK_W), line(front + s, -yb, front + s, yb, "F.SilkS", SILK_W),
-              line(p2 + ph / 2 + 0.3, -yb, front + s, -yb, "F.SilkS", SILK_W), line(rear - s, -yb, p2 - ph / 2 - 0.3, -yb, "F.SilkS", SILK_W),
+    end = front - 1.5                            # silk stops here: the front overhangs the board edge by 1 mm
+    items += [line(rear - s, yb, end, yb, "F.SilkS", SILK_W), line(p2 + ph / 2 + 0.3, -yb, end, -yb, "F.SilkS", SILK_W),
+              line(rear - s, -yb, p2 - ph / 2 - 0.3, -yb, "F.SilkS", SILK_W),
               line(rear - s, -yb, rear - s, -ph / 2 - 0.35, "F.SilkS", SILK_W), line(rear - s, ph / 2 + 0.35, rear - s, yb, "F.SilkS", SILK_W),
               courtyard(min(rear, -pw / 2), p2y - pw / 2, front, w / 2)]
     write_footprint(name, "Cliff FC68148 DC-10A DC power jack 5.5x2.1 mm, horizontal, slotted pins (https://www.cliffuk.co.uk/products/dcconnectors/FC68148.pdf)",

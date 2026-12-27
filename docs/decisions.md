@@ -125,3 +125,5 @@ Who decided what, and when, so that decisions are not undone by accident. When a
 | 2026-12-27 | **SPĪDOLA logo** on the bottom side of the board, below the OUT jack. | owner |
 | 2026-12-27 | **The developer routes the board, the owner reviews it.** Replaces "the owner does the layout" (2026-12-22). Priority: digital, then audio, then power. | owner |
 | 2026-12-27 | **Layers: signals + GND / 3V3_D and GND plane / solid GND / signals + GND.** The owner's first idea, GND on both inner layers, left no room for the 3V3_D connections. Replaces the layer proposal in `hardware.md`. | proposed by the developer (owner left the choice open), owner to review |
+| 2026-12-27 | **Printed seal around USB-C and DC** instead of open gaps. The wall openings stay 13 × 7 mm and 12.2 mm, so that the plugs still go in fully. | owner; shape by the developer |
+| 2026-12-27 | **Silkscreen:** a part name that has no clear place is hidden; larger parts always keep theirs. | owner |

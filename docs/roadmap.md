@@ -10,10 +10,10 @@ The owner's six goals, as phases. Open tasks only; finished ones are in [roadmap
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (110/161 tasks)
+Overall      ████████████████████▋░░░░░░░░░┃░░░░░░░░░░┃  69 % of v1 (112/163 tasks)
 Software     █████████████████████▋░░░░░░░░┃░░░░░░░░░░┃  72 % of v1 (41/57 tasks)
-Hardware     ████████████████████▊░░░░░░░░░┃░░░░░░░░░░┃  69 % of v1 (43/62 tasks)
-Enclosure    ████████████████████░░░░░░░░░░┃░░░░░░░░░░┃  67 % of v1 (12/18 tasks)
+Hardware     █████████████████████░░░░░░░░░┃░░░░░░░░░░┃  70 % of v1 (44/63 tasks)
+Enclosure    ████████████████████▌░░░░░░░░░┃░░░░░░░░░░┃  68 % of v1 (13/19 tasks)
 Open source  ████████████████████▋░░░░░░░░░┃░░░░░░░░░░┃  69 % of v1 (11/16 tasks)
 ```
 *Counted from the tasks below and in [roadmap-done.md](roadmap-done.md) by `tools/roadmap_progress.py`; each task counts the same. The v2 stretch fills once its tasks are listed ([versions.md](versions.md)).*
@@ -59,7 +59,7 @@ In order; the first three block the PCB.
 - [ ] `hw` `[owner]` Use KiCad's own footprints for the parts that had SnapEDA ones: AO3407A → `Package_TO_SOT_SMD:SOT-23` and the TVS (now SMAJ18A) → `Diode_SMD:D_SMA` are in the schematic; LMR51430 (DDC) → `Package_TO_SOT_SMD:TSOT-23-6` (checked against TI's DDC land 2026-12-22; the schematic still has SOT-23-6)
 - [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down. Pages checked against the datasheets, fixes applied, ERC clean, budget updated (2026-12-27); open: the stock footprints, and the pin map once the pedal firmware exists
 - [ ] `hw` `[owner]` Review the routed board (2026-12-27)
-- [ ] `mech` `[owner]` Print the support frame (`mechanical/parts/support-frame.step`) once the panel-to-board distance is confirmed; buy M3 × 5.7 mm heat-set inserts and M3 × 6 screws
+- [ ] `mech` `[owner]` Print the support frame and the port seal (`mechanical/parts/support-frame.step`, `port-seal.step`) once the panel-to-board distance is confirmed; buy M3 × 5.7 mm heat-set inserts and M3 × 6 screws
 - [ ] `hw` DRC (0 unexpected errors and 0 unrouted since 2026-12-27; repeat before the order), and a 3D check against the enclosure STEP (`tools/assembly.py` gives the rough one now)
 - [ ] `mech` Enclosure drawing: hole positions from the front-panel layout, STEP export, 1:1 drill template (PDF and DXF)
 - [ ] `hw` Fab outputs and a JLCPCB assembly quote

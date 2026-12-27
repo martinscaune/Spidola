@@ -43,13 +43,17 @@ TOL = 0.1                  # mm: manufacturing tolerance, added per side to ever
 GAP = 8.5 + TOL            # mm: board top to lid inside: display glass height (6 mm FPC fold + 2.5 mm module); leaves 5.6 mm encoder thread
 BOARD_T = 1.6              # mm
 ZB = -(TOP + GAP + BOARD_T)   # board bottom
-NMJ_AXIS, DC_AXIS, USB_AXIS = 8.14, 6.4, 1.63   # mm below the board: Neutrik STEP model, Cliff drawing, USB4105 model
+NMJ_AXIS, DC_AXIS, USB_AXIS = 8.14, 6.4, 1.73   # mm below the board: Neutrik STEP model, Cliff drawing, GCT drawing
 SIDE_JACK_Y = 52.0         # panel y of IN (right wall) and OUT (left wall): between the encoder pins and the button pins
 SIDE_JACK_Z = -23.2        # mm: middle of the space between the board and the cover lip (the jack flange is 19 mm)
 SUPPORTS = [(9, 87), (136, 87), (130, 10.5)]   # H1-H3
 FRAME_PLAY = 0.1 + TOL     # mm: between the support frame and the inside walls, per side
 FRAME_T, BOSS_R = 3.0, 5.0       # mm: support frame thickness; boss radius (2.7 mm of plastic around the insert)
 INSERT_R, INSERT_DEPTH = 2.0, 6.7   # mm: hole for an M3 x 5.7 heat-set insert (4.6 mm outside), 1 mm deeper than the insert
+USB_HOLE = (13.0, 7.0)     # mm: USB-C wall opening, so that the largest allowed plug body (12.35 x 6.5 mm) goes in
+SEAL = (81.45, 108.6, -26.3, -9.3)   # mm: outline of the printed port seal, panel x and z; its left edge touches the EXP jack
+SEAL_USB, SEAL_DC, SEAL_BACK = 1.7, 3.25, 4.1   # panel y of its visible faces and its back (board edge: 4.2). USB: 1.5 mm in front of the connector,
+                           # a plug body stays 1.85 mm away (GCT drawing); DC: level with the jack, so that the plug seats fully
 ENC_LEN, KNOB_D, KNOB_H = 26.5, 15.0, 14.0   # mm: PEC11R shaft end above the board; knob size
 B3F_H = 7.3                # mm: B3F-40xx plunger top above the board
 LED_H = 1.1                # mm: 0805 LED top above the board
@@ -158,7 +162,7 @@ def enclosure(holes, win, jacks):
             body = body.cut(box(cx - r, cx + r, cy, cy + slot, -TOP - 1, 1)).cut(cyl(cx, cy + slot, r, -TOP - 1, 1))
     for name, (jx, jz, r) in jacks.items():   # the DC and USB-C openings let the plug's body in
         body = body.cut(ybar(jx, jz, r, -1, 8) if r else
-                        cq.Workplane("XZ").rect(13.0, 7.0).extrude(9).edges("|Y").fillet(3.4).translate((jx, 1, jz)))
+                        cq.Workplane("XZ").rect(*USB_HOLE).extrude(9).edges("|Y").fillet(3.4).translate((jx, 1, jz)))
     for x1, x2 in ((-1, 8), (W - 8, W + 1)):
         body = body.cut(xbar(SIDE_JACK_Y, SIDE_JACK_Z, 5.0 + TOL, x1, x2))
     pocket = taper(137.07, 112.78, 1.5, 137.07, 112.78, 1.5, COVER_WEB - H, LIP - BODY_H).cut(posts(6.6, COVER_WEB - H, LIP - BODY_H))
@@ -195,6 +199,21 @@ def support_frame():
     return f
 
 
+def port_seal(jacks):
+    """3D-printed plate between the back wall and the board edge: closes the wall openings around the USB-C and DC connectors."""
+    x1, x2, z1, z2 = SEAL
+    wall = [CY - (IN_TOP[1] + (IN_OPEN[1] - IN_TOP[1]) * (-z - TOP) / (BODY_H - TOP)) / 2 + FRAME_PLAY for z in (z1, z2)]
+    f = (cq.Workplane("YZ").polyline([(-wall[0], z1), (-SEAL_BACK, z1), (-SEAL_BACK, z2), (-wall[1], z2)]).close()
+         .extrude(x2 - x1).translate((x1, 0, 0)).edges("|Y").fillet(2.0))
+    (ux, uz, _), (dx, dz, dr) = jacks["USB"], jacks["DC"]
+    b = FRAME_PLAY
+    slab = lambda w, h, r, y1, y2: cq.Workplane("XZ").rect(w, h).extrude(y2 - y1).edges("|Y").fillet(r).translate((ux, -y1, uz))
+    f = f.union(slab(USB_HOLE[0] - 2 * b, USB_HOLE[1] - 2 * b, 3.2, SEAL_USB, 2.9).edges(">Y").chamfer(0.3))   # fills the USB-C opening
+    f = f.cut(slab(8.94 + 2 * b, 3.16 + 2 * b, 1.5, 0, 9))      # slot: USB4105 shell, GCT drawing
+    f = f.cut(ybar(dx, dz, dr + 0.2, 0, SEAL_DC))
+    return f.cut(box(dx - 4.5 - b, dx + 4.5 + b, 0, 9, dz + DC_AXIS - 11.0 - b, dz + DC_AXIS + b))   # DC jack body: 9 x 11 mm, Cliff drawing
+
+
 def hardware(holes, jacks):
     """Panel hardware, rough: (assembly group, colour) -> shapes."""
     parts = {}
@@ -216,6 +235,7 @@ def hardware(holes, jacks):
         else:                # tact button: plain cap, pressed onto the plunger from outside
             add("caps", "knob", cyl(cx, cy, r - 0.35, ZB + BOARD_T + B3F_H, 1.5).edges(">Z").fillet(0.8))
     add("frame", "frame", support_frame())
+    add("seal", "jack", port_seal(jacks))
     for sx, sy in SUPPORTS:   # M3 x 6 screws from below, into brass inserts
         add("screws", "metal", cyl(sx, sy, 2.75, ZB - 2.0, ZB), cyl(sx, sy, 1.45, ZB, ZB + 4.0))
     for sx, sy in cover_screws():   # 6-32 screws
@@ -426,6 +446,7 @@ def main():
     cq.exporters.export(body, str(PARTS / "enclosure-1590XX-drilled.step"))
     cq.exporters.export(cover, str(PARTS / "enclosure-1590XX-base.step"))
     cq.exporters.export(parts["frame", "frame"][0], str(PARTS / "support-frame.step"))
+    cq.exporters.export(parts["seal", "jack"][0], str(PARTS / "port-seal.step"))
     hw = cq.Assembly()
     for (group, colour), shapes in parts.items():
         for i, s in enumerate(shapes):

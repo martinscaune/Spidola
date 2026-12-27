@@ -100,7 +100,7 @@ const $ = id => document.getElementById(id);
 const STEPS = [
   ["Bare circuit board", "One solid board, 135 × 86.8 mm. The notches at the back leave room for the screw posts of the box.", 2.5, [-25, 48, 85, 0]],
   ["Small parts on the underside", "The factory places these on one side only. The processor and memory sit in the middle, under the screen.", 5, [-20, 50, 85, 6]],
-  ["Jacks along the back edge", "Return, send, expression and power are soldered by hand, next to the USB-C port.", 4.5, [-28, 36, 90, 10]],
+  ["Jacks along the back edge", "Return, send, expression and power are soldered by hand, next to the USB-C port. A printed seal closes the gaps around USB-C and power.", 4.5, [-28, 36, 90, 10]],
   ["Encoders, buttons and LEDs", "Turn the board over. Three encoders, two buttons, two footswitch LEDs and the screen connector go on top.", 5, [-28, 40, 92, 18]],
   ["Screen", "It lies on the board. Its flat cable folds under and plugs into the connector.", 4, [-25, 44, 90, 14]],
   ["Support frame into the box", "The box lies upside down. A 3D-printed ring with threaded inserts goes in with epoxy: pushed down onto the lid, the walls and screw posts put it in the right place.", 7, [-24, 50, 112, 14]],
@@ -121,6 +121,7 @@ const KEYS = {
   pcb: [[0, 0, 0, 0]],
   smd: drop(2, .3, .85, 0, -45, 0),
   jacks: drop(3, .1, .8, 0, -50, 0),
+  seal: drop(3, .72, .98, 0, 0, -45),
   controls: drop(4, .35, .9, 0, 45, 0),
   display: drop(5, .1, .8, 0, 50, 0),
   frame: drop(6, .5, .88, 0, -70, 0),
@@ -140,15 +141,15 @@ const KEYS = {
   cover: drop(10, .05, .5, 0, -60, 0),
   coverscrews: drop(10, .5, .95, 0, -45, 0),
 };
-const BOARD = ["pcb", "smd", "jacks", "controls", "display"];
+const BOARD = ["pcb", "smd", "jacks", "seal", "controls", "display"];
 const CARRY = [[at(6, 0), 0, 0, 0], [at(6, .2), 400, 0, 0], [at(7, 0), 400, -95, 3], [at(7, .22), 0, -95, 3], [at(7, .6), 0, 0, 3], [at(7, .74), 0, 0, 0]];   // board aside while the frame is glued, then into the box
 const FLIP = [[0, 0], [at(2, 0), 0], [at(2, .3), 1], [at(4, 0), 1], [at(4, .35), 0], [at(6, 0), 0], [at(6, .25), 1], [at(8, 0), 1], [at(8, .22), 0],
   [at(9, 0), 0], [at(9, .2), 1], [at(11, 0), 1], [at(11, .7), 0]];   // 1 = upside down
 const APART = { knobs: [0, 62, 0], nuts: [0, 42, 0], switchnuts: [0, 42, 0], pipes: [0, 32, 0], caps: [0, 32, 0], frame: [0, -45, 0], display: [0, -68, 0], controls: [0, -92, 0],
-  pcb: [0, -108, 0], smd: [0, -124, 0], jacks: [0, -138, 0], screws: [0, -165, 0], switches: [0, -62, 0], injack: [30, 0, 0], outjack: [-30, 0, 0], innut: [45, 0, 0], outnut: [-45, 0, 0],
+  pcb: [0, -108, 0], smd: [0, -124, 0], jacks: [0, -138, 0], seal: [0, -138, -25], screws: [0, -165, 0], switches: [0, -62, 0], injack: [30, 0, 0], outjack: [-30, 0, 0], innut: [45, 0, 0], outnut: [-45, 0, 0],
   ferrules: [0, 0, -35], cover: [0, -195, 0], coverscrews: [0, -220, 0] };   // mm at full "pull apart"
 const TOGGLES = { "Box": ["case"], "Bottom cover": ["cover", "coverscrews"], "Knobs, caps and nuts": ["knobs", "caps", "nuts", "pipes"], "Footswitches": ["switches", "switchnuts"],
-  "Side and back jacks": ["injack", "outjack", "innut", "outnut", "ferrules", "jacks"], "Screen": ["display"], "Support frame": ["frame", "screws"], "Circuit board": ["pcb", "smd", "controls"] };
+  "Side and back jacks": ["injack", "outjack", "innut", "outnut", "ferrules", "jacks", "seal"], "Screen": ["display"], "Support frame": ["frame", "screws"], "Circuit board": ["pcb", "smd", "controls"] };
 const VIEWS = { "Angle": null, "Top": [0, 89], "Front": [0, 4], "Back": [180, 12], "Side": [90, 4], "Below": [-20, -50] };   // azimuth and elevation on the pedal, deg; null = the step's own camera
 const CENTRE = [72.5, -18, 60.5];   // mm: middle of the box, also the axis it is turned about
 const FADE = 0.4;                   // s: a new part fades in

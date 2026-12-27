@@ -30,7 +30,7 @@ pin,port_pin,net,function,af,dir,block,notes
 29,PC3_C,,spare,,,Spare,Analog-switch pad: avoid for digital use. Free; leave unconnected (firmware sets analog mode). Can do: SPI2_MOSI
 30,VDD,3V3_D,Power,,Power,Power,100 nF at each VDD pin + one 4.7 µF for the package (AN4938 §2.2)
 31,VSSA,GND,Power,,Power,Power,Ground plane
-32,VREF+,3V3_A_MCU,Power,,Power,Power,ADC/DAC reference: tie to VDDA through a 0 Ω star point (AN4938 reference design); keep VREF+ ≤ VDDA
+32,VREF+,VREFP_MCU,Power,,Power,Power,ADC/DAC reference: tie to VDDA through a 0 Ω star point (AN4938 reference design); keep VREF+ ≤ VDDA
 33,VDDA,3V3_A_MCU,Power,,Power,Power,"3V3_D through a ferrite bead (as in AN4938's reference design), 1 µF + 100 nF (AN4938 §2.2)"
 34,PA0,ENC_VOL_A,TIM5_CH1,AF2,In,Controls,"VOLUME knob, TIM5 encoder mode"
 35,PA1,ENC_VOL_B,TIM5_CH2,AF2,In,Controls,VOLUME knob

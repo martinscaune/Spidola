@@ -9,7 +9,7 @@ How the code is organised, how to add an effect, and how to run effects on the P
 | `firmware/effects/<name>/` | one folder per effect, plus `CMakeLists.txt`, the one place effects are registered | no |
 | `firmware/platform/host/` | PC helpers (denormal flushing) | PC only |
 | `firmware/platform/plugin/` | DPF wrapper: the Spidola plugin (the lab's screen and chain in a DAW); optionally every effect as its own plugin | PC only |
-| `firmware/platform/<board>/` | later: the dev board and the pedal (audio driver, controls, display, USB) | yes |
+| `firmware/platform/<board>/` | later: the pedal (audio driver, controls, display, USB) | yes |
 | `firmware/sim/` | `spidola-sim`, the WAV simulator, and the shared chain parser | PC only |
 | `firmware/sim/lab/` | `spidola-lab`, the graphical test bench with live audio; its screen (`lab_ui.*`) is shared with the plugin | PC only |
 | `firmware/tests/` | host tests: the core, and every registered effect | PC only |
@@ -57,7 +57,7 @@ A step-by-step walk-through with a worked example: [tutorial-first-effect.md](tu
    - finite output for silence, an impulse, a sine, noise and a square wave, at default, all-minimum and all-maximum settings;
    - output below +36 dBFS;
    - bypass passes the signal unchanged;
-   - CPU time per block (on the PC; the pedal's number comes from the dev board).
+   - CPU time per block (on the PC; the pedal's number comes from the first board).
 4. Listen: run a WAV file through it with `spidola-sim`, or load `spidola-<name>` in a DAW.
 
 ## 4. The engine
@@ -129,7 +129,7 @@ The chain is mono, as on the pedal. A stereo effect also writes a **side signal*
   - A2 full: 120–240 %, does not fit;
   - A2 small: about 20–40 %, should fit.
 
-  To be measured on the dev board (versions.md, Q16).
+  To be measured on the first board (versions.md, Q16).
 - **Knobs:** Input (dB, into the model) and Level (dB), plus on/off. If the file states its loudness, the output is levelled to −18 dB, as NAM's plugin does.
 - **Changes are click-free:** a new model, or switching on, keeps the dry sound until the model's history is full, then fades in over 10 ms. That is 85 ms for A1 standard and 132 ms for the owner's A2 capture. Switching off fades out and then uses no CPU. The model is handed over through an atomic pointer.
 - **Memory:** 1.5 MB of SDRAM for the largest model we run (`AMP_MEM_FLOATS`).
@@ -161,7 +161,7 @@ The chain is mono, as on the pedal. A stereo effect also writes a **side signal*
 - **Method:** YIN (de Cheveigné and Kawahara, JASA 111(4), 2002), written from the paper. On 4096 samples (85 ms): average sample pairs down to 24 kHz; find the first dip of the normalised difference function below 0.15 (lags for 40 Hz to 1.4 kHz, a bass's low E to a guitar's 22nd fret on the high E); then refine the period at the full 48 kHz with a parabola through three difference values, because at high notes the 24 kHz period is only ~24 samples and a parabola there is off by ~2 cents.
 - **Note:** the nearest equal-tempered note to A4 = 440 Hz (the standard, ISO 16), with sharps. The reference can be set from 415 to 466 Hz.
 - **Gate:** below −60 dBFS RMS, or without a clear dip (noise), it shows no note.
-- **Accuracy and cost:** `core_test` checks tones from 41 Hz to 988 Hz within 1 cent (all found within 0.01 Hz), and silence and noise give no note. One estimate takes 0.77 ms on the development PC, once per screen frame; pedal numbers come with the dev board.
+- **Accuracy and cost:** `core_test` checks tones from 41 Hz to 988 Hz within 1 cent (all found within 0.01 Hz), and silence and noise give no note. One estimate takes 0.77 ms on the development PC, once per screen frame; pedal numbers come with the first board.
 
 ## 5. The effects
 Each one models a well-known pedal or studio unit: two per kind of effect, and its name says what kind it is, from published circuit analyses where one exists. The names are our own; the pedals they model are named only to say what is modelled, and those names are trademarks of their owners. Names too close to a product's name were changed on 2026-12-09 (Dyno Comp, Centaur, Screamer, Face Fuzz, Muff, Octavia, CE Chorus, Mistress, Phase 90); the ids stayed, so presets keep working. `gain` (Level) is also the template for new effects.
@@ -214,7 +214,7 @@ Each one models a well-known pedal or studio unit: two per kind of effect, and i
 - **Reverb tails (RT60):** Room 1.3 s, Spring 0.8 s, Plate 3.1 s (4.2 s at decay 100 %).
 - **Compressors:** a 20 dB step at the input comes out as 5.5 dB (Squash Comp) and 7.4 dB (Smooth Comp).
 - **Wah:** peak at 346 Hz, 907 Hz and 2140 Hz with the pedal at 0, 50 and 100 %.
-- **CPU on the development PC:** 0.05–2.3 µs per 32-sample block, at most 0.35 % (Vibe). Pedal numbers come with the dev board.
+- **CPU on the development PC:** 0.05–2.3 µs per 32-sample block, at most 0.35 % (Vibe). Pedal numbers come with the first board.
 
 **Circuit models.** `core/dsp.h` has the shared parts:
 - `OnePole` for RC networks, and `Biquad` (peak, high shelf);
@@ -297,7 +297,7 @@ Compressors and drives raise the hiss along with soft notes: −70 dBFS of hiss 
 - **Settings** (key **comma**, Ctrl+comma or Cmd+comma, or the **Settings** button in the footer): **Audio** (input and output, the backend, **Look for interfaces again**), **MIDI**, **Keys** (every key and mouse action) and **General** (the theme, see [themes.md](themes.md); update check; the settings folder).
 - **Interface re-check:** without audio the lab tries again every `AUDIO_RETRY_S` (3 s), in the background (on Windows on the window's thread, because an ASIO driver belongs to the thread that loads it; the window may pause briefly), so an interface plugged in later is found without a restart; the input and output chosen before are kept if they are still there. A stuck PipeWire is not retried (it needs a restart by hand). With audio running, **Look for interfaces again** in Settings reopens the audio, for a second interface on Windows or macOS (JACK lists new ports by itself).
 - **MIDI** (`core/midi.h`, `sim/lab/midi_port.*`, RtMidi; ALSA on Linux, Core MIDI on macOS, Windows MM): one input port and a channel (or Omni). Program change *n* plays preset loop entry *n* + 1; **Learn** maps a control change to the knob moved last (the first pedal of that type in the chain; the light maps to on/off); the MIDI clock sets the tempo (average over one quarter note, dropped after 0.5 s without ticks). Messages pass from the MIDI thread to the window through a lock-free queue of 64; the knobs then change as if moved by hand. Kept in `midi.txt`. On Linux the lab builds without MIDI if the ALSA headers are missing.
-- **Send to pedal** (beside Clear): saves the chain on the pedal under the name in the preset box ("Lab" if empty) and plays it, over USB ([usb-protocol.md](usb-protocol.md)). Tested against a simulated pedal (the real control code on a pseudo-terminal); the pedal's USB side comes with the dev board.
+- **Send to pedal** (beside Clear): saves the chain on the pedal under the name in the preset box ("Lab" if empty) and plays it, over USB ([usb-protocol.md](usb-protocol.md)). Tested against a simulated pedal (the real control code on a pseudo-terminal); the pedal's USB side comes with the first board.
 - **Screenshots:** `spidola-lab --screenshot out.bmp --file guitar.wav <chain>` renders the window without audio; the file runs through the chain once, so the spectrum shows it.
 - **Latency:** PipeWire's default cycle is 1024 frames (21 ms); buffered about three times, that is ≈ 64 ms. While it runs, the lab asks PipeWire for 64-frame cycles (`PIPEWIRE_QUANTUM=64/48000`), and PipeWire goes back to normal when the lab closes. The top of the window shows the cycle actually in use. Start the lab with `PIPEWIRE_QUANTUM=128/48000` in front of the command for a different size.
 - **Same delay as the pedal:** when the cycle is a multiple of 32 frames (PipeWire's always are), the lab adds no delay of its own. The latency shown is the interface's and PipeWire's.
@@ -330,7 +330,7 @@ build/sim/spidola-sim guitar.wav out.wav gain level=6 fx_loop
 - **The sound is identical to the pedal's.** The plugin cuts the host's buffers into 32-sample blocks.
 - **The plugin adds those 32 samples (0.67 ms) as latency** and reports it to the host.
 - **Total latency on the PC is the interface's** (Focusrite: a few ms; see [versions.md](versions.md) §4) plus those 0.67 ms.
-- **PC CPU numbers are not the pedal's.** Measure on the dev board.
+- **PC CPU numbers are not the pedal's.** Measure on the first board.
 - **Keep the DAW at 48 kHz.** At other rates the effect runs, but time-based settings are off by the rate ratio.
 
 ## 7. Still to come
@@ -338,4 +338,4 @@ In roadmap order:
 - the QSPI flash driver under the preset file system;
 - the UI simulator (LVGL);
 - the dev-board build, the first `platform/<board>/`, with the USB serial port for the control protocol;
-- the amp on the pedal: CPU measured on the dev board, models from flash.
+- the amp on the pedal: CPU measured on the first board, models from flash.

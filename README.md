@@ -63,7 +63,7 @@ ctest --test-dir build --output-on-failure
   - Add `-DSPIDOLA_FETCH_SDL=ON` to build SDL3 into the program.
   - On Windows, use MSYS2 UCRT64 (GCC, CMake, Ninja). There the lab uses the interface's ASIO driver (Steinberg's ASIO SDK, fetched at configure time).
 - **CI:** [.github/workflows/build.yml](.github/workflows/build.yml) builds and tests all three systems on every push. A tag `fw-vX.Y.Z` also makes a draft release.
-- **Tool versions:** GCC 16.2, CMake 4.3, KiCad 10.0, Python 3.14 (scripts in `tools/`, packages in `tools/requirements.txt`). The pedal's own firmware build comes with the dev board.
+- **Tool versions:** GCC 16.2, CMake 4.3, KiCad 10.0, Python 3.14 (scripts in `tools/`, packages in `tools/requirements.txt`). The pedal's own firmware build comes with the first board.
 
 ## Folder structure
 ```

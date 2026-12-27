@@ -18,7 +18,7 @@
 | Enclosure | Hammond 1590XX, 145 × 121 × 39 mm (owner, 2026-12-22) |
 
 ## 2. How much v1 can do
-These are budgets. The real cost of each effect is measured on the dev board and logged in the [changelog](changelog.md).
+These are budgets. The real cost of each effect is measured on the first board and logged in the [changelog](changelog.md).
 
 | Quantity | v1 |
 |---|---|
@@ -50,7 +50,7 @@ The effects and the UI are platform-independent C++ (`firmware/core/`, `firmware
 | Target | What it is | Audio through |
 |---|---|---|
 | Pedal | the v1 PCB | TAC5242 |
-| Dev board | Daisy Seed3 or NUCLEO-H743ZI2 ([hardware.md §4](hardware.md#4-firmware-consequences)) | its own codec |
+| Dev board | none: the first assembled pedal board ([hardware.md §4](hardware.md#4-firmware-consequences)) | its own codec |
 | PC simulator | WAV files in and out, or live playing | the Focusrite interface |
 | Plugin | VST3 and CLAP, in any DAW | the DAW's audio interface |
 | UI simulator | the pedal screen in a desktop window, knobs on mouse and keys (LVGL) | none |
@@ -60,7 +60,7 @@ The effects and the UI are platform-independent C++ (`firmware/core/`, `firmware
   - pedal: ≈ 1.6 ms;
   - Focusrite Scarlett 4th gen: ≈ 3.9 ms round trip at 48 kHz with a 16-sample buffer, as shown by Focusrite's own driver (user report, Windows). On Linux with PipeWire or JACK it is usually higher.
   - A PC cannot be made faster than its interface. The latency tool (roadmap, Phase 4) measures the real number with a loopback cable, so tests know the difference.
-- **CPU cost is measured on the dev board, not on the PC.** A PC is much faster than the pedal, so its numbers say nothing about the 70 % budget. The dev board has the same Cortex-M7 core at the same clock.
+- **CPU cost is measured on the first board, not on the PC.** A PC is much faster than the pedal, so its numbers say nothing about the 70 % budget. The first board has the same Cortex-M7 core at the same clock.
 - **Plugin framework:** [DPF](https://github.com/DISTRHO/DPF) (ISC license) builds VST3, CLAP, LV2 and a standalone JACK app from one small wrapper. The VST3 SDK itself is MIT-licensed since version 3.8 (October 2025), and CLAP is MIT.
 
 ## 5. Feature list: v1 and v2

@@ -340,9 +340,7 @@ What this means for us:
 ## 4. Firmware consequences
 - STM32CubeH7 HAL/LL (BSD-3), libDaisy drivers (MIT) and DaisySP (MIT) are all compatible with our GPL. DaisySP is plain C++ and also runs in the PC simulator.
 - **Display UI:** LVGL (MIT) is a candidate GUI library. It draws only the changed areas, and it supports the H743's graphics accelerator.
-- **Dev board before our PCB:**
-  - A Daisy Seed3 ($34.99), as a *dev kit only*, not in the product. It has the same CPU family and the same codec, so firmware, latency and codec measurements carry over.
-  - Alternative: a NUCLEO-H743ZI2. It has the exact MCU and a built-in debugger, but no codec and no SDRAM.
+- **No separate dev board** (owner, 2026-12-27): the first assembled pedal board is the dev board. Until it arrives the firmware is only compiled, and its pins are checked against the board's netlist. It is loaded over SWD (J3) with an ST-LINK, or over USB with the BOOT button.
 
 ## 5. Next steps
 1. Owner: review the wired schematic in KiCad 10.0 (`hardware/Spidola_V1/`, root + 8 pages; all wired 2026-12-22). The display is wired for both SPI and 8-bit parallel (owner, Q14).

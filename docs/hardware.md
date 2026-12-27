@@ -84,25 +84,25 @@ What this means for us:
 **Mid-rail reference: 3.75 V, not 4.5 V.** The OPA1678's input common-mode range is (V−) + 0.5 V to (V+) − 2 V (datasheet, input voltage range). On 9 V that is 0.5–7.0 V.
 - With a 4.5 V reference, the 1 MΩ input buffer could only rise 2.5 V before clipping: +7.2 dBu, below the codec's +8.2 dBu.
 - A 3.75 V reference centres the range: ±3.25 V, or +9.4 dBu. So the codec stays the limit.
-- The output stages swing rail to rail and have room to spare.
+- The output stages swing around the same 3.75 V: +8.6 dBu with the datasheet's 0.8 V from the rail (p. 8), +10.7 dBu if they reached GND. That is only 0.4 dB above the codec.
 
 | Block | Circuit and values |
 |---|---|
 | Input (×2: guitar IN, FX RETURN) | Jack tip → 10 MΩ to GND (stops pops on plug-in) → 100 nF C0G/film → node → 1.1 MΩ to VREF (input ≈ 1 MΩ, high-pass 1.4 Hz) → 1 kΩ → op-amp + input with 100 pF C0G to GND (RF filter) and BAV99 clamps to 9V_A/GND → **buffer** (follower) |
 | Split into two legs | Buffer → **inverting stage, gain −0.5** (20 kΩ in, 10 kΩ ∥ 100 pF feedback, + input at VREF) → leg M (−v/2) → **inverting stage, gain −1** (10 kΩ / 10 kΩ ∥ 100 pF) → leg P (+v/2) |
 | Into the codec | Each leg → 49.9 Ω → 10 µF (low voltage coefficient, e.g. electrolytic with + to the op-amp, as the datasheet asks in §8.2; avoid X7R here) → INxP / INxM. The codec input is 5 kΩ, so the high-pass is ≈ 3 Hz. IN1 = guitar, IN2 = return |
-| Outputs (×2: main OUT, FX SEND) | OUTxP → 10 kΩ → + input, 10 kΩ ∥ 330 pF to VREF; OUTxM → 10 kΩ → − input, 10 kΩ ∥ 330 pF feedback: a **difference amplifier**, gain 1, with a 48 kHz low-pass against the DAC's ultrasonic noise. Use 0.1 % resistors for best common-mode rejection (1 % works). Then 10 µF (+ to the op-amp) → 100 Ω → jack, with 100 kΩ to GND on the jack side. OUT1 = main out (through the relay), OUT2 = send |
-| VREF | 9V_A → 100 kΩ / 71.5 kΩ divider (3.75 V at 9.0 V) + 22 µF → op-amp follower → 47 Ω → VREF net with 10 µF + 100 nF |
+| Outputs (×2: main OUT, FX SEND) | OUTxP → 10 kΩ → + input, 10 kΩ ∥ 330 pF to VREF; OUTxM → 10 kΩ → − input, 10 kΩ ∥ 330 pF feedback: a **difference amplifier**, gain 1, with a 48 kHz low-pass against the DAC's ultrasonic noise. Use 0.1 % resistors for best common-mode rejection (1 % works). Then 10 µF (+ to the op-amp) → 100 Ω → jack, with 22 kΩ to GND on the jack side. The reference is VREF_OUT, not VREF. OUT1 = main out (through the relay), OUT2 = send |
+| VREF | 9V_A → 100 kΩ / 71.5 kΩ divider (3.75 V at 9.0 V) + 4.7 µF → two op-amp followers: one → 47 Ω → VREF net with 10 µF + 100 nF (input stages), one → VREF_OUT straight to the output stages, so their signal current does not modulate VREF |
 | Op-amp rail (9V_A) | VIN_PROT → ferrite → 10 Ω → 220 µF + 100 nF; 100 nF at every op-amp. **9 V is final** (owner, 2026-11-28) |
-| Op-amp count | 3 per input × 2 + 1 per output × 2 + 1 for VREF = 9 sections = **5 × OPA1678** (one spare section, wired as a follower to VREF). The OPA1642 (JFET input) is a pin-compatible upgrade for the two buffers; it has its own common-mode limit to check |
-| Bypass relay | Omron G6K-2F-Y DC3, DPDT, coil 33 mA at 3 V, 91 Ω, so ≈ 36 mA from 3V3_D; pulls in at ≤ 80 % of 3 V (datasheet). Pole 1: COM = IN jack; NC = bypass wire; NO = input stage. Pole 2: COM = OUT jack; NC = bypass wire; NO = output stage. **Not powered = bypass**: the guitar passes when the pedal is off or crashed. Driver: 2N7002, 100 Ω from RELAY_EN, 100 kΩ gate pull-down (off at reset), 1N4148W across the coil. Mute the output in firmware while it switches |
+| Op-amp count | 3 per input × 2 + 1 per output × 2 + 2 followers (VREF, VREF_OUT) = 10 sections = **5 × OPA1678**, none spare. The OPA1642 (JFET input) is a pin-compatible upgrade for the two buffers; it has its own common-mode limit to check |
+| Bypass relay | Omron G6K-2F-Y DC3, DPDT, coil 33 mA at 3 V, 91 Ω, so ≈ 36 mA from 3V3_D; pulls in at ≤ 80 % of 3 V (datasheet). Pole 1: COM = IN jack; NC = bypass wire; NO = input stage. Pole 2: COM = OUT jack; NC = bypass wire; NO = output stage. **Not powered = bypass**: the guitar passes when the pedal is off or crashed. Driver: BSS138 (fully on at 3.3 V), 100 Ω from RELAY_EN, 100 kΩ gate pull-down (off at reset), 1N4148W across the coil. Mute the output in firmware while it switches |
 
 **Op-amp rail: why 9 V and not 18 V**
-- **What 18 V buys:** the op-amps swing about 17 Vpp instead of about 8 Vpp. That is about 6 dB more headroom: +17.8 dBu instead of +11.2 dBu before they clip.
+- **What 18 V buys:** the op-amps swing about 17 Vpp instead of about 7.5 Vpp. That is about 7 dB more headroom: +17.8 dBu instead of +10.7 dBu before they clip.
 - **Why it matters in an analogue overdrive:** there the op-amp circuit *is* the effect. More headroom means a louder, more open sound before the circuit clips.
 - **Why it does not help here:**
   - The codec clips first. Its full scale is 2 V RMS = +8.2 dBu, fixed by its 3.3 V supply.
-  - On 9 V, the op-amp outputs swing to +11.2 dBu, and their inputs accept +9.4 dBu with the 3.75 V reference. Both are above the codec's +8.2 dBu.
+  - On 9 V, the op-amp outputs swing to at least +8.6 dBu (+10.7 dBu ideal), and their inputs accept +9.4 dBu with the 3.75 V reference. Both are above the codec's +8.2 dBu.
   - The distortion is made in software, so the analogue stages only need to stay clean up to the codec's limit.
 - **When 18 V would help:** only together with a pad (an attenuator) in front of the codec, for very hot sources such as line-level gear in the FX loop. Each 6 dB of pad also costs 6 dB of noise floor, out of the codec's 119 dB.
 - **What it costs:** a charge pump. That is an extra chip, more current, and a switching noise source next to the audio; it must run well above 20 kHz.
@@ -112,8 +112,8 @@ What this means for us:
 - **Input:**
   - The pedal standard: a 5.5 × 2.1 mm barrel, centre-negative (Boss style), 9 V. It is the plug on Boss, Voodoo Lab and Truetone supplies, so any pedal power supply fits. Jack: Cliff FC68148 (DC10A), with a 2.1 mm pin.
   - Reverse polarity: a P-MOSFET, which drops less than a Schottky diode.
-  - Overvoltage: a 20 V TVS and a resettable fuse.
-  - Gate clamp: a 12 V Zener from gate to source and 100 kΩ to GND keep the P-FET's V_GS within ±20 V while the TVS clamps at up to 32.4 V.
+  - Overvoltage: an 18 V TVS (SMAJ18A) and a resettable fuse (hold 0.75 A, 0.56 A at 60 °C). The clamp stays below the 30 V maximum of the L78L05.
+  - Gate clamp: a 12 V Zener from gate to source and 100 kΩ to GND keep the P-FET's V_GS within ±20 V while the TVS clamps at up to 29.2 V.
 - **Rail names** in the schematic: VIN_PROT (after the protection, Power page only), 3V3_D, 3V3_A_CODEC, 9V_A, VIN_BL (backlight driver input) and GND.
 - **3.3 V digital:** a TI LMR51430YFDDCR buck (4.5–36 V in, 1.1 MHz).
   - It runs in **forced PWM**: a fixed frequency at every load.
@@ -129,19 +129,21 @@ What this means for us:
 
 | Load | Rail | Current | Source |
 |---|---|---|---|
-| MCU at 480 MHz | 3.3 V digital | 150–250 mA | estimate |
-| SDRAM | 3.3 V digital | 50–80 mA | estimate |
+| MCU at 480 MHz | 3.3 V digital | 150–250 mA, max. 439 mA | estimate; maximum: DS12110 Table 119, all peripherals on, 85 °C |
+| SDRAM | 3.3 V digital | 50–80 mA, max. 150 mA | estimate; maximum: IS42S16320F datasheet p. 16 (I_DD4, -7) |
 | Display logic | 3.3 V digital | 13 mA typ | display spec |
 | Relay coil | 3.3 V digital | ~36 mA | G6K datasheet: 33 mA at 3 V, 91 Ω |
 | Backlight | LED driver | 160 mA at 3.2 V, full brightness | display spec |
 | Codec | 3.3 V analogue (linear from 9 V) | 26.7 mA | TAC5242 datasheet |
-| Op-amps | 9 V | ~15 mA | estimate |
+| L78L05 itself | 9 V | ~6 mA | datasheet |
+| Op-amps | 9 V | 20 mA typ, 25 mA max. | OPA1678 datasheet: 2 / 2.5 mA × 10 sections |
 
 - **Total:**
-  - **Typical:** backlight at half, MCU at the low end: ≈ 1.7 W, or ≈ **190 mA**.
-  - **Worst case:** backlight at full, MCU busy: ≈ 2.5 W, or ≈ **280 mA**.
+  - **Typical:** backlight at half, MCU and SDRAM at the low end: ≈ 1.8 W, or ≈ **200 mA**.
+  - **Busy:** backlight at full, MCU at 250 mA, SDRAM at its maximum: ≈ 3.0 W, or ≈ **336 mA**.
+  - **Everything at its datasheet maximum:** ≈ 3.8 W, or ≈ **418 mA**.
   - The buck efficiency is assumed to be 85 %.
-- So the ≤ 300 mA target (H2) holds even at full brightness.
+- So the ≤ 500 mA limit (H2) holds even with everything at its maximum. A 100 mA output is not enough.
 
 ### 3.5 Display, controls and connectivity
 **Owner request (2026-11-28):**
@@ -228,7 +230,7 @@ What this means for us:
 - **Bootloader pins:** the factory bootloader (AN2606 Rev 71, Table 145) listens for a host on PA3, PA10, PB11 and PB15 (UART receive), and on several I2C and SPI pins.
   - Nothing that toggles sits on PA3, PA10 or PB11.
   - On its receive pins (PA10, PB11, PB15) the bootloader turns on internal pull-ups, so PB15 needs no resistor.
-  - The display and SDRAM pins that double as bootloader I2C/SPI pins are harmless: those chips only listen.
+  - Pins the bootloader reads must not float (AN2606 p. 50). PA3 has a 10 kΩ pull-up (R92); PA5 and PA7 (LCD_SCK, LCD_MOSI) have 100 kΩ pull-downs (R89, R90).
 - **Avoided pins:**
   - PC13–PC15 are in the backup domain, with weak outputs.
   - PC2_C and PC3_C are analog-switch pads.
@@ -252,6 +254,8 @@ What this means for us:
   - Ordering: two designs in one Gerber with mouse bites; JLCPCB may count it as a panel of different designs. Ask their support before the order (roadmap).
 - **Zones (rough placement):** MCU and SDRAM in the middle; IN pads, bypass relay K1 and the guitar input buffer U8 together at the right, so the high-impedance input stays short; codec and the other op-amps under the display; 3V3 buck at the back right; DC and USB come over the ribbon.
 - **I/O part** (IO sheet of `Spidola_V1`): bottom side RETURN J7 (x 15.6), SEND J6 (x 36), EXP J8 (x 72), USB-C J2 (x 87.5), DC J1 (x 98.5), all against the back wall; USBLC6 U5, the 5.1 kΩ CC resistors R9/R10 and the ribbon header J11. Its nets are named `IO_…` so they stay apart from the main part's nets until the cable joins them.
+  - The sleeves of SEND and RETURN use their own ground net (IO_GND_A, ribbon pins 13 and 15) that joins GND on the main part, so USB and supply current does not flow through the audio ground.
+  - With nothing plugged into RETURN, its switch contact connects it to SEND, so an unused FX loop passes the signal.
   - Held only by the three Neutrik nuts: the chrome ferrule screws into the jack's 3 mm nose from outside (rear mounting, panel up to 4.7 mm).
 - **Ribbon:** J10 (main, keyed 2 × 8 2.54 mm box header, x 82.5, y 36) ↔ J11 (I/O, plain 2 × 8 2.54 mm pin header, x 92.9, y 23.6) on a standard 16-way IDC cable, both headers on the bottom, pin n to pin n: 1–2 VIN_JACK, 3–4 GND, 5 VBUS, 6 GND, 7 USB_DP, 8 USB_DM, 9 GND, 10 EXP_TIP, 11 EXP_RING, 12 EXP_SN, 13 GND, 14 SEND_TIP, 15 GND, 16 IN2_J.
   - A box header (29 × 9.9 mm) does not fit beside the back jacks, so J11 is a plain header: mark pin 1 on the silkscreen and plug the socket by the mark.
@@ -269,7 +273,7 @@ What this means for us:
 ![Inside, from below](figures/mechanical/assembly-inside.png)
 
 - **Footswitches:** wired to two 2.54 mm-pitch through-hole pads each (SW8, SW9: 1.0 mm holes, fit 24–26 AWG wire); 1.27 mm is too tight to solder wires.
-- **Footswitch LEDs:** D7 at x 25, D8 at x 120, y 88: each 3 mm towards the middle from its footswitch, because the IN jack's tip pin sits at x 124 (owner, 2026-12-22). A straight light pipe sits right above each LED.
+- **Footswitch LEDs:** D7 at x 25, D8 at x 120, y 88: each 3 mm towards the middle from its footswitch, because the IN jack's tip pin sits at x 124 (owner, 2026-12-22). A straight light pipe sits right above each LED. Colour: yellow (owner, 2026-12-27).
 - **Design rules** in `Spidola_V1.kicad_pro`, from the [JLCPCB capabilities page](https://jlcpcb.com/capabilities/pcb-capabilities) (read 2026-12-22, 4-layer, 1 oz outer):
 
 | Rule | Set in KiCad | JLCPCB limit |

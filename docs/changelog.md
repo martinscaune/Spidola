@@ -220,3 +220,9 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
   - Roadmap split: open tasks in `docs/roadmap.md`, finished ones in `docs/roadmap-done.md`; `tools/roadmap_progress.py` counts both. Eleven tasks that were already done are now ticked, and the **Now** list is rewritten.
   - New `tools/check.py` (under 10 s): builds and tests the firmware, runs ERC and DRC with schematic parity, and prints a short result. Known exceptions are listed at its top; a board that KiCad cannot open fails.
   - Out-of-date statements corrected in the requirements (U6, U7), hardware notes, quick start, third-party list, README and folder READMEs; 8 broken links fixed.
+  - Schematic review of all 7 pages against the datasheets: no wrong pins and no shorts found. Fixes applied to Power, Audio, MCU, Display, Controls and IO (list in [decisions.md](decisions.md)); open points in [issues.md](issues.md).
+    - Board file: R1 now 2010; seven new parts (R88–R93, C102) at provisional places on the back, 8–26 mm from their pins, to be moved in the layout. No other part moved.
+    - `tools/check.py hw`: ERC and DRC show only the known exceptions, 0 parity errors. The netlist comparison shows only the intended changes.
+    - Power budget recalculated: ≈ 200 mA typical, ≈ 336 mA busy at full brightness, ≈ 418 mA with everything at its maximum.
+    - Parts list, pin map and `hardware.md` follow the changes.
+  - Exact JLCPCB parts for F1, D1, Q2, R1 and the yellow footswitch LEDs in the schematic, board and parts list; current limit raised to 500 mA (H2); no ESD parts at the jacks.

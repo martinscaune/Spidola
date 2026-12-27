@@ -2050,7 +2050,7 @@
 		)
 		(uuid "68501c1b-39c1-423e-9962-e22d5f2daf8c")
 	)
-	(text "Plug detect: the sleeve switch opens when a plug is in (check with a meter)"
+	(text "Plug detect: low = empty, high = plug in (NMJ6HCD2 sleeve switch opens)"
 		(exclude_from_sim no)
 		(at 162.56 210.82 0)
 		(effects
@@ -2060,6 +2060,23 @@
 			(justify left bottom)
 		)
 		(uuid "55f2969f-b03d-4025-95b8-d45db391bf3e")
+	)
+	(wire
+		(pts
+			(xy 100.33 228.6)
+			(xy 100.33 231.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "63db7c5b-d446-40ca-adf8-b3981e468fbc")
+	)
+	(junction
+		(at 100.33 228.6)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "95290766-d2c5-40bb-8526-499ab77e2fc2")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -9593,7 +9610,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1806151129_Hubei-KENTO-Elec-KT-0805Y_C2296.pdf"
 			(at 289.56 218.44 0)
 			(hide yes)
 			(show_name no)
@@ -9604,7 +9621,7 @@
 				)
 			)
 		)
-		(property "Description" "Light emitting diode"
+		(property "Description" "LED KT-0805Y, yellow, 0805"
 			(at 289.56 218.44 0)
 			(hide yes)
 			(show_name no)
@@ -9615,7 +9632,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C2296"
 			(at 289.56 218.44 0)
 			(hide yes)
 			(show_name no)
@@ -9851,7 +9868,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1806151129_Hubei-KENTO-Elec-KT-0805Y_C2296.pdf"
 			(at 289.56 231.14 0)
 			(hide yes)
 			(show_name no)
@@ -9862,7 +9879,7 @@
 				)
 			)
 		)
-		(property "Description" "Light emitting diode"
+		(property "Description" "LED KT-0805Y, yellow, 0805"
 			(at 289.56 231.14 0)
 			(hide yes)
 			(show_name no)
@@ -9873,7 +9890,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C2296"
 			(at 289.56 231.14 0)
 			(hide yes)
 			(show_name no)
@@ -10999,6 +11016,175 @@
 			(project "Spidola_V1"
 				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/a0611b3b-d0d7-4c40-8bff-f2433f3f91db"
 					(reference "C101")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 100.33 234.95 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "fee8e83d-2758-404c-b25d-efb06b1d1da3")
+		(property "Reference" "R93"
+			(at 102.87 233.68 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "470k"
+			(at 102.87 236.22 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 100.33 234.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 100.33 234.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 100.33 234.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
+			(at 100.33 234.95 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "e7d3a192-161c-4683-908f-a1fbaa4bdb05")
+		)
+		(pin "2"
+			(uuid "2eb2992b-82be-41f4-a8d4-66089c7e9de6")
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/a0611b3b-d0d7-4c40-8bff-f2433f3f91db"
+					(reference "R93")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 100.33 238.76 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "dc6220d4-174d-49ed-a2c7-b491e578f3c1")
+		(property "Reference" "#PWR262"
+			(at 100.33 238.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 100.33 242.57 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 100.33 238.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 100.33 238.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 100.33 238.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a57013d8-c2f0-4816-98e2-ecb165813aa7")
+		)
+		(instances
+			(project "Spidola_V1"
+				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/a0611b3b-d0d7-4c40-8bff-f2433f3f91db"
+					(reference "#PWR262")
 					(unit 1)
 				)
 			)

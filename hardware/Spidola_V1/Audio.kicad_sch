@@ -3592,6 +3592,56 @@
 		)
 		(uuid "dbd2deb4-f7eb-4825-88ce-c9d28604f6a2")
 	)
+	(label "VREF_OUT"
+		(at 50.8 171.45 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a4449240-e1a6-4781-8ea5-401b39093b61")
+	)
+	(label "VREF_OUT"
+		(at 152.4 171.45 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "912ffcbc-4cf3-49f2-8fef-8f0e9b1879ac")
+	)
+	(label "VREF_DIV"
+		(at 138.43 241.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "1d79c525-0c8e-4dda-824f-fbe68f6169ab")
+	)
+	(label "VREF_DIV"
+		(at 50.8 241.3 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "e2820ef3-cd40-48a5-aa64-6be5f878321c")
+	)
+	(label "VREF_OUT"
+		(at 156.21 243.84 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "62601918-6913-4107-a301-a555744e9c69")
+	)
 	(symbol
 		(lib_id "power:+3V3")
 		(at 154.94 48.26 0)
@@ -4385,160 +4435,6 @@
 		)
 		(uuid "53366fd6-02c8-4612-b29c-d2a651ecba3a")
 	)
-	(symbol
-		(lib_id "power:+3V3")
-		(at 50.8 171.45 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "cf98da6b-7443-4b95-aa0a-6a518fab5df0")
-		(property "Reference" "#PWR124"
-			(at 50.8 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "VREF"
-			(at 50.8 167.894 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 50.8 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 50.8 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 50.8 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "461fc04b-c0d1-4f8a-8aea-6f64470ae477")
-		)
-		(instances
-			(project "Spidola_V1"
-				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/351ccea5-08ac-4ca2-9a54-ac85b86f4469"
-					(reference "#PWR124")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+3V3")
-		(at 152.4 171.45 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "8994efe7-2b3f-4a0b-a5e6-dad0ebbf4316")
-		(property "Reference" "#PWR125"
-			(at 152.4 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "VREF"
-			(at 152.4 167.894 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 152.4 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 152.4 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 152.4 171.45 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "8853a342-b8e9-465a-850c-335b7d5af340")
-		)
-		(instances
-			(project "Spidola_V1"
-				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/351ccea5-08ac-4ca2-9a54-ac85b86f4469"
-					(reference "#PWR125")
-					(unit 1)
-				)
-			)
-		)
-	)
 	(text "Bypass relay"
 		(exclude_from_sim no)
 		(at 254 160.02 0)
@@ -4839,7 +4735,7 @@
 			)
 		)
 	)
-	(text "Spare section: follower to VREF"
+	(text "VREF_OUT: output stages"
 		(exclude_from_sim no)
 		(at 134.62 228.6 0)
 		(effects
@@ -11690,7 +11586,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "22k"
 			(at 114.3 190.5 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12687,7 +12583,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "22k"
 			(at 215.9 190.5 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13058,7 +12954,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "2N7002"
+		(property "Value" "BSS138"
 			(at 284.48 212.09 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13080,7 +12976,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/NDS7002A-D.PDF"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1811032002_onsemi-BSS138LT1G_C82045.pdf"
 			(at 276.86 210.82 0)
 			(hide yes)
 			(show_name no)
@@ -13091,7 +12987,7 @@
 				)
 			)
 		)
-		(property "Description" "0.115A Id, 60V Vds, N-Channel MOSFET, SOT-23"
+		(property "Description" "N-Channel MOSFET BSS138LT1G, 50V Vds, logic level, SOT-23"
 			(at 276.86 210.82 0)
 			(hide yes)
 			(show_name no)
@@ -13102,7 +12998,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C8545"
+		(property "LCSC" "C82045"
 			(at 276.86 210.82 0)
 			(hide yes)
 			(show_name no)
@@ -14185,7 +14081,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22u 16V"
+		(property "Value" "4.7u 16V"
 			(at 50.8 246.38 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14782,84 +14678,6 @@
 			(project "Spidola_V1"
 				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/351ccea5-08ac-4ca2-9a54-ac85b86f4469"
 					(reference "C74")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+3V3")
-		(at 138.43 241.3 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "515734b7-400a-4a92-a004-405184fccdab")
-		(property "Reference" "#PWR198"
-			(at 138.43 241.3 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "VREF"
-			(at 134.62 241.3 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 138.43 241.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 138.43 241.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 138.43 241.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a7a8ca8e-6f04-4f7e-a520-08d8e7fa852a")
-		)
-		(instances
-			(project "Spidola_V1"
-				(path "/1686a7bc-b48e-493a-8790-05c351004d3e/351ccea5-08ac-4ca2-9a54-ac85b86f4469"
-					(reference "#PWR198")
 					(unit 1)
 				)
 			)

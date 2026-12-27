@@ -10,9 +10,9 @@ The owner's six goals, as phases. Open tasks only; finished ones are in [roadmap
 <!-- progress -->
 ```text
                                           v1         v2
-Overall      ███████████████████▎░░░░░░░░░░┃░░░░░░░░░░┃  64 % of v1 (102/159 tasks)
+Overall      ███████████████████▍░░░░░░░░░░┃░░░░░░░░░░┃  65 % of v1 (103/159 tasks)
 Software     █████████████████████▋░░░░░░░░┃░░░░░░░░░░┃  72 % of v1 (41/57 tasks)
-Hardware     ██████████████████▍░░░░░░░░░░░┃░░░░░░░░░░┃  61 % of v1 (38/62 tasks)
+Hardware     ██████████████████▉░░░░░░░░░░░┃░░░░░░░░░░┃  63 % of v1 (39/62 tasks)
 Enclosure    ████████████████▉░░░░░░░░░░░░░┃░░░░░░░░░░┃  56 % of v1 (9/16 tasks)
 Open source  ████████████████████▋░░░░░░░░░┃░░░░░░░░░░┃  69 % of v1 (11/16 tasks)
 ```
@@ -26,8 +26,8 @@ Open source  ████████████████████▋░�
 
 ## Now
 In order; the first three block the PCB.
-1. `[owner]` Review the wired schematic (8 pages) in KiCad, with the independent datasheet review next to it: the proposals of 2026-12-22 in [decisions.md](decisions.md), the relay coil polarity (G6K-2F-Y: A1 = +) and the plug-detect polarity of the expression jack (meter).
-2. Review the schematic against the datasheets, page by page; then exact part numbers, footprints and LCSC numbers in every symbol (from `parts-list.xlsx`, confirmed by the owner).
+1. `[owner]` Review the wired schematic (8 pages) in KiCad, including the fixes from the datasheet review (2026-12-27, [decisions.md](decisions.md)), and settle its open points ([issues.md](issues.md#board-from-the-schematic-review-of-2026-12-27)).
+2. Exact part numbers, footprints and LCSC numbers in every symbol (from `parts-list.xlsx`, confirmed by the owner).
 3. `[owner]` Get the parts that set the geometry: 2–3 footswitch samples, the 1590XX drawing and STEP model, the IN/OUT panel jacks. They fix the stack-up, the light pipe and the supports ([hardware-library.md](hardware-library.md#still-missing-needs-the-owner)).
 4. `[owner]` Ask JLCPCB support about the two-part mouse-bite panel (accepted as one design? extra cost?), before the layout is final.
 5. `[owner]` Buy a dev board: a Daisy Seed3 (same CPU family and codec) or a NUCLEO-H743ZI2 (same MCU, no codec). Six firmware tasks wait for it.
@@ -57,18 +57,17 @@ In order; the first three block the PCB.
 - [ ] `hw` Light pipe: pick the Bivar PLP2 length (or another) once the panel-to-board distance is known; then LED footprint position and model
 - [ ] `mech` `[owner]` Confirm the stack-up with the footswitch samples and the 1590XX drawing (lid thickness, wall draft: Q25)
 - [ ] `hw` Fab-output script (gerbers, drill, BOM, CPL) with `kicad-cli`, for the GitHub Release
-- [ ] `hw` `[owner]` Use KiCad's own footprints for the parts that had SnapEDA ones: AO3407A → `Package_TO_SOT_SMD:SOT-23` and SMAJ20A → `Diode_SMD:D_SMA` are in the schematic; LMR51430 (DDC) → `Package_TO_SOT_SMD:TSOT-23-6` (checked against TI's DDC land 2026-12-22; the schematic still has SOT-23-6)
-- [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down
+- [ ] `hw` `[owner]` Use KiCad's own footprints for the parts that had SnapEDA ones: AO3407A → `Package_TO_SOT_SMD:SOT-23` and the TVS (now SMAJ18A) → `Diode_SMD:D_SMA` are in the schematic; LMR51430 (DDC) → `Package_TO_SOT_SMD:TSOT-23-6` (checked against TI's DDC land 2026-12-22; the schematic still has SOT-23-6)
+- [ ] `hw` Schematic review: ERC clean, footprints checked against datasheets, pin map matches the firmware, power budget written down. Pages checked against the datasheets, fixes applied, ERC clean, budget updated (2026-12-27); open: the stock footprints, and the pin map once the pedal firmware exists
 - [ ] `hw` `[owner]` Review the rough placement: break-off I/O part, IN/OUT wire pads, input stage at the right, buck at the back right
 - [ ] `hw` `[owner]` Ask JLCPCB support whether the two-part mouse-bite panel is accepted as one design for PCB and assembly, and what it costs extra
-- [ ] `hw` `[owner]` Choose the IN/OUT panel jacks (open-frame 6.35 mm mono, e.g. Cliff or Switchcraft) and a 16-way 2.54 mm IDC ribbon cable (two sockets, about 60 mm); check pin 1 of both sockets on the same cable edge
+- [ ] `hw` `[owner]` Choose the IN/OUT panel jacks (open-frame 6.35 mm mono with a metal bushing, e.g. Switchcraft 11; it also grounds the box) and a 16-way 2.54 mm IDC ribbon cable (two sockets, about 60 mm); check pin 1 of both sockets on the same cable edge
 - [ ] `hw` Layer stackup from JLC's 4-layer page (JLC04161H-7628), if impedance or the 3D thickness matter
 - [ ] `mech` `[owner]` Buy adhesive nylon PCB supports once the panel-to-board distance is known
 - [ ] `hw` Layout:
   - keep the analogue and digital sections apart,
   - plan the ground,
   - take the jack and switch positions from the mechanical CAD.
-- [ ] `hw` Datasheet for the v1 SDRAM (IS42S16320F-7TL) into `hardware/datasheets/`; only the 32 MB part's is there
 - [ ] `hw` DRC, and a 3D check against the enclosure STEP (`tools/assembly.py` gives the rough one now)
 - [ ] `mech` Enclosure drawing: hole positions from the front-panel layout, STEP export, 1:1 drill template (PDF and DXF)
 - [ ] `hw` Fab outputs and a JLCPCB assembly quote

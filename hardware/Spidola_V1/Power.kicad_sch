@@ -4015,7 +4015,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5A/30V"
+		(property "Value" "0.75A/33V"
 			(at 45.72 54.61 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4036,7 +4036,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2410121924_Littelfuse-1812L075-33DR_C151170.pdf"
 			(at 45.72 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -4047,7 +4047,7 @@
 				)
 			)
 		)
-		(property "Description" "Resettable fuse, polymeric positive temperature coefficient"
+		(property "Description" "Resettable fuse 1812L075/33DR, hold 0.75 A, trip 1.5 A, 33 V, 1812"
 			(at 45.72 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -4058,7 +4058,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C151170"
 			(at 45.72 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -4471,7 +4471,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "SMAJ20A"
+		(property "Value" "SMAJ18A"
 			(at 104.14 57.15 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4493,7 +4493,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.littelfuse.com/media?resourcetype=datasheets&itemid=75e32973-b177-4ee3-a0ff-cedaf1abdb93&filename=smaj-datasheet"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407101109_MDD-Microdiode-Semiconductor-SMAJ18A_C173513.pdf"
 			(at 101.6 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4504,7 +4504,7 @@
 				)
 			)
 		)
-		(property "Description" "400W unidirectional Transient Voltage Suppressor, 20.0Vr, SMA(DO-214AC)"
+		(property "Description" "400W unidirectional Transient Voltage Suppressor, 18.0Vr, SMA(DO-214AC)"
 			(at 101.6 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4515,7 +4515,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C148209"
+		(property "LCSC" "C173513"
 			(at 101.6 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -7460,7 +7460,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_2010_5025Metric"
 			(at 193.04 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -7471,7 +7471,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2411071710_FOJAN-FRC2010J100-TS_C2974101.pdf"
 			(at 193.04 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -7482,7 +7482,7 @@
 				)
 			)
 		)
-		(property "Description" "Resistor"
+		(property "Description" "Resistor FRC2010J100 TS, 10 Ω 5 %, 0.75 W, 2010"
 			(at 193.04 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -7493,7 +7493,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C2974101"
 			(at 193.04 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -8725,7 +8725,7 @@
 		(color 0 0 0 0)
 		(uuid "aa7508dc-c6e5-4ec2-852b-0c18af3d0c2c")
 	)
-	(text "Input: fuse, reverse-polarity P-FET, 20 V TVS"
+	(text "Input: fuse, reverse-polarity P-FET, 18 V TVS"
 		(exclude_from_sim no)
 		(at 20.32 35.56 0)
 		(effects
@@ -8749,7 +8749,7 @@
 		)
 		(uuid "81d89d0a-dac1-4a79-9cc8-6c8bae059923")
 	)
-	(text "D2 keeps V_GS of Q1 within ±20 V while the TVS clamps (up to 32.4 V)"
+	(text "D2 keeps V_GS of Q1 within ±20 V while the TVS clamps (up to 29.2 V)"
 		(exclude_from_sim no)
 		(at 20.32 81.28 0)
 		(effects

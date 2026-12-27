@@ -35,10 +35,10 @@ pin,port_pin,net,function,af,dir,block,notes
 34,PA0,ENC_VOL_A,TIM5_CH1,AF2,In,Controls,"VOLUME knob, TIM5 encoder mode"
 35,PA1,ENC_VOL_B,TIM5_CH2,AF2,In,Controls,VOLUME knob
 36,PA2,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Can do: ADC1_INP14, TIM15_CH1, TIM2_CH3, TIM5_CH3"
-37,PA3,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Bootloader listens here (USART2_RX): if used, keep a defined level. Can do: ADC1_INP15, TIM15_CH2, TIM2_CH4, TIM5_CH4"
+37,PA3,,spare,,,Spare,"Free, with a 10 kΩ pull-up (R92) to 3V3_D: the bootloader listens here (USART2_RX) and must not see a floating pin (AN2606). Can do: ADC1_INP15, TIM15_CH2, TIM2_CH4, TIM5_CH4"
 38,VSS,GND,Power,,Power,Power,
 39,VDD,3V3_D,Power,,Power,Power,100 nF at each VDD pin + one 4.7 µF for the package (AN4938 §2.2)
-40,PA4,LCD_BL_DIM,DAC1_OUT1,analog / system,Analog,Display,"DAC output via 4.7 kΩ into the backlight driver's FB node: 0 V = 160 mA, 3.3 V ≈ 6 mA"
+40,PA4,LCD_BL_DIM,DAC1_OUT1,analog / system,Analog,Display,"DAC output via 4.7 kΩ into the backlight driver's FB node: 0.2 V = 151 mA, 3.1 V = 15 mA. The buffered DAC does not reach 0 V or 3.3 V (161 and 6 mA)"
 41,PA5,LCD_SCK,SPI1_SCK,AF5,Out,Display,"ST7796S WR/SCL pin: SPI clock, or the write strobe in parallel mode (TIM2_CH1, AF1)"
 42,PA6,LCD_MISO,SPI1_MISO,AF5,In,Display,"ST7796S SDO, optional: reads the display ID"
 43,PA7,LCD_MOSI,SPI1_MOSI,AF5,Out,Display,ST7796S SDA
@@ -99,7 +99,7 @@ pin,port_pin,net,function,af,dir,block,notes
 98,PC8,SD_D0,SDMMC1_D0,AF12,Reserved,Reserved,microSD (Could): SDMMC1. Keep free
 99,PC9,SD_D1,SDMMC1_D1,AF12,Reserved,Reserved,microSD (Could). Keep free. Also I2C3_SDA bootloader pin
 100,PA8,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Can do: I2C3_SCL, TIM1_CH1, UART7_RX"
-101,PA9,USB_VBUS_SENSE,USB_OTG_FS_VBUS,analog / system,In,USB,VBUS through a divider (self-powered device must sense VBUS)
+101,PA9,USB_VBUS_SENSE,GPIO,,In,USB,"VBUS through a 47k / 100k divider, read as a plain input (EXTI9): the divider is too weak for the OTG_FS_VBUS function. Self-powered device must sense VBUS"
 102,PA10,,spare,,,Spare,"Free; leave unconnected (firmware sets analog mode). Bootloader listens here (USART1_RX): if used, keep a defined level. Can do: TIM1_CH3, USART1_RX"
 103,PA11,USB_DM,USB_OTG_FS_DM,AF10,IO,USB,ROM DFU bootloader uses PA11/PA12 (AN2606). Through USBLC6-2SC6
 104,PA12,USB_DP,USB_OTG_FS_DP,AF10,IO,USB,No external pull-up needed (AN2606)
@@ -127,7 +127,7 @@ pin,port_pin,net,function,af,dir,block,notes
 126,PG11,LCD_BL_EN,GPIO,,Out,Display,Backlight driver EN. 100 kΩ pull-down: backlight off until the firmware has drawn the first screen
 127,PG12,BTN_BACK,GPIO,,In,Controls,EXTI12
 128,PG13,BTN_SAVE,GPIO,,In,Controls,EXTI13
-129,PG14,EXP_DETECT,GPIO,,In,Controls,"Expression jack switch contact (plug detect), EXTI14"
+129,PG14,EXP_DETECT,GPIO,,In,Controls,"Expression jack switch contact (plug detect): low = empty, high = plug in. EXTI14"
 130,VSS,GND,Power,,Power,Power,
 131,VDD,3V3_D,Power,,Power,Power,100 nF at each VDD pin + one 4.7 µF for the package (AN4938 §2.2)
 132,PG15,SDRAM_NCAS,FMC_SDNCAS,AF12,Out,Memory,

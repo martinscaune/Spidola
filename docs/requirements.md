@@ -74,7 +74,7 @@ A digital multi-effect pedal that is also a playground:
 | ID | Feature | Priority | Notes |
 |---|---|---|---|
 | H1 | Standard 9 V DC: 5.5 × 2.1 mm barrel, centre-negative (Boss style), reverse-polarity protected | Must | Owner, 2026-11-28: any pedal power supply must fit |
-| H2 | Current draw ≤ 300 mA at 9 V | Should | Most pedal power supply outputs give 100–500 mA |
+| H2 | Current draw ≤ 500 mA at 9 V | Should | Runs from the 9 V / 500 mA outputs that pedal supplies usually have one or two of; their 100 mA outputs are not enough (owner, 2026-12-27) |
 | H3 | Metal enclosure that survives being stomped on | Must | Old needs study |
 | H4 | Footprint ≤ 20 × 15 cm | Should | Old needs study: ideal 15 × 10 × 8 cm, limit 20 × 15 × 12 cm |
 | H5 | Top-mounted jacks | Could | Saves pedalboard space |
@@ -104,7 +104,7 @@ These are proposals: confirm them in Phase 2 and verify them by measurement in P
 | CPU load with a full chain | ≤ 70 % (headroom) |
 | Preset switch | < 10 ms, no click |
 | Boot to sound | ≤ 2 s |
-| Power | 9 V, ≤ 300 mA |
+| Power | 9 V, ≤ 500 mA |
 
 ## 5. Notes on the owner's questions
 

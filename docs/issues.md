@@ -20,15 +20,28 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 - **TAC5242 (SLASF27A p. 59):** the land-pattern dimension "2X (3.8)" is the span between pad centres, not the outer pad edge (measured on the drawing; read the other way, the corner pads of neighbouring rows overlap).
 
 ### Our files
-- **parts-list.xlsx** had the FPC connector as FH28-50S-0.5SH(05); Hirose's catalogue (p. 3, 6) lists the 50-pin part as **FH28D-50S-0.5SH(05)**. Corrected 2026-12-22; LCSC C424678 still to be checked against it.
-- **KiCad library, `Diode:SMAJ20A`** (via `SM6T6V8A`): a unidirectional TVS whose pins are named A1 and A2 as if it were bidirectional. The graphic and the numbering are right (pin 1 = cathode = pad 1 of `D_SMA`); only the names mislead. Used as is on the Power page.
+- **KiCad library, `Diode:SMAJ20A`** (via `SM6T6V8A`): a unidirectional TVS whose pins are named A1 and A2 as if it were bidirectional. The graphic and the numbering are right (pin 1 = cathode = pad 1 of `D_SMA`); only the names mislead. Used on the Power page with the value SMAJ18A.
 - **KiCad library, `Diode:BAV99`:** pin 1 is named "K" and pin 2 "A", but pin 1 is the anode of the lower diode and pin 2 the cathode of the upper one (Nexperia BAV99 datasheet, pinning). The graphic and the numbering are right; only the names mislead. Wired by number: 1 → GND, 2 → rail, 3 → signal.
 - **KiCad library, `USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal`:** the GND pads A1/B12 and A12/B1 sit 0.19 mm from the footprint's own locating holes, below KiCad's default 0.25 mm hole clearance, so DRC reports 4 errors. JLCPCB asks for 0.2 mm from a non-plated hole to copper (capabilities page, 2026-12-22), so the footprint is 6 µm short. Ask JLC or widen the locating holes' clearance before ordering; otherwise exclude the 4 errors.
 - **KiCad library, `MCU_ST_STM32H7:STM32H743ZITx`:** both VCAP pins are "power output", so joining them as the datasheet asks (Table 15) gives an ERC pin-to-pin error. The connection is right; exclude the error in KiCad.
+- **KiCad's DRC list stops at 499 unrouted items,** so that number from `tools/check.py` is not the true count.
+
+### Board, from the schematic review of 2026-12-27
+Open points that need a part choice, a measurement or a layout decision:
+- **L1:** the saturation current is not confirmed.
+- **R1 is not pulse-rated** (no pulse-rated 10 Ω in 2010 found at JLCPCB). Its datasheet allows about 4.7 W for 5 s and gives no pulse curve. Plug-in on 9 V is 8.1 W peak, 8.9 mJ, about 2 ms: expected to be fine. A wrong 18 V adapter gives 32 W peak: not proven.
+- **Ribbon header J11 has no key,** and F1 sits after the ribbon: a socket plugged in reversed or one column off shorts the 9 V input. A short ribbon prevents the reversal, not the shift. Fix without a layout change: cut J11 pin 4 (GND, also on 3, 6 and 9) and plug that hole of the socket.
+- **Ribbon length:** J10 and J11 are 10.4 mm apart sideways, so a very short flat cable does not lie straight. Line them up in the layout, or use a cable of about 60 mm.
+- **Enclosure ground:** nothing on the board connects the box to GND. The IN/OUT panel jacks must be open-frame metal ones (bushing = sleeve), on bare metal inside the box; the SEND, RETURN and EXP jacks have plastic noses and nuts.
+- **Codec input overload:** the input protection may start to conduct near +11 dBu (not confirmed; measure on the first board or ask TI).
+- **Expression pedals** wired tip = wiper (e.g. Yamaha FC7) do not work; to be stated in the manual.
 
 ## Fixed
 
 ### Our files
+- **2026-12-27:** the LCSC number of the display connector in `parts-list.xlsx` (C424678) was the FH28-50S, not the FH28D-50S-0.5SH(05). Now C3195311.
+- **2026-12-27:** `hardware.md` gave +11.2 dBu as the op-amps' output limit, which assumed a 4.5 V reference. With 3.75 V it is +8.6 dBu guaranteed and +10.7 dBu ideal, still above the codec's +8.2 dBu.
+- **2026-12-27:** the pin map gave PA9 the function `USB_OTG_FS_VBUS`. The 47k / 100k divider is meant for a plain input (AN4879 §2.6.1); row corrected.
 - **2026-12-27:** KiCad could not open the board of commit `9485d01` ("3 is not a valid layer count"). The placement script had listed the copper layers as F, B, In1, In2; KiCad reads that order but drops In2 when it saves. Repaired by adding the In2.Cu line in the right order (F, In1, In2, B). DRC then gives the same result as before the save: 0 parity errors, only the 4 known USB-C hole clearances. Two test saves with `kicad-cli pcb upgrade` kept all four layers.
 - **2026-12-22:** the roadmap gave the Neutrik jack axis as 9.1 mm above the board ("Neutrik drawing"); Neutrik's STEP model puts it at 8.14 mm (9.1 is half the body width). Corrected in the roadmap; the I/O board and the 3D model use 8.14 mm.
 - **2026-12-22:** the placement script turned the Neutrik jack anchor the wrong way for bottom-side parts, so the first I/O-board placement put the back jacks 16 mm off their axes, and the concept art's back-jack positions taken from it were wrong. Fixed in the placement and the concept art; caught by a pad-extent check before DRC.

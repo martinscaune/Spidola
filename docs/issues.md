@@ -29,6 +29,7 @@ Known problems, open ones first, then fixed ones. Errors found in datasheets, ve
 ## Fixed
 
 ### Our files
+- **2026-12-27:** KiCad could not open the board of commit `9485d01` ("3 is not a valid layer count"). The placement script had listed the copper layers as F, B, In1, In2; KiCad reads that order but drops In2 when it saves. Repaired by adding the In2.Cu line in the right order (F, In1, In2, B). DRC then gives the same result as before the save: 0 parity errors, only the 4 known USB-C hole clearances. Two test saves with `kicad-cli pcb upgrade` kept all four layers.
 - **2026-12-22:** the roadmap gave the Neutrik jack axis as 9.1 mm above the board ("Neutrik drawing"); Neutrik's STEP model puts it at 8.14 mm (9.1 is half the body width). Corrected in the roadmap; the I/O board and the 3D model use 8.14 mm.
 - **2026-12-22:** the placement script turned the Neutrik jack anchor the wrong way for bottom-side parts, so the first I/O-board placement put the back jacks 16 mm off their axes, and the concept art's back-jack positions taken from it were wrong. Fixed in the placement and the concept art; caught by a pad-extent check before DRC.
 - **2026-12-22:** the Power page used the AO3401A symbol where the parts list has AO3407A. The value is now AO3407A; the symbol stays, as both have G = 1, S = 2, D = 3 (AO3407A datasheet p. 1, SOT-23 top view).

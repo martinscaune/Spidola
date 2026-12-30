@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Draws the lab's window without a screen, to see a theme or to prove that a change left the look alone.
 
-Run: .venv/bin/python tools/lab_shot.py OUT.png [--theme FOLDER] [--lab PROGRAM] [--compare OLD.png]   (about 1 s)
+Run: .venv/bin/python tools/lab_shot.py OUT.png [--theme FOLDER] [--lab PROGRAM] [--compare OLD.png] [--size WxH]   (about 1 s)
 --theme uses that theme folder; --compare exits with 1 if any pixel outside the CPU figures differs from OLD.png.
 """
 import argparse
@@ -26,6 +26,7 @@ ap.add_argument("out")
 ap.add_argument("--theme")
 ap.add_argument("--lab", default=ROOT / "build" / "check" / "sim" / "lab" / "spidola-lab")
 ap.add_argument("--compare")
+ap.add_argument("--size", default="1500x860", help="the window's size in px")
 a = ap.parse_args()
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -39,7 +40,7 @@ with tempfile.TemporaryDirectory() as tmp:
         w.writeframes(b"".join(struct.pack("<h", int(9000 * (math.sin(math.tau * 110 * i / 48000) + 0.4 * math.sin(math.tau * 330 * i / 48000))))
                                for i in range(96000)))
     env = dict(os.environ, XDG_CONFIG_HOME=str(tmp), SDL_VIDEODRIVER="offscreen", SDL_RENDER_DRIVER="software")
-    subprocess.run([str(a.lab), "--screenshot", str(tmp / "s.bmp"), "--file", str(tmp / "tone.wav"), *CHAIN], env=env, check=True, timeout=60)
+    subprocess.run([str(a.lab), "--screenshot", str(tmp / "s.bmp"), "--file", str(tmp / "tone.wav"), "--size", a.size, *CHAIN], env=env, check=True, timeout=60)
     shot = Image.open(tmp / "s.bmp").convert("RGB")
 shot.save(a.out)
 if a.compare:

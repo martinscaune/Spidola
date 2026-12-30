@@ -287,8 +287,9 @@ Look::~Look() {
     if (current == &theme_) current = nullptr;
 }
 
-void Look::begin_frame() {
+void Look::begin_frame(float scale) {
     current = &theme_;
+    if (scale != scale_) style(scale_ = scale);
     for (std::size_t i = old_.size(); i-- > 0;) {
         if (old_[i]->Status != ImTextureStatus_Destroyed) continue;
         ImGui::UnregisterUserTexture(old_[i]);

@@ -17,6 +17,7 @@
 #endif
 #include "imgui.h"
 #include "sim/lab/theme.h"
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -30,6 +31,7 @@
 namespace spidola::lab {
 
 constexpr float WINDOW_W = 1500.0f, WINDOW_H = 860.0f; // px before display scaling
+constexpr float MIN_SCALE = 0.5f;                       // smallest drawing scale: text is hard to read below it
 constexpr float LOOPER_W = 400.0f;                      // px: the looper panel beside the settings
 constexpr float AMP_W = 360.0f;                         // px: the amp panel between the settings and the looper
 constexpr Colour AMP_COLOUR{C_AMP};                     // the amp panel's accent
@@ -125,6 +127,8 @@ bool write_file(const std::filesystem::path& p, const std::string& text);
 /// A path from UTF-8 text, so names with letters such as ā work on Windows too.
 inline std::filesystem::path utf8(const std::string& s) { return std::filesystem::u8path(s); }
 
+/// The display's scale, made smaller when the window has no room for WINDOW_W x WINDOW_H, so every panel stays whole.
+inline float fit_scale(float display, float w, float h) { return std::max(MIN_SCALE, std::min({display, w / WINDOW_W, h / WINDOW_H})); }
 /// The window's colours and shapes at a display scale.
 void style(float scale);
 /// A small dim heading in capitals.

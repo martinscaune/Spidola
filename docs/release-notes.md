@@ -2,6 +2,20 @@
 
 What is new in each release of the Spīdola Lab and plugin, newest first. Each section becomes the description of its GitHub Release. The day-by-day details are in the [changelog](changelog.md).
 
+## 1.4.1
+
+Two fixes from a user's bug report, and the themes that the 1.4.0 download was missing. The effects, the amps and the sound are the same as in 1.4.0.
+
+### Fixed
+- **Small windows and high display scaling:** the lab and the plugin now shrink to fit their window, so nothing overlaps or disappears past the edge. Before, buttons were cut off on e.g. a 2560 x 1600 laptop at 200 %. If the text gets too small, make the window larger.
+- **No sound on Ubuntu, Debian or Mint ("cannot connect to JACK or PipeWire (status 17)"):** the lab now finds PipeWire's JACK library by itself; `pw-jack` is no longer needed. You need the package once: `sudo apt install pipewire-jack`. Your audio interface needs no driver on Linux.
+- **Audio problems are explained:** the message says what to install or check. Point at it, or open **Settings → Audio**, to read all of it.
+- **The themes are really in the download now.** The 1.4.0 packages were built from an older state without them; what they do is described under 1.4.0 below.
+
+### Known issues
+- The audio fix was tested on Fedora with Ubuntu's kind of JACK library, not yet on Ubuntu itself. If the sound still fails there, please send a bug report.
+- The other known issues of 1.4.0 still apply.
+
 ## 1.4.0
 
 This release is about looks. The effects, the amps and the sound are the same as in 1.3.0.

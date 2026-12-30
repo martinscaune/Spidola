@@ -21,6 +21,9 @@ constexpr int NO_START_SERVER = 0x01;
 constexpr int CAPTURE_LATENCY = 0, PLAYBACK_LATENCY = 1;
 constexpr const char* AUDIO_TYPE = "32 bit float mono audio";
 constexpr int ANSWER_MS = 3000; // ms: longest wait for PipeWire before the lab gives up on audio and keeps running
+constexpr const char* LIBRARIES[] = {"libjack.so.0", "/usr/$LIB/pipewire-0.3/jack/libjack.so.0"}; // the system's, then PipeWire's own, which Ubuntu and Debian keep apart ($LIB: filled in by dlopen)
+constexpr const char* NO_PIPEWIRE_JACK = "install pipewire-jack (Ubuntu, Debian, Mint: sudo apt install pipewire-jack; Fedora: pipewire-jack-audio-connection-kit), which connects the lab to PipeWire; the sound then starts by itself";
+constexpr const char* NO_PIPEWIRE = "cannot reach PipeWire. Check that it runs, and start the lab from a normal terminal, not from inside a Flatpak or Snap app";
 constexpr const char* STUCK = "PipeWire stopped answering. Restart it: systemctl --user restart wireplumber pipewire pipewire-pulse";
 struct LatencyRange {
     std::uint32_t min, max;
@@ -40,6 +43,7 @@ struct Api {
     int (*disconnect)(void*, const char*, const char*);
     const char* (*port_name)(const void*);
     void (*port_get_latency_range)(void*, int, LatencyRange*);
+    const char* (*version)();
 };
 
 /// Looks up one JACK function; false if it is missing.
@@ -101,6 +105,18 @@ struct Audio::Impl {
         if (names != nullptr) a.free(static_cast<void*>(names));
         return list;
     }
+    /// Loads this libjack in place of the one before; false if it is missing or lacks a function.
+    bool use_library(const char* file) {
+        if (lib != nullptr) dlclose(lib);
+        lib = dlopen(file, RTLD_NOW | RTLD_LOCAL);
+        return lib != nullptr && load(lib, a.client_open, "jack_client_open") && load(lib, a.client_close, "jack_client_close") &&
+               load(lib, a.get_sample_rate, "jack_get_sample_rate") && load(lib, a.get_buffer_size, "jack_get_buffer_size") &&
+               load(lib, a.port_register, "jack_port_register") && load(lib, a.set_process_callback, "jack_set_process_callback") &&
+               load(lib, a.activate, "jack_activate") && load(lib, a.port_get_buffer, "jack_port_get_buffer") &&
+               load(lib, a.get_ports, "jack_get_ports") && load(lib, a.free, "jack_free") && load(lib, a.connect, "jack_connect") &&
+               load(lib, a.disconnect, "jack_disconnect") && load(lib, a.port_name, "jack_port_name") &&
+               load(lib, a.port_get_latency_range, "jack_port_get_latency_range") && load(lib, a.version, "jack_get_version_string");
+    }
     /// JACK's process callback: passes this cycle's port buffers to the lab.
     static int on_process(std::uint32_t frames, void* self) {
         Impl& d = *static_cast<Impl*>(self);
@@ -112,7 +128,7 @@ struct Audio::Impl {
     }
 };
 
-/// Loads libjack, opens a client with one input and one output, starts it and connects it.
+/// Opens a client with one input and one output through the first libjack that reaches a server, starts it and connects it.
 Audio::Audio(const char* name, Process process, void* user) : process_(process), user_(user) {
     if (name == nullptr) {
         error_ = "audio is off while taking a screenshot";
@@ -121,29 +137,12 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
     d_ = new Impl;
     d_->owner = this;
     d_->builtin = builtin_cards();
-    d_->lib = dlopen("libjack.so.0", RTLD_NOW | RTLD_LOCAL);
-    if (d_->lib == nullptr) {
-        error_ = "libjack.so.0 not found (Fedora: pipewire-jack-audio-connection-kit)";
-        return;
-    }
-    Api& a = d_->a;
-    void* lib = d_->lib;
-    if (!(load(lib, a.client_open, "jack_client_open") && load(lib, a.client_close, "jack_client_close") &&
-          load(lib, a.get_sample_rate, "jack_get_sample_rate") && load(lib, a.get_buffer_size, "jack_get_buffer_size") &&
-          load(lib, a.port_register, "jack_port_register") && load(lib, a.set_process_callback, "jack_set_process_callback") &&
-          load(lib, a.activate, "jack_activate") && load(lib, a.port_get_buffer, "jack_port_get_buffer") &&
-          load(lib, a.get_ports, "jack_get_ports") && load(lib, a.free, "jack_free") && load(lib, a.connect, "jack_connect") &&
-          load(lib, a.disconnect, "jack_disconnect") && load(lib, a.port_name, "jack_port_name") &&
-          load(lib, a.port_get_latency_range, "jack_port_get_latency_range"))) {
-        error_ = "libjack.so.0 lacks a function this program needs";
-        return;
-    }
     // Opening, starting and connecting all wait for PipeWire, so they run on a helper with a time limit.
     struct Opened {
         void* client;
         int status;
     };
-    const std::optional<Opened> opened = in_time<Opened>([d = d_, n = std::string(name)] {
+    const auto open = [d = d_, n = std::string(name)] {
         const Api& a = d->a;
         int status = 0;
         void* client = a.client_open(n.c_str(), NO_START_SERVER, &status);
@@ -162,17 +161,26 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
             return Opened{nullptr, -1};
         }
         return Opened{client, 0};
-    });
-    if (!opened) {
-        d_->stuck = true;
-        error_ = STUCK;
-        return;
+    };
+    error_ = NO_PIPEWIRE_JACK;
+    for (const char* file : LIBRARIES) {
+        if (!d_->use_library(file)) continue;
+        const std::optional<Opened> opened = in_time<Opened>(open);
+        if (!opened) {
+            d_->stuck = true;
+            error_ = STUCK;
+            return;
+        }
+        d_->client = opened->client;
+        if (opened->client == nullptr && opened->status >= 0) { // no server behind this library: try the next one
+            const std::string version = d_->a.version();
+            error_ = std::string(version.find("PipeWire") != std::string::npos ? NO_PIPEWIRE : NO_PIPEWIRE_JACK) + " (JACK " + version + ", status " + std::to_string(opened->status) + ")";
+            continue;
+        }
+        error_ = opened->status == -2 ? NO_INTERFACE : opened->status < 0 ? "cannot start the JACK client" : "";
+        break;
     }
-    if (opened->client == nullptr) {
-        error_ = opened->status == -2 ? NO_INTERFACE : opened->status < 0 ? "cannot start the JACK client" : "cannot connect to JACK or PipeWire (status " + std::to_string(opened->status) + ")";
-        return;
-    }
-    d_->client = opened->client;
+    if (d_->client == nullptr) return;
     const std::vector<std::string> ins = inputs(), outs = outputs();
     if (!ins.empty()) use_input(ins[0]);
     if (!outs.empty()) use_output(outs[0]);

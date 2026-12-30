@@ -40,6 +40,11 @@ Open points that need a part choice, a measurement or a layout decision:
 
 ## Fixed
 
+### Lab and plugin
+- **2026-12-30:** the public release 1.4.0 has no themes, although its notes describe them: the tag `fw-v1.4.0` pointed to an older commit (781eb6c). 1.4.1 has them.
+- **2026-12-30:** in a window smaller than 1500 x 860 (times the display scale) the panels overlapped and ran past the edge (user report, 2560 x 1484 at scale 2). The interface now shrinks to fit.
+- **2026-12-30:** "cannot connect to JACK or PipeWire (status 17)" (user report). Reproduced with JACK2's `libjack.so.0`, which Ubuntu and Debian load by default and which finds no server under PipeWire. The lab now tries PipeWire's own library next, and names the package if it is missing. Not yet tried on Ubuntu itself.
+
 ### Our files
 - **2026-12-27:** the preset store formatted the flash on any mount error, so one bus error at start would have erased all presets. A bus error now only fails the mount.
 - **2026-12-27:** `pinmap.csv` named the net of pin 32 (VREF+) `3V3_A_MCU`; on the board it is `VREFP_MCU`, joined to that supply through the 0 Ω star link.

@@ -35,6 +35,7 @@ constexpr std::uint32_t MAX_FRAMES = 128;   // frames per cycle above which the 
 constexpr double AUTOSAVE_S = 1.0;          // s: how often a changed chain is written to the autosave
 constexpr const char* UI_FONT = "fonts/Roboto-Regular.ttf";        // beside the program; made by tools/lab_fonts.py
 constexpr const char* TITLE_FONT = "fonts/ClimateCrisis-2015.ttf"; // the concept art's lettering
+constexpr float SCREEN_PART = 0.94f;         // most of the screen a new window takes: leaves room for the title bar
 constexpr double AUDIO_RETRY_S = 3.0;        // s: without audio, look for an interface this often
 #ifdef _WIN32
 constexpr std::launch AUDIO_OPEN = std::launch::deferred; // on the window's thread: ASIO drivers are COM objects of the thread that loads them
@@ -67,15 +68,17 @@ float setting(const std::string& text, const char* key, float def) {
 /// Opens the window and audio, then runs the interface until the window closes.
 int main(int argc, char** argv) {
     std::string screenshot, file_arg, message;
+    int size[2] = {0, 0}; // --size: the window's size, to see how the screen fits it
     int first = 1;
     while (first + 1 < argc && argv[first][0] == '-' && argv[first][1] == '-') {
         if (std::strcmp(argv[first], "--screenshot") == 0) screenshot = argv[first + 1];
         else if (std::strcmp(argv[first], "--file") == 0) file_arg = argv[first + 1];
+        else if (std::strcmp(argv[first], "--size") == 0) std::sscanf(argv[first + 1], "%dx%d", &size[0], &size[1]);
         else break;
         first += 2;
     }
     if (first < argc && std::strcmp(argv[first], "--help") == 0) {
-        std::printf("usage: spidola-lab [--file IN.wav] [--screenshot OUT.bmp] [BLOCK [param=value ...]] ...\n\nblocks:\n");
+        std::printf("usage: spidola-lab [--file IN.wav] [--screenshot OUT.bmp] [--size WxH] [BLOCK [param=value ...]] ...\n\nblocks:\n");
         sim::list_blocks();
         return 0;
     }
@@ -126,13 +129,19 @@ int main(int argc, char** argv) {
         return 1;
     }
     const float scale = std::max(1.0f, SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()));
-    SDL_Window* window = SDL_CreateWindow("Spidola Lab", int(WINDOW_W * scale), int(WINDOW_H * scale),
+    SDL_Rect room{0, 0, 0, 0}; // the screen without its panels; not asked for a picture of the lab
+    if (screenshot.empty()) SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &room);
+    const int win_w = room.w > 0 ? std::min(int(WINDOW_W * scale), int(float(room.w) * SCREEN_PART)) : int(WINDOW_W * scale);
+    const int win_h = room.h > 0 ? std::min(int(WINDOW_H * scale), int(float(room.h) * SCREEN_PART)) : int(WINDOW_H * scale);
+    SDL_Window* window = SDL_CreateWindow("Spidola Lab", win_w, win_h,
                                           SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     SDL_Renderer* renderer = window != nullptr ? SDL_CreateRenderer(window, nullptr) : nullptr;
     if (renderer == nullptr) {
         std::fprintf(stderr, "cannot open a window: %s\n", SDL_GetError());
         return 1;
     }
+    SDL_SetWindowMinimumSize(window, int(WINDOW_W * MIN_SCALE), int(WINDOW_H * MIN_SCALE));
+    if (size[0] > 0 && size[1] > 0) SDL_SetWindowSize(window, size[0], size[1]);
     SDL_SetRenderVSync(renderer, 1);
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -273,6 +282,7 @@ int main(int argc, char** argv) {
             ImGui::TextColored(vec(DIM), "Looking for an audio interface...");
         } else {
             ImGui::TextColored(vec(BAD), "No audio: %s", sound_ptr->error().c_str());
+            ImGui::SetItemTooltip("%s", sound_ptr->error().c_str()); // the line may be cut
         }
         audio_menu(250.0f * s);
     };
@@ -445,7 +455,11 @@ int main(int argc, char** argv) {
             if (sound_ptr->ok())
                 ImGui::TextColored(vec(DIM), "%s · %u Hz · %u frames per cycle · round trip %.1f ms", sound_ptr->backend().c_str(), sound_ptr->sample_rate(),
                                    sound_ptr->buffer_size(), 1000.0 * sound_ptr->latency() / std::max(sound_ptr->sample_rate(), 1u));
-            else ImGui::TextColored(vec(next_sound.valid() ? DIM : BAD), "%s", next_sound.valid() ? "Looking for an audio interface..." : sound_ptr->error().c_str());
+            else {
+                ImGui::PushStyleColor(ImGuiCol_Text, vec(next_sound.valid() ? DIM : BAD));
+                ImGui::TextWrapped("%s", next_sound.valid() ? "Looking for an audio interface..." : sound_ptr->error().c_str());
+                ImGui::PopStyleColor();
+            }
             ImGui::BeginDisabled(next_sound.valid() || !screenshot.empty());
             if (lit_button("Look for interfaces again")) restart_audio();
             ImGui::EndDisabled();
@@ -509,7 +523,7 @@ int main(int argc, char** argv) {
         const Looper& lp = *lab.looper;
         std::ostringstream r;
         r << "\n--- System ---\n" << SDL_GetPlatform() << ", SDL " << SDL_VERSIONNUM_MAJOR(sdl) << "." << SDL_VERSIONNUM_MINOR(sdl) << "." << SDL_VERSIONNUM_MICRO(sdl)
-          << ", video " << (SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?") << ", display scale " << scale << ", window " << ww << " x " << wh << "\n"
+          << ", video " << (SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?") << ", display scale " << scale << ", drawn at " << fit_scale(scale, float(ww), float(wh)) << ", window " << ww << " x " << wh << "\n"
           << "\n--- Audio ---\n";
         if (sound_ptr->ok())
             r << "running: " << sound_ptr->sample_rate() << " Hz, " << sound_ptr->buffer_size() << " frames per cycle, round trip " << sound_ptr->latency() << " frames, input "
@@ -636,9 +650,10 @@ int main(int argc, char** argv) {
         if (const float bpm = midi_clock ? midi.tempo(midi_now()) : 0.0f; bpm > 0.0f) lab.sw->live().tempo().set(bpm);
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
-        look->begin_frame();
+        const float fitted = fit_scale(scale, io.DisplaySize.x, io.DisplaySize.y);
+        look->begin_frame(fitted);
         ImGui::NewFrame();
-        screen.draw(*look, scale);
+        screen.draw(*look, fitted);
         if (screenshot.empty() && ImGui::GetTime() > autosave_at) { // a cheap check; writes only when something changed
             const std::string words = sim::chain_words(lab.sw->live());
             if (words != autosaved && write_file(autosave, words)) autosaved = words;

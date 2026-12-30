@@ -141,9 +141,10 @@ protected:
         last_ = now;
         io.DisplaySize = {float(getWidth()), float(getHeight())};
         ImGui_ImplOpenGL2_NewFrame();
-        look_->begin_frame();
+        const float fitted = fit_scale(scale_, io.DisplaySize.x, io.DisplaySize.y);
+        look_->begin_frame(fitted);
         ImGui::NewFrame();
-        screen_->draw(*look_, scale_);
+        screen_->draw(*look_, fitted);
         ImGui::Render();
         glViewport(0, 0, GLsizei(getWidth()), GLsizei(getHeight()));
         const ImVec4 bg = vec(BG);

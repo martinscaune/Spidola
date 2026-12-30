@@ -77,8 +77,8 @@ public:
     ~Look();
     Look(const Look&) = delete;
     Look& operator=(const Look&) = delete;
-    /// Before each ImGui::NewFrame: applies a new choice and makes this window's theme the current one.
-    void begin_frame();
+    /// Before each ImGui::NewFrame: applies a new choice or scale and makes this window's theme the current one.
+    void begin_frame(float scale);
     /// Takes the theme at the next frame and remembers it once it has been drawn for a second; the same name again reads its files again.
     void choose(const std::string& name) { wanted_ = name; }
     const std::string& name() const { return name_; }

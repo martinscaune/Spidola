@@ -3,6 +3,7 @@
 #ifndef NOMINMAX // DPF sets it on Windows; windows.h must not turn std::max into a macro
 #define NOMINMAX
 #endif
+#include "DistrhoPluginUtils.hpp"
 #include "DistrhoUI.hpp"
 #include "imgui_impl_opengl2.h"
 #include "sim/embedded.h"
@@ -11,6 +12,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -88,6 +90,10 @@ public:
         font("Roboto-Regular.ttf");
         look_.reset(new Look(font("ClimateCrisis-2015.ttf"), scale_));
         ImGui_ImplOpenGL2_Init();
+        io.BackendPlatformUserData = this;
+        ImGui::GetPlatformIO().Platform_SetClipboardTextFn = [](ImGuiContext*, const char* text) {
+            static_cast<SpidolaUI*>(ImGui::GetIO().BackendPlatformUserData)->setClipboard("text/plain", text, std::strlen(text) + 1);
+        };
 
         Hooks hooks;
         hooks.title = "SPĪDOLA";
@@ -105,7 +111,7 @@ public:
             ImGui::TextColored(vec(DIM), "Chain saved with the project");
         };
         hooks.report = [this] {
-            return "\n--- System ---\nplugin in a DAW at " + std::to_string(getSampleRate()) + " Hz, window " + std::to_string(getWidth()) + " x " +
+            return "\n--- Window ---\n" + std::string(getPluginFormatName()) + " plugin in a DAW at " + std::to_string(getSampleRate()) + " Hz, window " + std::to_string(getWidth()) + " x " +
                    std::to_string(getHeight()) + ", display scale " + std::to_string(scale_) + "\n";
         };
         hooks.report_dir = config_dir() / "reports";

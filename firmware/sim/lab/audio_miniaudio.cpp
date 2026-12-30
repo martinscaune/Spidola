@@ -395,6 +395,15 @@ std::string Audio::backend() const {
     const std::string api = ma_get_backend_name(d_->ctx.backend);
     return (d_->ctx.backend == ma_backend_wasapi ? api + (d_->exclusive ? " exclusive" : " shared") : api) + no_asio;
 }
+/// The API and every device, marked if it is one of the computer's own.
+std::string Audio::tried() const {
+    std::string text = "backend: " + backend() + "\n";
+    if (d_ == nullptr) return text;
+    for (const auto* list : {&d_->captures, &d_->playbacks})
+        for (const ma_device_info& i : *list)
+            text += std::string(list == &d_->captures ? "  input: " : "  output: ") + i.name + (builtin(i.name) ? " (built in)" : "") + (i.isDefault ? " (default)" : "") + "\n";
+    return text;
+}
 /// The device's rate as we see it (the system converts to it).
 std::uint32_t Audio::sample_rate() const { return d_ != nullptr && d_->on_asio() ? RATE : ok() ? d_->dev.sampleRate : 0; }
 /// The output's period.

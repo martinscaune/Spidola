@@ -150,7 +150,7 @@ struct Hooks {
     float side_w = 0.0f;                            // px before scaling: the panels beside the pedal's settings
     std::function<void(float s, float h)> side;     // draws them
     std::function<void()> keys;                     // the program's own keys
-    std::function<std::string()> report;            // the program's part of a bug report: system, audio, amp, looper
+    std::function<std::string()> report;            // the program's part of a bug report: window, audio, amp, looper
     std::filesystem::path report_dir;               // where bug reports go
     std::function<void(const std::filesystem::path&)> open_folder; // shows a folder; empty: the path is only shown
     std::function<void()> browse_preset;            // opens a file browser; the chosen file goes to Screen::import_preset
@@ -225,6 +225,7 @@ private:
     std::vector<std::pair<double, std::string>> history; // the footer's recent messages, for bug reports
     char report_words[8192] = "";    // the bug report being typed
     std::filesystem::path report_saved; // where the last bug report went
+    bool report_sent = false;           // it also went to GitHub's page and the clipboard
     TunerView tuner_view;
     std::string message;
     double message_until = 0.0;

@@ -67,10 +67,12 @@ The `plugin` folder holds the same screen and chain as a plugin, for recording g
 ## Report a bug
 1. Leave everything as it is when the problem happens.
 2. Click **Report a bug** (bottom right), write what happened, what you expected, and what you did just before.
-3. Click **Save report**. The report goes to **Documents → Spidola reports** as one small text file (**Open the folder** shows it).
-4. Send that file to the developer. From the plugin it goes to the `reports` folder in the settings folder below.
+3. Send it, one of two ways:
+   - **Send through GitHub** (needs a free account; everyone can read the report): your browser opens a new report. Click into its text, paste (Ctrl+V, on a Mac Cmd+V) and press **Create**.
+   - **Save as a file:** send that file to the developer.
+4. Both ways also save the report in **Documents → Spidola reports** as one small text file (**Open the folder** shows it). From the plugin it goes to the `reports` folder in the settings folder below.
 
-The report holds the lab's version, your chain and settings, your presets, the audio setup and the last messages. It holds no recordings and no personal files; your home folder's name is replaced by `~`.
+The report holds the lab's version, your chain and settings, your presets, the last messages, and what the lab runs on: the system, processor, memory, displays, sound cards and audio devices. It holds no recordings and no personal files; your home folder's name is replaced by `~`. Nothing is sent until you send it.
 
 ## Where things are kept
 Presets, the preset loop, the tuner setting and the last session: `%APPDATA%\Spidola` (Windows), `~/Library/Application Support/Spidola` (macOS), `~/.config/spidola` (Linux).

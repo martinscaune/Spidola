@@ -91,16 +91,17 @@ struct Audio::Impl {
     void* out[2] = {nullptr, nullptr}; // left, right
     Audio* owner = nullptr;
     std::vector<std::string> builtin; // name starts of the computer's own sound cards, hidden when ONLY_INTERFACES
+    std::string tried;  // each library and how it went, then every port of the server, for bug reports
     bool stuck = false; // PipeWire stopped answering: never call it again, and never free what a helper may still use
 
     /// Physical audio ports with these flags, without the computer's own sound cards.
-    std::vector<std::string> ports(void* c, unsigned long flags) const {
+    std::vector<std::string> ports(void* c, unsigned long flags, bool all = !ONLY_INTERFACES) const {
         std::vector<std::string> list;
         const char** names = a.get_ports(c, nullptr, AUDIO_TYPE, flags);
         for (std::size_t i = 0; names != nullptr && names[i] != nullptr; ++i) {
             const std::string port = names[i];
             const auto own = [&](const std::string& card) { return port.rfind(card, 0) == 0; };
-            if (!(ONLY_INTERFACES && std::any_of(builtin.begin(), builtin.end(), own))) list.push_back(port);
+            if (all || !(std::any_of(builtin.begin(), builtin.end(), own))) list.push_back(port);
         }
         if (names != nullptr) a.free(static_cast<void*>(names));
         return list;
@@ -141,36 +142,46 @@ Audio::Audio(const char* name, Process process, void* user) : process_(process),
     struct Opened {
         void* client;
         int status;
+        std::string ports; // every physical port, for bug reports
     };
     const auto open = [d = d_, n = std::string(name)] {
         const Api& a = d->a;
         int status = 0;
         void* client = a.client_open(n.c_str(), NO_START_SERVER, &status);
-        if (client == nullptr) return Opened{nullptr, status};
+        if (client == nullptr) return Opened{nullptr, status, ""};
         d->in = a.port_register(client, "in", AUDIO_TYPE, PORT_IS_INPUT, 0);
         d->out[0] = a.port_register(client, "out_l", AUDIO_TYPE, PORT_IS_OUTPUT, 0);
         d->out[1] = a.port_register(client, "out_r", AUDIO_TYPE, PORT_IS_OUTPUT, 0);
+        std::string seen;
+        for (const std::string& p : d->ports(client, PORT_IS_PHYSICAL, true)) seen += "  " + p + "\n";
         // Not started until an interface with both an input and an output is found, so no other device runs at our cycle.
         const std::vector<std::string> outs = d->ports(client, PORT_IS_PHYSICAL | PORT_IS_INPUT);
         if (outs.empty() || d->ports(client, PORT_IS_PHYSICAL | PORT_IS_OUTPUT).empty()) {
             a.client_close(client);
-            return Opened{nullptr, -2};
+            return Opened{nullptr, -2, seen};
         }
         if (d->in == nullptr || d->out[0] == nullptr || d->out[1] == nullptr || a.set_process_callback(client, Impl::on_process, d) != 0 || a.activate(client) != 0) {
             a.client_close(client);
-            return Opened{nullptr, -1};
+            return Opened{nullptr, -1, seen};
         }
-        return Opened{client, 0};
+        return Opened{client, 0, seen};
     };
     error_ = NO_PIPEWIRE_JACK;
     for (const char* file : LIBRARIES) {
-        if (!d_->use_library(file)) continue;
+        d_->tried += std::string(file) + ": ";
+        if (!d_->use_library(file)) {
+            const char* why = dlerror();
+            d_->tried += std::string(why != nullptr ? why : "not usable") + "\n";
+            continue;
+        }
         const std::optional<Opened> opened = in_time<Opened>(open);
         if (!opened) {
             d_->stuck = true;
+            d_->tried += "no answer\n";
             error_ = STUCK;
             return;
         }
+        d_->tried += std::string("JACK ") + d_->a.version() + ", status " + std::to_string(opened->status) + "\n" + opened->ports;
         d_->client = opened->client;
         if (opened->client == nullptr && opened->status >= 0) { // no server behind this library: try the next one
             const std::string version = d_->a.version();
@@ -196,6 +207,8 @@ Audio::~Audio() {
 
 /// True once the client runs.
 bool Audio::ok() const { return d_ != nullptr && d_->client != nullptr && !d_->stuck; }
+/// Every library tried and the server's ports.
+std::string Audio::tried() const { return d_ != nullptr ? d_->tried : ""; }
 /// JACK, which PipeWire provides.
 std::string Audio::backend() const { return "JACK"; }
 /// The server's sample rate in Hz.

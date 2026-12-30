@@ -46,7 +46,7 @@ FetchContent_Declare(stb URL https://github.com/nothings/stb/archive/1da9ade1e66
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR no-build)
 FetchContent_MakeAvailable(stb)
 
-add_library(spidola_labui STATIC lab_ui.cpp theme.cpp pedal_link.cpp update_check.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
+add_library(spidola_labui STATIC lab_ui.cpp theme.cpp pedal_link.cpp report.cpp update_check.cpp ${CMAKE_CURRENT_BINARY_DIR}/factory.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/themes.cpp
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp)
 target_include_directories(spidola_labui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
@@ -59,9 +59,9 @@ list(GET lab_parts 2 LAB_PATCH)
 target_compile_definitions(spidola_labui PUBLIC LAB_VERSION="SL-${LAB_PLATFORM}${LAB_VERSION}" LAB_COMMIT="${LAB_GIT}"
     LAB_MAJOR=${LAB_MAJOR} LAB_MINOR=${LAB_MINOR} LAB_PATCH=${LAB_PATCH})
 if(WIN32)
-    target_link_libraries(spidola_labui PUBLIC winhttp) # the update notice
+    target_link_libraries(spidola_labui PUBLIC winhttp advapi32) # the update notice; the registry, for bug reports
 endif()
-set_source_files_properties(lab_ui.cpp theme.cpp pedal_link.cpp update_check.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
+set_source_files_properties(lab_ui.cpp theme.cpp pedal_link.cpp report.cpp update_check.cpp PROPERTIES COMPILE_OPTIONS "${SPIDOLA_WARNINGS}")
 if(NOT SPIDOLA_LAB)
     return()
 endif()

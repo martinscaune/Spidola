@@ -254,4 +254,6 @@ What changed, by date, newest last. Releases of the lab and the plugin are on [G
     - **Independent review** against the datasheets and the errata sheet: nothing needs a board change. Fixed from it: ST's workaround for the QSPI's start (ES0392 2.7.4), presets erased by a bus error, bypass when the audio stops or the stack overflows, a test of the SDRAM's byte mask lines, a PLL input inside the specified range. Open: the SDRAM read margin ([issues.md](issues.md)).
 - **2026-12-30**
   - **Lab 1.4.1, two fixes from a user's bug report:** the lab and the plugin shrink to fit a small window (checked at 1280 x 742, 1000 x 900 and 750 x 430; unchanged pixel for pixel at 1500 x 860), and on Linux the lab finds PipeWire's JACK library by itself, with messages that say what to install. Status 17 was reproduced with JACK2's library and is gone.
+  - **Bug reports (owner):** they now name the exact system, processor, memory, displays, sound servers and cards, every JACK library tried and every audio device, and **Send through GitHub** opens a filled-in issue. The Linux report was read in full; the Windows and macOS parts have only been written, CI compiles them.
+  - Release notes for 1.4.1 cover everything since 1.3.0, because the 1.4.0 download was the 1.3.0 program.
   - `spidola-lab --size WxH` and `tools/lab_shot.py --size WxH` draw the window at a given size.

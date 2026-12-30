@@ -7,6 +7,7 @@
 #include "sim/chain_args.h"
 #include "sim/embedded.h"
 #include "sim/lab/pedal_link.h"
+#include "sim/lab/report.h"
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -1000,7 +1001,9 @@ std::filesystem::path Screen::write_report(const std::string& words) {
     r << "Spidola bug report\n"
       << "version: " << LAB_VERSION << " (commit " << LAB_COMMIT << ")\n"
       << "time: " << stamp << "\n"
+      << "system: " << os_name() << "\n"
       << "\n--- What happened (their words) ---\n" << words << "\n"
+      << "\n--- Computer ---\n" << computer_words()
       << hooks.report()
       << "\n--- Chain (preset words; save as a .txt in the presets folder to load it) ---\n" << sim::chain_words(e)
       << "selected pedal: " << (sel >= 0 ? std::to_string(sel + 1) + " " + cards[std::size_t(sel)].entry->info->name : std::string("none")) << "\n"
@@ -1528,7 +1531,7 @@ void Screen::draw(Look& window_look, float s) {
         ImGui::SameLine();
         ImGui::TextColored(vec(DIM, 0.8f), LAB_VERSION);
         ImGui::SameLine();
-        if (lit_small_button("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear();
+        if (lit_small_button("Report a bug")) ImGui::OpenPopup("Report a bug"), report_saved.clear(), report_sent = false;
     }
     // Settings: the program's tabs (audio, MIDI), then the keys and general settings.
     if (settings_wanted) ImGui::OpenPopup("Settings"), settings_wanted = false;
@@ -1588,18 +1591,37 @@ void Screen::draw(Look& window_look, float s) {
     ImGui::SetNextWindowSize({620.0f * s, 0.0f});
     if (ImGui::BeginPopupModal("Report a bug", nullptr, ImGuiWindowFlags_NoResize)) {
         ImGui::TextWrapped("What happened, and what did you expect? What did you do just before? The report also saves the whole "
-                           "lab as it is now (chain, settings, presets, audio setup, version), so leave everything as it is.");
+                           "lab as it is now (chain, settings, presets, version) and what it runs on (system, processor, sound devices), so leave everything as it is.");
         ImGui::InputTextMultiline("##words", report_words, sizeof report_words, {-FLT_MIN, 200.0f * s});
         if (report_saved.empty()) {
-            if (lit_button("Save report")) {
+            ImGui::PushStyleColor(ImGuiCol_Text, vec(DIM));
+            ImGui::TextWrapped("GitHub needs a free account, and everyone can read the report there. Without an account, save it as a file.");
+            ImGui::PopStyleColor();
+            const bool send = lit_button("Send through GitHub");
+            ImGui::SameLine();
+            if (lit_button("Save as a file") || send) {
                 report_saved = write_report(report_words);
                 if (report_saved.empty()) say("Could not save the report");
-                else report_words[0] = 0, say("Bug report saved: " + report_saved.filename().string());
+                else {
+                    const std::string words = report_words, text = read_file(report_saved);
+                    if (send) {
+                        ImGui::SetClipboardText(("```\n" + text + "\n```\n").c_str());
+                        hooks.open_url(issue_url(std::string(LAB_VERSION) + ": " + words.substr(0, words.find('\n')), text));
+                    }
+                    report_sent = send;
+                    report_words[0] = 0;
+                    say("Bug report saved: " + report_saved.filename().string());
+                }
             }
             ImGui::SameLine();
             if (lit_button("Cancel")) ImGui::CloseCurrentPopup();
         } else {
-            ImGui::TextColored(vec(GOOD), "Saved. Send this file to the developer:");
+            if (report_sent) {
+                ImGui::PushStyleColor(ImGuiCol_Text, vec(GOOD));
+                ImGui::TextWrapped("Your browser opens GitHub. Click into the text there, paste the whole report (Ctrl+V, on a Mac Cmd+V) and press Create.");
+                ImGui::PopStyleColor();
+            }
+            ImGui::TextColored(vec(report_sent ? DIM : GOOD), report_sent ? "If that does not work, send this file to the developer:" : "Saved. Send this file to the developer:");
             ImGui::TextWrapped("%s", report_saved.string().c_str());
             if (hooks.open_folder && lit_button("Open the folder")) hooks.open_folder(report_saved.parent_path());
             if (hooks.open_folder) ImGui::SameLine();

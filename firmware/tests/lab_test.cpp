@@ -5,6 +5,7 @@
 #include "core/engine.h"
 #include "sim/chain_args.h"
 #include "sim/embedded.h"
+#include "sim/lab/report.h"
 #include "sim/lab/theme.h"
 #include "sim/lab/update_check.h"
 #include <algorithm>
@@ -32,6 +33,22 @@ int check_updates() {
     failed += !newer_than_this(std::to_string(LAB_MAJOR) + "." + std::to_string(LAB_MINOR) + "." + std::to_string(LAB_PATCH + 1));
     failed += newer_than_this(std::to_string(LAB_MAJOR - 1) + ".99.99") + newer_than_this("") + newer_than_this("garbage");
     std::printf("update check: %s\n", failed == 0 ? "reads releases right" : "FAILED");
+    return failed;
+}
+
+/// Bug reports: the system has a name, and the address stays short, whole and without raw characters.
+int check_report() {
+    using namespace spidola::lab;
+    int failed = 0;
+    std::printf("%s", computer_words().c_str());
+    failed += os_name().empty() || os_name().find('?') != std::string::npos;
+    std::string text;
+    for (int i = 0; i < 3000; ++i) text += "ī\"&\n";
+    const std::string url = issue_url("SL: \"x\" & y", text);
+    failed += url.size() > REPORT_URL_MAX || url.size() < REPORT_URL_MAX / 2 || url.find("?title=SL%3A%20%22x%22%20%26%20y&body=") == std::string::npos;
+    failed += url.find_first_of(" \"'\n`$") != std::string::npos || url.find("%C4%0A") != std::string::npos;
+    failed += issue_url("a", "short").find("short") == std::string::npos;
+    std::printf("bug report: %s\n", failed == 0 ? "complete" : "FAILED");
     return failed;
 }
 
@@ -115,6 +132,7 @@ int main() {
         }
     failed += check_updates();
     failed += check_themes();
+    failed += check_report();
     std::printf(failed == 0 ? "lab: all passed\n" : "lab: %d failed\n", failed);
     return failed == 0 ? 0 : 1;
 }

@@ -87,7 +87,7 @@ LICENSES/    full licence texts
 - [USB protocol](docs/usb-protocol.md): how the lab talks to the pedal
 
 ## Taking part
-- **Bugs and suggestions:** open a GitHub issue. The lab's **Report a bug** button writes a file with your settings for you to attach.
+- **Bugs and suggestions:** open a GitHub issue. The lab's **Report a bug** button fills one in with your settings and system.
 - **Effects and fixes:** pull requests are welcome.
 - **Who decides:** the project's owner decides what goes in, and accepted changes are logged in [decisions](docs/decisions.md).
 

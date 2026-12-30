@@ -46,6 +46,8 @@ public:
     void use_output(const std::string& name);
     /// The output in use.
     const std::string& output() const { return output_; }
+    /// What was tried to get sound and every device seen, hidden ones included, one per line; for bug reports.
+    std::string tried() const;
 
 private:
     struct Impl;

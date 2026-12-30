@@ -165,9 +165,13 @@ int main(int argc, char** argv) {
     if (audio) std::printf("audio: %s at %u Hz, %u frames per cycle, input %s\n", sound_ptr->backend().c_str(), sound_ptr->sample_rate(), sound_ptr->buffer_size(),
                            sound_ptr->input().empty() ? "none" : sound_ptr->input().c_str());
     else std::printf("no audio: %s\n", sound_ptr->error().c_str());
+    /// Why there is no sound, if so, and what was tried, for a bug report.
+    auto audio_tried = [&] { return (sound_ptr->ok() ? "" : "off: " + sound_ptr->error() + "\n") + sound_ptr->tried(); };
+    std::string last_try; // the same from the attempt before, while a new one runs
     /// Starts the audio again in the background (the old one stops first), to find an interface plugged in since.
     auto restart_audio = [&] {
         if (next_sound.valid() || !screenshot.empty()) return;
+        last_try = audio_tried();
         sound_ptr.reset();
         sound_ptr = std::make_unique<lab::Audio>(nullptr, process, &lab); // a placeholder while the new one opens
         next_sound = std::async(AUDIO_OPEN, [&lab] { return std::make_unique<lab::Audio>("spidola-lab", process, &lab); });
@@ -514,7 +518,7 @@ int main(int argc, char** argv) {
             ImGui::EndTabItem();
         }
     };
-    /// The system, the audio, the amp and the looper, for a bug report.
+    /// The window, the audio, the amp and the looper, for a bug report.
     hooks.report = [&] {
         static constexpr const char* LOOPER_STATES[] = {"empty", "recording", "playing", "overdubbing", "stopped"};
         int ww = 0, wh = 0;
@@ -522,13 +526,19 @@ int main(int argc, char** argv) {
         const int sdl = SDL_GetVersion();
         const Looper& lp = *lab.looper;
         std::ostringstream r;
-        r << "\n--- System ---\n" << SDL_GetPlatform() << ", SDL " << SDL_VERSIONNUM_MAJOR(sdl) << "." << SDL_VERSIONNUM_MINOR(sdl) << "." << SDL_VERSIONNUM_MICRO(sdl)
-          << ", video " << (SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?") << ", display scale " << scale << ", drawn at " << fit_scale(scale, float(ww), float(wh)) << ", window " << ww << " x " << wh << "\n"
-          << "\n--- Audio ---\n";
+        r << "\n--- Window ---\nSDL " << SDL_VERSIONNUM_MAJOR(sdl) << "." << SDL_VERSIONNUM_MINOR(sdl) << "." << SDL_VERSIONNUM_MICRO(sdl)
+          << ", video " << (SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?") << ", display scale " << scale << ", drawn at " << fit_scale(scale, float(ww), float(wh)) << ", window " << ww << " x " << wh << ", drawn by " << SDL_GetRendererName(renderer) << "\n";
+        int count = 0;
+        SDL_DisplayID* displays = SDL_GetDisplays(&count);
+        for (int i = 0; i < count; ++i)
+            if (const SDL_DisplayMode* m = SDL_GetDesktopDisplayMode(displays[i]); m != nullptr)
+                r << "display " << i + 1 << ": " << m->w << " x " << m->h << ", pixel density " << m->pixel_density << ", scale " << SDL_GetDisplayContentScale(displays[i]) << "\n";
+        SDL_free(displays);
+        r << "\n--- Audio ---\n";
         if (sound_ptr->ok())
-            r << "running: " << sound_ptr->sample_rate() << " Hz, " << sound_ptr->buffer_size() << " frames per cycle, round trip " << sound_ptr->latency() << " frames, input "
+            r << "running: " << sound_ptr->backend() << ", " << sound_ptr->sample_rate() << " Hz, " << sound_ptr->buffer_size() << " frames per cycle, round trip " << sound_ptr->latency() << " frames, input "
               << (sound_ptr->input().empty() ? "none" : sound_ptr->input()) << ", output " << (sound_ptr->output().empty() ? "none" : sound_ptr->output()) << ", whole blocks per cycle: " << (lab.direct ? "yes" : "no") << "\n";
-        else r << "off: " << sound_ptr->error() << "\n";
+        r << (next_sound.valid() ? last_try : audio_tried());
         r << "input: " << (lab.use_file ? "file " + std::filesystem::path(file_arg).filename().string() : std::string("live")) << "\n"
           << "PIPEWIRE_QUANTUM: " << (std::getenv("PIPEWIRE_QUANTUM") ? std::getenv("PIPEWIRE_QUANTUM") : "-") << "\n"
           << "\n--- Amp ---\n" << amp_words() << "model: " << (model_path.empty() ? "-" : model_path + " (" + models.back()->info + ")") << "\n"
